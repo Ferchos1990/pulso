@@ -1,0 +1,82 @@
+{
+  "settings": {
+    "goals": { "kcal": 2300, "p": 160, "c": 240, "f": 70 },
+    "rest": 120,
+    "bell": false,
+    "checkin": "semanal",
+    "checkinM": "mensual",
+    "routinesV": 2,
+    "profile": { "username": "usuario-ejemplo", "salt": "c2FsLWZpY3RpY2lh", "hash": "aGFzaC1maWN0aWNpbw==", "created": "2025-01-01T00:00:00.000Z" },
+    "exercises": [
+      { "id": "c-ex1", "name": "Remo en anillas", "group": "Espalda", "custom": true },
+      { "id": "c-ex2", "name": "Ejercicio de grupo raro", "group": "Inventado", "custom": true },
+      { "name": "Sin id" }
+    ],
+    "foods": [
+      { "id": "u-f1", "name": "Tortilla de ejemplo", "kcal": 150, "p": 10, "c": 2, "f": 11, "portion": 120 },
+      { "id": "u-f2", "name": "Batido de ejemplo", "kcal": "95,5", "p": 20, "c": 3, "f": 1, "portion": 0 }
+    ],
+    "routines": [
+      {
+        "id": "r-a",
+        "name": "Fullbody A",
+        "items": [
+          { "exId": "sentadilla", "sets": 4, "reps": "6-8", "rest": 150, "ss": "", "note": "Controla la bajada", "alt": "" },
+          { "exId": "c-ex1", "sets": 3, "reps": "8-12", "rest": 90 },
+          { "exId": "", "sets": 3 }
+        ]
+      },
+      { "id": "r-b", "name": "", "items": [] }
+    ],
+    "mealPlan": {
+      "Desayuno": { "kcal": 460, "p": 32, "pMin": 22, "c": 48, "f": 14, "items": ["Avena con yogur", "  "], "note": "" },
+      "Comida": { "kcal": 920, "p": 64, "pMin": 45, "c": 96, "f": 28, "items": ["Arroz con pollo"], "note": "Verdura libre" },
+      "Cena": { "kcal": 920, "p": 64, "pMin": 45, "c": 96, "f": 28, "items": [], "note": "" }
+    },
+    "planName": "Plan de ejemplo",
+    "adh": {
+      "2025-03-03": { "Desayuno": "ok", "Comida": "libre", "Cena": "ayuno" },
+      "2025-03-04": { "Comida": "no", "Merienda": "ok", "Cena": "raro" }
+    },
+    "delFood": { "e-borrada": 1 }
+  },
+  "workouts": [
+    {
+      "id": "w1",
+      "name": "Fullbody A",
+      "date": "2025-03-03T08:15:00.000Z",
+      "durationSec": 3720,
+      "exercises": [
+        { "exId": "sentadilla", "name": "Sentadilla", "sets": [ { "kg": 80, "reps": 8, "rpe": 8 }, { "kg": 80, "reps": 7, "rpe": 9.5 } ] },
+        { "exId": "c-ex1", "name": "Remo en anillas", "sets": [ { "kg": 0, "reps": 12 } ] },
+        { "exId": "c-borrado", "name": "Ejercicio que ya no existe", "sets": [ { "kg": 10, "reps": 10, "rpe": 15 } ] }
+      ]
+    },
+    { "id": "w2", "name": "", "date": "2025-03-05T18:00:00.000Z", "durationSec": 1800, "exercises": [] },
+    { "id": "w-mal", "name": "Fecha rota", "date": "no-es-fecha", "durationSec": 60, "exercises": [] }
+  ],
+  "food": {
+    "2025-03-03": [
+      { "id": "e1", "meal": "Desayuno", "name": "Avena", "foodId": "b22", "grams": 60, "kcal": 233, "p": 10.1, "c": 39.6, "f": 4.1 },
+      { "id": "e2", "meal": "Comida", "name": "Tortilla de ejemplo", "foodId": "u-f1", "grams": 120, "kcal": 180, "p": 12, "c": 2.4, "f": 13.2 },
+      { "id": "e3", "meal": "Merienda", "name": "Añadido rápido", "grams": 0, "kcal": 200, "p": 5, "c": 30, "f": 6 },
+      { "id": "e-borrada", "meal": "Cena", "name": "Borrada", "grams": 0, "kcal": 100, "p": 0, "c": 0, "f": 0 }
+    ],
+    "2025-03-04": [
+      { "meal": "Cena", "name": "Entrada antigua sin id", "grams": 0, "kcal": 500, "p": 30, "c": 50, "f": 15 },
+      { "id": "e5", "meal": "Brunch", "name": "Toma desconocida", "kcal": 10 }
+    ],
+    "fecha-mala": [ { "id": "e6", "meal": "Comida", "name": "X", "kcal": 1 } ]
+  },
+  "body": [
+    { "id": "b1", "date": "2025-03-01", "weight": 82.4 },
+    { "id": "b2", "date": "2025-03-02", "fat": 18.5, "muscle": 41.2, "waist": 86, "sfSub": 12, "sfTri": 10.5, "sfAbd": 20, "sfSum": 42.5 },
+    { "id": "b3", "date": "2025-03-03", "weight": 900 },
+    { "id": "b4", "date": "mal" }
+  ],
+  "activities": [
+    { "id": "a1", "sport": "correr", "date": "2025-03-02T07:00:00.000Z", "durationSec": 1500, "distanceM": 5012, "track": [[40.4168, -3.7038, 1740898800000], [40.4178, -3.7028, 1740898810000], [40.4188, -3.7018, 1740898900000, 1], [91, 0, 1]], "notes": "Rodaje suave" },
+    { "id": "a2", "sport": "padel", "date": "2025-03-04T19:00:00.000Z", "durationSec": 5400, "distanceM": 0, "track": [], "notes": "" },
+    { "id": "a3", "sport": "patinaje", "date": "2025-03-06T10:00:00.000Z", "durationSec": 600, "distanceM": 2000 }
+  ]
+}
