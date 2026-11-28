@@ -29,8 +29,8 @@
 
 ## Ciclo de vida del vínculo
 
-1. `create_invitation()` → código de 8 caracteres, válido 14 días.
-2. `accept_invitation(código)` → vínculo activo **sin permisos** (o reactivado y con permisos a cero si existía).
+1. `create_invitation()` → código de 8 caracteres, válido 14 días. Exige sesión `aal2` (migración 0006).
+2. `accept_invitation(código)` → vínculo activo **sin permisos** (o reactivado y con permisos a cero si estaba terminado). Si ya hay un vínculo activo con ese profesional devuelve `already_linked` y no toca nada.
 3. `set_link_permissions(link, {...})` → solo el cliente. Cada cambio queda en `consent_events`.
 4. `revoke_link(link)` → cliente o profesional. Pone permisos a cero, registra el evento y pasa la propiedad de las rutinas asignadas al cliente. Las notas privadas siguen siendo del profesional.
 
@@ -43,6 +43,7 @@ Cada vez que el panel profesional carga un bloque de un cliente, el servidor lla
 `pro_can` exige `aal2`. En la app:
 - Al activar el modo profesional, pedir el registro de TOTP (Supabase Auth MFA) antes de mostrar `/pro`.
 - Si la sesión es `aal1`, pedir el código antes de entrar en `/pro`.
+- Implementado en `src/lib/auth/pro.ts` (`requireProSession`): sin alta → `/ajustes/profesional`; sin TOTP → `/pro/seguridad`; con TOTP y `aal1` → `/pro/verificar`.
 - En desarrollo puede ser incómodo: no lo desactives en SQL; usa una app de autenticación también para las cuentas de prueba.
 
 ## Cómo probar los permisos
