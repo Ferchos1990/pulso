@@ -40,7 +40,8 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   });
   if (error) return { message: authErrorMessage(error), values };
 
-  // Si la confirmación de email estuviera desactivada, Supabase ya devuelve sesión.
+  // Con la confirmación de email desactivada, Supabase devuelve la sesión y entramos.
+  // Si algún día se reactiva, el usuario va a "Revisa tu email".
   if (data.session) redirect("/hoy");
   redirect(`/verifica-tu-email?email=${encodeURIComponent(email)}`);
 }
@@ -56,28 +57,8 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   redirect("/hoy");
 }
 
-const MAGIC_LINK_SENT =
-  "Si hay una cuenta con ese email, te hemos enviado un enlace para entrar. Revisa tu bandeja de entrada.";
-
-export async function sendMagicLink(_prev: FormState, formData: FormData): Promise<FormState> {
-  const values = { email: text(formData, "email") };
-  const parsed = emailOnlySchema.safeParse(values);
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      // Solo cuentas existentes: el alta pasa siempre por /registro (casilla de mayor de edad).
-      shouldCreateUser: false,
-      emailRedirectTo: `${await getAppOrigin()}/auth/confirm`,
-    },
-  });
-  // Mismo mensaje exista o no la cuenta, para no revelar qué emails están registrados.
-  if (error && error.code?.startsWith("over_")) return { message: authErrorMessage(error), values };
-  return { ok: true, message: MAGIC_LINK_SENT, values };
-}
-
+// Recuperar contraseña: oculto en la interfaz hasta la entrega de lanzamiento
+// (necesita confirmación de email y un SMTP propio). Ver docs/07, H11.
 export async function requestPasswordReset(
   _prev: FormState,
   formData: FormData,

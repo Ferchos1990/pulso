@@ -4,6 +4,7 @@
  */
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "Email o contraseña incorrectos.",
+  user_already_exists: "Ya existe una cuenta con ese email. Entra con tu contraseña.",
   email_not_confirmed:
     "Aún no has confirmado tu email. Abre el enlace que te enviamos al registrarte.",
   over_email_send_rate_limit:

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Crear cuenta" };
 export default function RegistroPage() {
   return (
     <>
-      <AuthTitle title="Crear cuenta" subtitle="Te enviaremos un email para confirmar tu dirección." />
+      <AuthTitle title="Crear cuenta" />
       <SignUpForm />
       <p className="mt-8 text-center text-[15px]">
         ¿Ya tienes cuenta?{" "}

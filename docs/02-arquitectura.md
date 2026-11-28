@@ -35,7 +35,9 @@ Usamos dos proyectos de Supabase en la nube (no Docker local) porque es más sen
 
 ## Autenticación
 
-- Registro con email + contraseña y opción de enlace mágico. Verificación de email obligatoria.
+- Registro e inicio de sesión con email + contraseña (mínimo 10 caracteres) y casilla de mayor de 18 años.
+- **Ahora (piloto):** confirmación de email **desactivada** en Supabase: al registrarte entras directamente en `/hoy`. Sin enlace mágico ni "recuperar contraseña" en la interfaz.
+- **Pendiente para el lanzamiento (H11):** SMTP propio, confirmación de email obligatoria y "recuperar contraseña" visible (el código ya existe: `/recuperar`, `/nueva-contrasena`, `/auth/recuperar`). El enlace mágico, opcional.
 - **MFA (TOTP) obligatoria para profesionales** antes de ver datos de clientes (nivel de garantía `aal2`). Recomendada para clientes.
 - Bloqueo local con PIN de 4 dígitos (como en Pulso v1) opcional, solo como comodidad del dispositivo, nunca como autenticación.
 - Al registrarse, un trigger crea la fila en `profiles`. Hacerse profesional crea `professional_profiles` tras aceptar el contrato de encargo.

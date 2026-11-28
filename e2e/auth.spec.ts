@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import {
   createTestUser,
   deleteTestUser,
+  findUserIdByEmail,
   getAdultConfirmedAt,
+  getDisplayName,
   hasSupabase,
   logIn,
   type TestUser,
@@ -37,6 +40,33 @@ test("el registro valida contraseña de 10 caracteres y la casilla de mayor de e
   await expect(page).toHaveURL(/\/registro$/);
 });
 
+test("el registro entra directamente en /hoy y guarda nombre y mayoría de edad", async ({ page }) => {
+  const email = `e2e-${randomUUID().slice(0, 8)}@example.com`;
+  try {
+    await page.goto("/registro");
+    await page.getByLabel("Nombre").fill("Registro E2E");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Contraseña").fill("contraseña-de-prueba");
+    await page.getByRole("checkbox", { name: "Confirmo que soy mayor de 18 años." }).check();
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await expect(page).toHaveURL(/\/hoy$/);
+
+    const id = await findUserIdByEmail(email);
+    expect(id).not.toBeNull();
+    expect(await getDisplayName(id!)).toBe("Registro E2E");
+    expect(await getAdultConfirmedAt(id!)).not.toBeNull();
+  } finally {
+    const id = await findUserIdByEmail(email);
+    if (id) await deleteTestUser(id);
+  }
+});
+
+test("la pantalla de entrar no muestra enlace mágico ni recuperar contraseña", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByText(/enlace por email/i)).toHaveCount(0);
+  await expect(page.getByText(/olvidado tu contraseña/i)).toHaveCount(0);
+});
+
 test.describe("con un usuario de prueba", () => {
   let user: TestUser;
   test.beforeEach(async () => {
@@ -46,8 +76,14 @@ test.describe("con un usuario de prueba", () => {
     await deleteTestUser(user.id);
   });
 
-  test("guarda la constancia de mayoría de edad al crear la cuenta", async () => {
-    expect(await getAdultConfirmedAt(user.id)).not.toBeNull();
+  test("registrarse con un email ya usado muestra un error en español", async ({ page }) => {
+    await page.goto("/registro");
+    await page.getByLabel("Nombre").fill("Otra persona");
+    await page.getByLabel("Email").fill(user.email);
+    await page.getByLabel("Contraseña").fill("contraseña-de-prueba");
+    await page.getByRole("checkbox", { name: "Confirmo que soy mayor de 18 años." }).check();
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await expect(page.getByText("Ya existe una cuenta con ese email. Entra con tu contraseña.")).toBeVisible();
   });
 
   test("contraseña incorrecta muestra un error en español", async ({ page }) => {
@@ -68,14 +104,5 @@ test.describe("con un usuario de prueba", () => {
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/hoy");
     await expect(page).toHaveURL(/\/login$/);
-  });
-
-  test("el enlace mágico no revela si la cuenta existe", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByRole("tab", { name: "Con enlace por email" }).click();
-    // Email que no existe: no se envía nada (shouldCreateUser: false) y el mensaje es el mismo.
-    await page.getByLabel("Email").fill("no-existe-e2e@example.com");
-    await page.getByRole("button", { name: "Enviarme el enlace" }).click();
-    await expect(page.getByText(/Si hay una cuenta con ese email/)).toBeVisible();
   });
 });
