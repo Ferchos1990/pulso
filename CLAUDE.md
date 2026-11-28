@@ -15,8 +15,9 @@ La lógica de negocio que ya funciona está en `legacy/pulso-v1.html` y descrita
 ## Quién trabaja contigo
 
 Fernando es el dueño del producto. Es jurista, no desarrollador.
-- Explícale en **español** y en lenguaje sencillo qué has hecho y por qué, al final de cada tarea.
-- Si una decisión afecta a privacidad, permisos, pagos o datos de salud, **pregunta antes**.
+- **Trabaja de forma autónoma.** No le pidas confirmación ni le enseñes el plan antes de empezar: toma tú las decisiones técnicas con buen criterio y ejecuta.
+- **Pregunta solo** si una decisión afecta a **datos reales de usuarios**, a **producción** o a **pagos**. Para lo demás, decide tú y explica en el resumen final qué decidiste y por qué.
+- Al final de cada tarea, explícale en **español** y en lenguaje sencillo qué has hecho y qué tiene que probar.
 - Cuando necesites que él haga algo fuera del código (Supabase, Vercel, GitHub), dale los pasos exactos.
 
 ## Stack
@@ -90,6 +91,7 @@ npx supabase gen types typescript --linked > src/lib/supabase/types.ts
 - Una rama por hito o funcionalidad (`feat/...`, `fix/...`). Nunca trabajes directamente en `main`.
 - Antes de dar una tarea por terminada: `lint`, `typecheck` y `test` en verde.
 - Commits pequeños con mensajes en español claros ("Añade registro de series con RPE").
+- Con todo en verde: sube la rama, crea el pull request y **fusiónalo en `main`** tú mismo (Vercel lo publica). No esperes a que Fernando lo apruebe.
 - Al terminar: resume cambios, cómo probarlos y qué debe hacer Fernando (por ejemplo, aplicar una migración).
 - Si cambias el esquema, regenera los tipos y actualiza `docs/03-modelo-de-datos.md`.
 
