@@ -1,14 +1,32 @@
 # Variables de entorno con claves (nunca se suben)
 .env*.local
+.env
+.env.development
+.env.production
 
 # Dependencias
 node_modules/
 
 # Compilación de Next.js
 .next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Tests
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
 # Configuración local de Vercel
 .vercel/
 
+# Logs
+npm-debug.log*
+
 # Sistema macOS
 .DS_Store
+*.pem

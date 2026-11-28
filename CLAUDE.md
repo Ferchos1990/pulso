@@ -21,12 +21,13 @@ Fernando es el dueño del producto. Es jurista, no desarrollador.
 
 ## Stack
 
-- **Next.js** (App Router) + **TypeScript** estricto + **Tailwind CSS** + componentes **shadcn/ui**.
+- **Next.js 16** (App Router) + **TypeScript** estricto + **Tailwind CSS** + componentes **shadcn/ui**.
 - **Supabase**: Postgres, Auth (email + magic link, MFA TOTP para profesionales), Storage. Cliente con `@supabase/ssr`.
 - **Vercel** para el despliegue (región de funciones `fra1`).
 - **PWA**: manifest + service worker (Serwist). Instalable en iPhone desde Safari.
 - Validación con **zod**. Fechas con `date-fns` y zona `Europe/Madrid`. Gráficos con **Recharts**.
 - Tests: **Vitest** para lógica pura (`src/lib/logic`), **Playwright** para flujos críticos.
+- Next.js 16 ha cambiado convenciones: lo que antes era `middleware.ts` ahora es `src/proxy.ts`. Antes de usar una API de Next, consulta `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 
 ## Estructura
 
@@ -78,7 +79,7 @@ npm run dev            # servidor local en http://localhost:3000
 npm run lint           # ESLint
 npm run typecheck      # tsc --noEmit
 npm test               # Vitest
-npx playwright test    # tests de extremo a extremo
+npm run test:e2e       # tests de extremo a extremo (Playwright)
 npx supabase link --project-ref <ref>   # enlazar con el proyecto de Supabase
 npx supabase db push   # aplicar migraciones al proyecto enlazado
 npx supabase gen types typescript --linked > src/lib/supabase/types.ts
