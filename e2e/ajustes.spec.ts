@@ -23,14 +23,14 @@ test.afterEach(async () => {
 });
 
 test("cambia el nombre y se guarda en profiles", async ({ page }) => {
-  const name = page.getByLabel("Nombre");
+  const name = page.getByLabel("Nombre", { exact: true });
   await expect(name).toHaveValue("Nombre inicial");
   await name.fill("Nombre cambiado");
   await page.getByRole("button", { name: "Guardar nombre" }).click();
   await expect(page.getByText("Nombre guardado.")).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Nombre")).toHaveValue("Nombre cambiado");
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Nombre cambiado");
   expect(await getDisplayName(user.id)).toBe("Nombre cambiado");
 });
 

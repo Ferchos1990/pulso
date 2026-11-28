@@ -1,0 +1,211 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { FormMessage } from "@/components/form/form-message";
+import { ConfirmSheet } from "@/components/sheet";
+import { MEAL_LABEL, MEALS, splitGoal, type Goals, type Meal } from "@/lib/logic/nutrition";
+import { parseDecimal } from "@/lib/logic/training";
+import { clearMealPlan, saveGoals, saveMealPlan } from "../comida/actions";
+import type { PlanView } from "../comida/data";
+import { NumField, TextField } from "../comida/_components/fields";
+import { ghostBtn, inputClass, labelClass, primaryBtn } from "../comida/_components/ui";
+
+const int = (v: string) => Math.round(parseDecimal(v));
+
+/** Objetivo diario de kcal y macros. */
+export function GoalsForm({ goals }: { goals: Goals }) {
+  const [k, setK] = useState(String(goals.kcal));
+  const [p, setP] = useState(String(goals.protein));
+  const [c, setC] = useState(String(goals.carbs));
+  const [f, setF] = useState(String(goals.fat));
+  const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
+  const [pending, start] = useTransition();
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setMsg(undefined);
+        start(async () => {
+          const r = await saveGoals({ kcal: int(k), protein: int(p), carbs: int(c), fat: int(f) });
+          setMsg(r.ok ? { text: "Objetivos guardados.", ok: true } : { text: r.error, ok: false });
+        });
+      }}
+    >
+      <NumField label="Calorías al día (kcal)" value={k} onChange={setK} integer />
+      <div className="grid grid-cols-3 gap-2">
+        <NumField label="Proteína (g)" value={p} onChange={setP} integer />
+        <NumField label="Hidratos (g)" value={c} onChange={setC} integer />
+        <NumField label="Grasa (g)" value={f} onChange={setF} integer />
+      </div>
+      <FormMessage message={msg?.text} ok={msg?.ok} />
+      <button type="submit" className={primaryBtn} disabled={pending}>
+        {pending ? "Guardando…" : "Guardar objetivos"}
+      </button>
+    </form>
+  );
+}
+
+type MealForm = { kcal: string; protein: string; proteinMin: string; carbs: string; fat: string; items: string; note: string };
+
+function initialMeal(m: Meal, goals: Goals, plan: PlanView | null): MealForm {
+  const p = plan?.meals[m];
+  const t = p && p.kcal ? p : splitGoal(m, goals);
+  return {
+    kcal: String(t.kcal),
+    protein: String(t.protein),
+    proteinMin: String(t.proteinMin),
+    carbs: String(t.carbs),
+    fat: String(t.fat),
+    items: (p?.items ?? []).join("\n"),
+    note: p?.note ?? "",
+  };
+}
+
+/** Plan por comidas: objetivo de cada toma, mínimo de proteína, opciones y notas. */
+export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView | null }) {
+  const [name, setName] = useState(plan?.name ?? "");
+  const [meals, setMeals] = useState<Record<Meal, MealForm>>(
+    () => Object.fromEntries(MEALS.map((m) => [m, initialMeal(m, goals, plan)])) as Record<Meal, MealForm>,
+  );
+  const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [pending, start] = useTransition();
+
+  const set = (m: Meal, key: keyof MealForm) => (v: string) => setMeals((s) => ({ ...s, [m]: { ...s[m], [key]: v } }));
+
+  function split() {
+    setMeals((s) =>
+      Object.fromEntries(
+        MEALS.map((m) => {
+          const t = splitGoal(m, goals);
+          return [
+            m,
+            {
+              ...s[m],
+              kcal: String(t.kcal),
+              protein: String(t.protein),
+              proteinMin: String(t.proteinMin),
+              carbs: String(t.carbs),
+              fat: String(t.fat),
+            },
+          ];
+        }),
+      ) as Record<Meal, MealForm>,
+    );
+    setMsg({ text: "Objetivo diario repartido. Pulsa «Guardar plan» para aplicarlo.", ok: true });
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setMsg(undefined);
+        for (const m of MEALS) {
+          if (!int(meals[m].kcal)) {
+            setMsg({ text: `Indica las kcal de ${MEAL_LABEL[m].toLowerCase()}.`, ok: false });
+            return;
+          }
+        }
+        start(async () => {
+          const r = await saveMealPlan({
+            name,
+            meals: Object.fromEntries(
+              MEALS.map((m) => {
+                const x = meals[m];
+                return [
+                  m,
+                  {
+                    kcal: int(x.kcal),
+                    protein: int(x.protein),
+                    proteinMin: int(x.proteinMin),
+                    carbs: int(x.carbs),
+                    fat: int(x.fat),
+                    items: x.items.split("\n").map((i) => i.trim()).filter(Boolean),
+                    note: x.note,
+                  },
+                ];
+              }),
+            ),
+          });
+          setMsg(r.ok ? { text: "Plan guardado.", ok: true } : { text: r.error, ok: false });
+        });
+      }}
+    >
+      <p className="text-[15px] text-muted-foreground">
+        Fija el objetivo de cada toma y, si quieres, lo que incluye según tu plan. Si no guardas un plan, se reparte tu
+        objetivo diario (20 % desayuno · 40 % comida · 40 % cena).
+      </p>
+      {plan?.assignedBy ? (
+        <span className="self-start rounded-full bg-food/12 px-2.5 py-0.5 text-sm font-semibold text-food">
+          Plan de {plan.assignedBy}
+        </span>
+      ) : null}
+      <TextField
+        label="Nombre del plan (opcional)"
+        value={name}
+        onChange={setName}
+        maxLength={60}
+        placeholder="Por ejemplo, plan de mi nutricionista"
+      />
+      {MEALS.map((m) => (
+        <fieldset key={m} className="flex flex-col gap-2.5 rounded-xl border border-line p-3">
+          <legend className="px-1 font-bold">{MEAL_LABEL[m]}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            <NumField label="kcal" value={meals[m].kcal} onChange={set(m, "kcal")} integer />
+            <NumField label="Proteína (g)" value={meals[m].protein} onChange={set(m, "protein")} integer />
+            <NumField label="Mín. proteína" value={meals[m].proteinMin} onChange={set(m, "proteinMin")} integer />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <NumField label="Hidratos (g)" value={meals[m].carbs} onChange={set(m, "carbs")} integer />
+            <NumField label="Grasa (g)" value={meals[m].fat} onChange={set(m, "fat")} integer />
+          </div>
+          <div className={labelClass}>
+            <label htmlFor={`plan-items-${m}`}>Qué incluye (una opción por línea)</label>
+            <textarea
+              id={`plan-items-${m}`}
+              className={`${inputClass} h-24 py-2`}
+              value={meals[m].items}
+              onChange={(e) => set(m, "items")(e.target.value)}
+            />
+          </div>
+          <TextField label="Notas" value={meals[m].note} onChange={set(m, "note")} maxLength={500} />
+        </fieldset>
+      ))}
+      <FormMessage message={msg?.text} ok={msg?.ok} />
+      <button type="button" className={ghostBtn} onClick={split} disabled={pending}>
+        Repartir mi objetivo 20/40/40
+      </button>
+      <button type="submit" className={primaryBtn} disabled={pending}>
+        {pending ? "Guardando…" : "Guardar plan"}
+      </button>
+      {plan ? (
+        <button type="button" className={`${ghostBtn} text-warn`} onClick={() => setConfirmClear(true)} disabled={pending}>
+          Quitar plan y usar el reparto automático
+        </button>
+      ) : null}
+      <ConfirmSheet
+        open={confirmClear}
+        title="¿Quitar el plan por comidas?"
+        description="Cada toma volverá a calcularse repartiendo tu objetivo diario 20/40/40."
+        confirmLabel="Quitar plan"
+        pending={pending}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() =>
+          start(async () => {
+            const r = await clearMealPlan();
+            setConfirmClear(false);
+            if (!r.ok) return setMsg({ text: r.error, ok: false });
+            setMsg({ text: "Plan quitado. Se usa el reparto automático.", ok: true });
+            setName("");
+            setMeals(Object.fromEntries(MEALS.map((m) => [m, initialMeal(m, goals, null)])) as Record<Meal, MealForm>);
+          })
+        }
+      />
+    </form>
+  );
+}
