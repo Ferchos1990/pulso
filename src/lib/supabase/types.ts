@@ -271,6 +271,7 @@ export type Database = {
           client_id: string
           created_at: string
           id: string
+          pro_id: string | null
           target_id: string | null
           target_type: string | null
         }
@@ -280,6 +281,7 @@ export type Database = {
           client_id: string
           created_at?: string
           id?: string
+          pro_id?: string | null
           target_id?: string | null
           target_type?: string | null
         }
@@ -289,6 +291,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           id?: string
+          pro_id?: string | null
           target_id?: string | null
           target_type?: string | null
         }
@@ -296,6 +299,13 @@ export type Database = {
           {
             foreignKeyName: "comments_author_id_fkey"
             columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_pro_id_fkey"
+            columns: ["pro_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1125,6 +1135,10 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { p_code: string }; Returns: string }
+      assign_routine_template: {
+        Args: { p_clients: string[]; p_template: string }
+        Returns: number
+      }
       can_edit_plan: { Args: { p_plan: string }; Returns: boolean }
       can_edit_routine: { Args: { p_routine: string }; Returns: boolean }
       can_view_plan: { Args: { p_plan: string }; Returns: boolean }
