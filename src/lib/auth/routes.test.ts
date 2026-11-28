@@ -9,7 +9,7 @@ describe("decideRoute", () => {
   });
 
   it("sin sesión, las pantallas públicas se ven", () => {
-    for (const path of ["/login", "/registro", "/recuperar", "/auth/confirm", "/legal/privacidad", "/manifest.webmanifest"]) {
+    for (const path of ["/login", "/registro", "/recuperar", "/auth/confirm", "/legal/privacidad", "/legal/cookies", "/manifest.webmanifest", "/offline", "/sw.js"]) {
       expect(decideRoute(path, false)).toEqual({ redirect: null });
     }
   });

@@ -4,7 +4,10 @@ import { signOut } from "@/app/(auth)/actions";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
+import Link from "next/link";
+import { LEGAL_DOCS, WELLNESS_NOTICE } from "@/lib/legal";
 import { DeleteAccount } from "./delete-account";
+import { InstallInstructions } from "./install-instructions";
 import { getNutritionContext } from "../comida/data";
 import { getTrainingSettings } from "../entrenar/data";
 import { NameForm } from "./name-form";
@@ -59,6 +62,26 @@ export default function AjustesPage() {
 
         <Section title="Importar desde Pulso v1" id="importar">
           <ImportV1 />
+        </Section>
+
+        <Section title="Instalar en tu iPhone" id="instalar">
+          <InstallInstructions />
+        </Section>
+
+        <Section title="Información legal" id="legal">
+          {/* Aviso permanente (docs/06): siempre visible, no se puede cerrar. */}
+          <p role="note" className="rounded-xl bg-surface-2 p-3 text-[15px]">
+            {WELLNESS_NOTICE}
+          </p>
+          <ul className="mt-3 flex flex-col">
+            {LEGAL_DOCS.map((d) => (
+              <li key={d.href}>
+                <Link href={d.href} className="inline-flex min-h-11 items-center text-[15px] underline underline-offset-4">
+                  {d.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Section>
 
         <Section title="Sesión">

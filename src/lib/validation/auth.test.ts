@@ -14,6 +14,7 @@ const validSignUp = {
   email: "Ana@Example.com ",
   password: "contraseña10",
   adult: "on",
+  terms: "on",
 };
 
 describe("signUpSchema", () => {
@@ -39,6 +40,14 @@ describe("signUpSchema", () => {
     const r = signUpSchema.safeParse(withoutAdult);
     expect(r.success).toBe(false);
     expect(fieldErrors(r.error!).adult).toBe("Debes confirmar que eres mayor de 18 años.");
+  });
+
+  it("exige aceptar las condiciones y la política de privacidad", () => {
+    const { terms: _omit, ...withoutTerms } = validSignUp;
+    void _omit;
+    const r = signUpSchema.safeParse(withoutTerms);
+    expect(r.success).toBe(false);
+    expect(fieldErrors(r.error!).terms).toBe("Debes aceptar las condiciones de uso y la política de privacidad.");
   });
 
   it("rechaza emails no válidos y nombres vacíos", () => {

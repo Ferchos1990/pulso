@@ -7,14 +7,15 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 
 | Tabla | Para qué | Notas |
 |---|---|---|
-| `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
+| `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); `terms_accepted_at` y `terms_version` guardan cuándo aceptó las condiciones y la política de privacidad y qué versión (migración 0008, `LEGAL_VERSION` en `src/lib/legal.ts`); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
 | `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) y la declaración de cualificación (`qualification_declared_at`). Las fechas las pone un trigger (migración 0006): la app no puede falsearlas; `dpa_accepted_at` solo se renueva si cambia `dpa_version` |
 | `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2). Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo*. El profesional con `share_nutrition` o `can_assign_nutrition` puede leerlos (no cambiarlos) para el semáforo (migración 0007) |
 | `invitations` | Códigos de invitación del profesional | Se crean con `create_invitation()` y caducan a los 14 días |
 | `client_links` | Vínculo cliente ↔ profesional y sus permisos | Solo se modifica por RPC. Un cliente puede tener varios profesionales. El cliente los lista con `my_professionals()` (incluye vínculos terminados, con el nombre del profesional) |
 | `consent_events` | Historial de cada permiso dado o retirado | Prueba del consentimiento (RGPD art. 7.1) |
 | `access_logs` | Cuándo un profesional abrió cada bloque de datos | Lo ve el cliente |
-| `pro_notes` | Notas privadas del profesional | El cliente no las ve; el profesional las conserva aunque termine el vínculo |
+| `pro_notes` | Notas privadas del profesional | El cliente no las ve; el profesional las conserva aunque termine el vínculo. Si el cliente borra su cuenta, la nota queda **archivada** (migración 0008): `client_id` = null, `archived_at` y `former_client_name`; ya no se puede editar (sí leer y eliminar) |
+| `pro_archived_measurements` | Mediciones en consulta de clientes que borraron su cuenta | Copia de las `body_measurements` que registró el profesional (migración 0008). Solo su profesional puede leerlas y eliminarlas; nadie puede crearlas ni editarlas (las crea el trigger de borrado) |
 | `comments` | Conversación del cliente con cada profesional | `pro_id` (migración 0007) indica con qué profesional es la conversación: la ven el cliente y ese profesional (con vínculo activo y MFA), no los demás profesionales. Asociables a un entreno, día o medición (`target_type`); el panel usa `general` |
 | `subscriptions` | Suscripción del profesional (fase 2) | Solo la escribe el webhook de Stripe |
 
@@ -24,7 +25,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 |---|---|
 | `exercises` | Ejercicios base (`owner_id` nulo, con `slug`) y personalizados |
 | `routines` | Rutinas. `owner_id` = quién la creó; `client_id` = para quién (nulo = plantilla del profesional) |
-| `routine_items` | Ejercicios de la rutina en orden: series, reps (texto "8-12"), descanso, superserie, nota, alternativa |
+| `routine_items` | Ejercicios de la rutina en orden: series, reps (texto "8-12"), descanso, superserie, nota, alternativa. La clave a `exercises` se comprueba al final de la transacción (`deferrable initially deferred`, migración 0008) para que el borrado de cuenta en cascada no falle |
 | `workouts` | Cada entreno realizado (fecha de inicio, duración, rutina de origen) |
 | `workout_sets` | Series hechas: kg, reps, RPE. Guarda una copia del nombre del ejercicio |
 | `activities` | Correr, remo, bici, pádel… con distancia y recorrido `track` (jsonb) |
@@ -113,9 +114,14 @@ El Pulso actual exporta un JSON (`Ajustes › Descargar copia`) con esta forma:
 - **Mediciones en consulta:** `body_measurements` con `user_id` = cliente y `created_by` = profesional. El profesional solo edita o borra las suyas; el cliente puede editarlas y borrarlas todas.
 - **Notas privadas** (`pro_notes`): solo su autor. **Comentarios:** el cliente los ve en *Hoy* (últimos 14 días) y en *Ajustes › Mis profesionales › (profesional)*, donde puede responder.
 
-## Borrado de cuenta (H1)
+## Borrado de cuenta (H1, migración 0008)
 
-*Ajustes › Borrar mi cuenta* llama a `POST /api/cuenta/borrar`, que verifica la sesión y borra el usuario de `auth.users` con la clave secreta. Todo lo demás se borra en cascada (`on delete cascade`).
+*Ajustes › Borrar mi cuenta* llama a `POST /api/cuenta/borrar`, que verifica la sesión y borra el usuario de `auth.users` con la clave secreta. Casi todo se borra en cascada (`on delete cascade`).
 
-> **Pendiente (H4/H5):** la cascada también borra las notas privadas (`pro_notes`) y las mediciones de consulta (`body_measurements` con `created_by` del profesional) que un profesional tenga sobre ese cliente. `docs/06` pide conservarlas para el profesional (Ley 41/2002). Hay que corregirlo con una migración antes de que haya profesionales reales.
+Excepción (docs/06): lo que es del **profesional** no se borra. Antes de borrar el perfil, el trigger `profiles_archive_pro_records` (función `archive_pro_records_on_profile_delete`, SECURITY DEFINER):
 
+1. Archiva las notas privadas de otros profesionales sobre el cliente (`pro_notes`: sin `client_id`, con `archived_at` y el nombre que tenía el cliente).
+2. Copia en `pro_archived_measurements` las mediciones en consulta (`body_measurements` con `created_by` = un profesional distinto del cliente). Las que registró el propio cliente se borran.
+3. Si un profesional usaba un ejercicio personalizado del cliente en sus rutinas o plantillas, le crea una copia propia y la enlaza, para no romperlas.
+
+El profesional ve lo archivado en `/pro/archivo` (solo lectura, con descarga CSV) y puede eliminarlo cuando termine su plazo de conservación. Probado en `supabase/tests/rls_checks.sql`, sección 12.

@@ -116,3 +116,9 @@ export async function getLink(clientId: string, proId: string) {
     .maybeSingle();
   return data as Record<string, string | boolean> | null;
 }
+
+export async function getTermsAcceptance(id: string) {
+  const { data } = await admin().from("profiles").select("terms_accepted_at, terms_version").eq("id", id).single();
+  const row = data as { terms_accepted_at: string | null; terms_version: string | null } | null;
+  return { accepted: Boolean(row?.terms_accepted_at), version: row?.terms_version ?? null };
+}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-110 flex-col px-4 pt-[calc(40px+env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]">
@@ -6,6 +7,11 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         Entrenamiento y nutrición, con o sin tu profesional.
       </p>
       {children}
+      <nav aria-label="Textos legales" className="mt-auto flex flex-wrap justify-center gap-x-4 pt-8 text-sm text-muted-foreground">
+        <Link href="/legal/privacidad" className="inline-flex min-h-11 items-center underline underline-offset-4">Privacidad</Link>
+        <Link href="/legal/condiciones" className="inline-flex min-h-11 items-center underline underline-offset-4">Condiciones</Link>
+        <Link href="/legal/cookies" className="inline-flex min-h-11 items-center underline underline-offset-4">Cookies</Link>
+      </nav>
     </main>
   );
 }

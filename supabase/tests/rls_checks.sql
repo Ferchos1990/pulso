@@ -568,5 +568,97 @@ do $$ begin
 end $$;
 reset role;
 
+-- 12. Borrado de cuenta del cliente (0008). En este punto Q tiene una nota privada sobre C (11d)
+--     y una medición en consulta de C (11e); C tiene además su propia medición (80 kg).
+--     Al borrar la cuenta de C, lo de Q se conserva bloqueado y desvinculado; lo de C se borra.
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  begin  -- el usuario no puede falsear su constancia de aceptación de condiciones
+    update public.profiles set terms_accepted_at = now() where id = '11111111-1111-1111-1111-111111111111';
+    raise exception 'FALLO 12a0: el usuario modifica terms_accepted_at';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- La plantilla de Q usa un ejercicio personalizado de C (importado en la sección de importación)
+insert into public.routine_items (routine_id, position, exercise_id, sets, reps)
+select current_setting('test.tpl')::uuid, 1, id, 3, '10'
+  from public.exercises where owner_id = '11111111-1111-1111-1111-111111111111' and name = 'Remo en anillas';
+
+delete from auth.users where id = '11111111-1111-1111-1111-111111111111';  -- lo que hace el borrado de cuenta
+do $$ begin
+  assert (select count(*) from public.profiles where id = '11111111-1111-1111-1111-111111111111') = 0,
+    'FALLO 12a: el perfil de C sigue existiendo';
+  assert (select count(*) from public.body_measurements where user_id = '11111111-1111-1111-1111-111111111111') = 0,
+    'FALLO 12b: quedan medidas de C tras borrar su cuenta';
+  assert (select count(*) from public.food_entries where user_id = '11111111-1111-1111-1111-111111111111') = 0,
+    'FALLO 12c: quedan comidas de C tras borrar su cuenta';
+  assert (select count(*) from public.pro_notes
+           where pro_id = '33333333-3333-3333-3333-333333333333' and client_id is null
+             and archived_at is not null and former_client_name = 'Nombre nuevo') = 1,
+    'FALLO 12d: la nota privada de Q no se ha conservado archivada y desvinculada';
+  assert (select count(*) from public.pro_archived_measurements
+           where pro_id = '33333333-3333-3333-3333-333333333333' and weight_kg = 79
+             and skinfolds->>'triceps' = '12') = 1,
+    'FALLO 12e: la medición en consulta de Q no se ha conservado';
+  assert (select count(*) from public.pro_archived_measurements where weight_kg = 80) = 0,
+    'FALLO 12f: se ha conservado una medición que registró el propio C';
+  assert (select count(*) from public.routine_items i join public.exercises e on e.id = i.exercise_id
+           where i.routine_id = current_setting('test.tpl')::uuid
+             and e.owner_id = '33333333-3333-3333-3333-333333333333' and e.name = 'Remo en anillas') = 1,
+    'FALLO 12f2: la plantilla de Q pierde el ejercicio personalizado de C';
+end $$;
+
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.pro_notes where archived_at is not null) = 1,
+    'FALLO 12g: Q no puede leer su nota archivada';
+  assert (select count(*) from public.pro_archived_measurements) = 1,
+    'FALLO 12h: Q no puede leer su medición archivada';
+  begin  -- nadie puede crear mediciones archivadas a mano
+    insert into public.pro_archived_measurements (pro_id, measured_on, recorded_at)
+    values ('33333333-3333-3333-3333-333333333333', current_date, now());
+    raise exception 'FALLO 12i: Q inserta mediciones archivadas';
+  exception when insufficient_privilege then null;
+  end;
+  begin  -- ni modificarlas
+    update public.pro_archived_measurements set weight_kg = 1;
+    raise exception 'FALLO 12j: Q modifica mediciones archivadas';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+update public.pro_notes set body = 'Nota cambiada' where archived_at is not null;  -- bloqueada: 0 filas
+reset role;
+do $$ begin
+  assert (select body from public.pro_notes where pro_id = '33333333-3333-3333-3333-333333333333') = 'Nota privada de Q',
+    'FALLO 12k: Q ha editado una nota bloqueada';
+end $$;
+
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.pro_notes) = 0, 'FALLO 12l: P ve notas archivadas de Q';
+  assert (select count(*) from public.pro_archived_measurements) = 0, 'FALLO 12m: P ve mediciones archivadas de Q';
+end $$;
+reset role;
+
+set local role anon;
+do $$ begin
+  begin
+    perform count(*) from public.pro_archived_measurements;
+    raise exception 'FALLO 12n: anon lee mediciones archivadas';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- Q puede eliminar lo archivado cuando termine su plazo de conservación
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+delete from public.pro_archived_measurements;
+reset role;
+do $$ begin
+  assert (select count(*) from public.pro_archived_measurements) = 0, 'FALLO 12o: Q no puede eliminar lo archivado';
+end $$;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

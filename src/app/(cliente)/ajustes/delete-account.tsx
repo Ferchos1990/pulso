@@ -46,6 +46,14 @@ export function DeleteAccount() {
           Se borrarán para siempre tu cuenta y todos tus datos: entrenos, comidas, medidas y
           ajustes. No se puede deshacer.
         </p>
+        <p className="text-[15px] text-muted-foreground">
+          Si has trabajado con un profesional, sus notas privadas y las mediciones que te hizo en consulta son
+          suyas y puede estar obligado a conservarlas: quedarán bloqueadas, solo para él y sin relación con tu
+          cuenta.{" "}
+          <a href="/legal/privacidad#conservacion" className="font-semibold underline underline-offset-2">
+            Más información
+          </a>
+        </p>
         <Button
           type="button"
           variant="destructive"

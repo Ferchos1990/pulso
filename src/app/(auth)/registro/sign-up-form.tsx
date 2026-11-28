@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/form/field";
 import { FormMessage } from "@/components/form/form-message";
@@ -11,6 +12,7 @@ import { signUp } from "../actions";
 export function SignUpForm() {
   const [state, action, pending] = useActionState(signUp, initialFormState);
   const adultError = state.errors?.adult;
+  const termsError = state.errors?.terms;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <FormMessage message={state.message} ok={state.ok} />
@@ -59,6 +61,36 @@ export function SignUpForm() {
         {adultError ? (
           <p id="adult-error" className="text-sm font-medium text-warn">
             {adultError}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {/* Desmarcada por defecto. Aceptar las condiciones NO es el consentimiento para datos de salud
+            (art. 9 RGPD), que se da por separado (docs/06). */}
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px]">
+          <input
+            type="checkbox"
+            name="terms"
+            required
+            aria-invalid={termsError ? true : undefined}
+            aria-describedby={termsError ? "terms-error" : undefined}
+            className="mt-0.5 size-6 shrink-0 accent-ink"
+          />
+          <span>
+            He leído y acepto las{" "}
+            <Link href="/legal/condiciones" target="_blank" className="font-semibold underline underline-offset-2">
+              Condiciones de uso
+            </Link>{" "}
+            y la{" "}
+            <Link href="/legal/privacidad" target="_blank" className="font-semibold underline underline-offset-2">
+              Política de privacidad
+            </Link>
+            .
+          </span>
+        </label>
+        {termsError ? (
+          <p id="terms-error" className="text-sm font-medium text-warn">
+            {termsError}
           </p>
         ) : null}
       </div>

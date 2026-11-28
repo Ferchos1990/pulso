@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { passwordRecoveryEnabled } from "@/lib/auth/features";
 import Link from "next/link";
 import { AuthTitle } from "../auth-title";
 import { ResetRequestForm } from "./reset-request-form";
@@ -6,6 +8,8 @@ import { ResetRequestForm } from "./reset-request-form";
 export const metadata: Metadata = { title: "Recuperar contraseña" };
 
 export default function RecuperarPage() {
+  // Desactivada hasta tener emails con dominio propio (AUTH_PASSWORD_RECOVERY=on).
+  if (!passwordRecoveryEnabled()) notFound();
   return (
     <>
       <AuthTitle

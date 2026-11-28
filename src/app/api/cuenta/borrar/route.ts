@@ -12,8 +12,9 @@ import { deleteAccountSchema } from "@/lib/validation/auth";
  *  3. Hay que enviar { confirm: "BORRAR" }.
  *  4. La clave secreta solo se usa aquí y solo para borrar el id de esa sesión.
  *
- * PENDIENTE (H4/H5): las notas privadas y mediciones de consulta de un profesional
- * sobre este cliente también se borran en cascada; docs/06 pide conservarlas.
+ * Las notas privadas y mediciones en consulta de sus profesionales NO se borran: el trigger
+ * profiles_archive_pro_records (migración 0008) las conserva bloqueadas y desvinculadas
+ * del cliente, porque son del profesional (docs/06).
  */
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");

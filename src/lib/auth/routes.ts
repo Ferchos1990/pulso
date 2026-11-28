@@ -3,7 +3,7 @@ const GUEST_ONLY = ["/login", "/registro", "/recuperar", "/verifica-tu-email"];
 
 /** Rutas accesibles sin sesión (además de las de GUEST_ONLY). */
 const PUBLIC_PREFIXES = ["/auth", "/legal", "/api"];
-const PUBLIC_EXACT = ["/manifest.webmanifest", "/robots.txt", "/sitemap.xml"];
+const PUBLIC_EXACT = ["/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/offline", "/sw.js"];
 
 function matches(pathname: string, base: string) {
   return pathname === base || pathname.startsWith(`${base}/`);
