@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { DPA_VERSION } from "@/lib/logic/linking";
 
 export const metadata: Metadata = { title: "Contrato de encargo del tratamiento" };
@@ -9,14 +8,10 @@ export const metadata: Metadata = { title: "Contrato de encargo del tratamiento"
 // Si cambia el contenido, sube DPA_VERSION (src/lib/logic/linking.ts) para pedir una nueva aceptación.
 export default function ContratoEncargoPage() {
   return (
-    <main className="mx-auto max-w-160 px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-16">
-      <Link href="/ajustes/profesional" className="inline-flex min-h-11 items-center text-[15px] font-semibold underline">
-        Volver
-      </Link>
-      <h1 className="mt-2 font-heading text-[36px] leading-tight font-bold">Contrato de encargo del tratamiento</h1>
-      <p className="mt-1 text-[15px] text-muted-foreground">Versión {DPA_VERSION} · art. 28 del RGPD</p>
+    <>
+      <h1>Contrato de encargo del tratamiento</h1>
+      <p className="text-muted-foreground">Versión {DPA_VERSION} · art. 28 del RGPD · para entrenadores/as y dietistas-nutricionistas</p>
 
-      <div className="mt-6 flex flex-col gap-5 text-[15px] leading-relaxed [&_h2]:font-heading [&_h2]:text-[22px] [&_h2]:font-bold">
         <section>
           <h2>1. Partes y objeto</h2>
           <p>
@@ -88,6 +83,9 @@ export default function ContratoEncargoPage() {
           <p>
             Al terminar, Pulso suprimirá o devolverá los datos tratados por cuenta del profesional, salvo que la ley
             obligue a conservarlos. Las notas privadas y las mediciones de consulta del profesional se le podrán exportar.
+            Si un cliente borra su cuenta, sus notas privadas y mediciones en consulta se conservan bloqueadas para el
+            profesional (solo lectura, sin relación con la cuenta borrada) en <em>Pro › Archivo</em>, para que pueda
+            cumplir su propia obligación de conservación y eliminarlas cuando termine.
           </p>
         </section>
         <section>
@@ -104,7 +102,6 @@ export default function ContratoEncargoPage() {
             hará con las garantías del capítulo V del RGPD (decisión de adecuación o cláusulas contractuales tipo).
           </p>
         </section>
-      </div>
-    </main>
+    </>
   );
 }

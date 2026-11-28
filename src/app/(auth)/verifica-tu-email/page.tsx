@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { emailConfirmationEnabled } from "@/lib/auth/features";
 import { AuthTitle } from "../auth-title";
+import { ResendForm } from "./resend-form";
 import { SentTo } from "./sent-to";
 
 export const metadata: Metadata = { title: "Confirma tu email" };
@@ -22,6 +24,11 @@ export default function VerificaPage() {
           Si no lo ves en unos minutos, mira en la carpeta de spam o correo no deseado.
         </p>
       </div>
+      {emailConfirmationEnabled() ? (
+        <Suspense fallback={null}>
+          <ResendForm />
+        </Suspense>
+      ) : null}
       <Link href="/login" className="mt-6 self-center py-3 text-[15px] underline underline-offset-4">
         Volver a entrar
       </Link>

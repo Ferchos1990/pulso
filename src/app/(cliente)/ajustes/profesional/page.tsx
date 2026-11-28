@@ -42,7 +42,7 @@ async function Content() {
         <div className="mb-4 flex flex-col gap-3 rounded-[18px] border border-line bg-surface p-4 text-[15px]">
           <p>
             Aceptaste el{" "}
-            <Link href="/legal/contrato-encargo" className="font-semibold underline">
+            <Link href="/legal/profesionales" className="font-semibold underline">
               contrato de encargo
             </Link>{" "}
             ({profile.dpa_version}) el {formatDayLong(profile.dpa_accepted_at)}.

@@ -68,8 +68,9 @@ test("acepta el código, comparte solo Cuerpo, ve el historial y termina el vín
   await page.getByRole("link", { name: /Entrenadora E2E/ }).click();
   await page.getByRole("button", { name: "Terminar el vínculo" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Terminar el vínculo" }).click();
-  await expect(page).toHaveURL(/\/ajustes/);
-  expect(await getLink(client.id, pro.id)).toMatchObject({ status: "revoked", share_body: false });
+  // La ficha (/ajustes/profesionales/…) ya cumple /\/ajustes/: esperamos a volver a Ajustes.
+  await expect(page).toHaveURL(/\/ajustes#profesionales$/);
+  await expect.poll(() => getLink(client.id, pro.id)).toMatchObject({ status: "revoked", share_body: false });
 
   await page.goto("/ajustes/consentimiento");
   await expect(page.getByText(/Vínculo terminado/)).toBeVisible();

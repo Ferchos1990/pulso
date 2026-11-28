@@ -27,6 +27,7 @@ export const signUpSchema = z.object({
   password,
   // La casilla llega como "on" solo si está marcada (desmarcada por defecto).
   adult: z.literal("on", { error: "Debes confirmar que eres mayor de 18 años." }),
+  terms: z.literal("on", { error: "Debes aceptar las condiciones de uso y la política de privacidad." }),
 });
 
 export const signInSchema = z.object({

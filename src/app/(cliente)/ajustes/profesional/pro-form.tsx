@@ -87,7 +87,7 @@ export function ProForm({ initial, isPro }: { initial: ProFormInitial; isPro: bo
         <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-2 p-3.5">
           <p className="text-[15px]">
             Para usar Pulso con tus clientes debes aceptar el{" "}
-            <Link href="/legal/contrato-encargo" target="_blank" className="font-semibold underline">
+            <Link href="/legal/profesionales" target="_blank" className="font-semibold underline">
               Contrato de encargo del tratamiento
             </Link>{" "}
             (v1). En él Pulso se compromete a tratar los datos de tus clientes solo siguiendo tus instrucciones,
