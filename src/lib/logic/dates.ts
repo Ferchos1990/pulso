@@ -10,7 +10,7 @@ export function madridToIso(date: string, time: string): string | null {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const t = /^(\d{1,2}):(\d{2})$/.exec(time);
   if (!d || !t) return null;
-  const [y, mo, da, h, mi] = [d[1], d[2], d[3], t[1], t[2]].map(Number);
+  const [y, mo, da, h, mi] = [d[1], d[2], d[3], t[1], t[2]].map(Number) as [number, number, number, number, number];
   if (mo < 1 || mo > 12 || da < 1 || da > 31 || h > 23 || mi > 59) return null;
   const z = new TZDate(y, mo - 1, da, h, mi, 0, APP_TZ);
   if (Number.isNaN(z.getTime()) || z.getDate() !== da || z.getMonth() !== mo - 1) return null;

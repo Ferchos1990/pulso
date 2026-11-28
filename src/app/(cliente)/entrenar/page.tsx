@@ -1,14 +1,79 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/coming-soon";
+import Link from "next/link";
+import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
+import { requireUser } from "@/lib/auth/session";
+import { formatDayShort } from "@/lib/logic/dates";
+import { formatDuration, formatFixed } from "@/lib/logic/training";
+import { Loading } from "./_components/loading";
+import { TrainingHome } from "./_components/training-home";
+import { panelClass } from "./_components/ui";
+import { getHistory, getRoutines } from "./data";
 
 export const metadata: Metadata = { title: "Entrenar" };
 
-export default function EntrenarPage() {
+const PAGE = 30;
+
+export default function EntrenarPage({ searchParams }: PageProps<"/entrenar">) {
   return (
     <>
       <PageHeader title="Entrenar" subtitle="Rutinas y sesiones de gimnasio." color="var(--gym)" />
-      <ComingSoon />
+      <Suspense fallback={<Loading />}>
+        <Home searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const requested = Number(typeof sp.ver === "string" ? sp.ver : PAGE);
+  const limit = Number.isFinite(requested) ? Math.min(Math.max(PAGE, Math.round(requested)), 1000) : PAGE;
+  const { supabase, userId } = await requireUser();
+  const [routines, history] = await Promise.all([getRoutines(supabase, userId), getHistory(supabase, userId, limit)]);
+
+  return (
+    <>
+      <TrainingHome userId={userId} routines={routines} />
+
+      <h2 className="mt-8 mb-3 font-heading text-2xl font-bold">
+        Historial{" "}
+        <span className="text-base font-semibold text-muted-foreground">
+          · {history.total} {history.total === 1 ? "entreno" : "entrenos"}
+        </span>
+      </h2>
+      {history.items.length === 0 ? (
+        <p className={`${panelClass} text-muted-foreground`}>Empieza una rutina y guarda tu primer entreno.</p>
+      ) : (
+        <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
+          {history.items.map((w) => (
+            <li key={w.id}>
+              <Link
+                href={`/entrenar/historial/${w.id}`}
+                className="flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-surface-2"
+              >
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-gym" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-semibold">{w.name}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {formatDayShort(w.startedAt)} · {formatDuration(w.durationSeconds)} · {w.exerciseCount}{" "}
+                    {w.exerciseCount === 1 ? "ejercicio" : "ejercicios"} · {formatFixed(w.volume)} kg
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {history.total > history.items.length ? (
+        <Link
+          href={`/entrenar?ver=${limit + PAGE}`}
+          scroll={false}
+          className="mt-3 flex h-12 items-center justify-center rounded-xl border border-line bg-surface font-semibold"
+        >
+          Ver más
+        </Link>
+      ) : null}
     </>
   );
 }
