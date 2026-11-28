@@ -14,6 +14,12 @@ import { ghostBtn, inputClass, labelClass, primaryBtn } from "./ui";
 export function ActivityActions({ activity }: { activity: ActivityView }) {
   const router = useRouter();
   const [notes, setNotes] = useState(activity.notes);
+  // Si las notas cambian en el servidor (p. ej. desde «Editar»), se muestran las nuevas.
+  const [seenNotes, setSeenNotes] = useState(activity.notes);
+  if (activity.notes !== seenNotes) {
+    setSeenNotes(activity.notes);
+    setNotes(activity.notes);
+  }
   const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
   const [edit, setEdit] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -62,7 +68,7 @@ export function ActivityActions({ activity }: { activity: ActivityView }) {
       <button type="button" className={cn(ghostBtn, "text-warn")} onClick={() => setConfirm(true)} disabled={pending}>
         Borrar actividad
       </button>
-      <ManualActivitySheet open={edit} onClose={() => setEdit(false)} activity={activity} />
+      <ManualActivitySheet open={edit} onClose={() => setEdit(false)} activity={{ ...activity, notes }} />
       <ConfirmSheet
         open={confirm}
         title="¿Borrar esta actividad?"

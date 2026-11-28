@@ -66,7 +66,7 @@ async function Detail({
         ~{formatFixed(activityKcal(a.sport, a.durationSeconds, weight))} kcal estimadas
         {weight ? "" : " (con 75 kg: registra tu peso en Cuerpo para afinar)"}
       </p>
-      <ActivityActions key={`${a.notes}|${a.startedAt}|${a.durationSeconds}|${a.distanceM}`} activity={a} />
+      <ActivityActions activity={a} />
     </>
   );
 }

@@ -50,6 +50,12 @@ function parse(raw: string | null): TrackDraft | null {
   }
 }
 
+/** Grabación nueva (se guarda al pulsar «Empezar con GPS»). */
+export function newTrackDraft(sport: SportId): TrackDraft {
+  const start = Date.now();
+  return { sport, start, acc: 0, since: start, paused: false, rec: { points: [], distance: 0, gapNext: false } };
+}
+
 export function loadTrack(userId: string): TrackDraft | null {
   return parse(readRaw(userId));
 }
@@ -89,4 +95,14 @@ export function useTrackInProgress(userId: string): SportId | null {
     () => null,
   );
   return useMemo(() => parse(raw)?.sport ?? null, [raw]);
+}
+
+/** Inicio (ms) de la grabación en curso: identifica cada grabación. null si no hay. */
+export function useTrackStart(userId: string): number | null {
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => readRaw(userId),
+    () => null,
+  );
+  return useMemo(() => parse(raw)?.start ?? null, [raw]);
 }

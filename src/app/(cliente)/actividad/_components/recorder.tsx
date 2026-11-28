@@ -1,17 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { ConfirmSheet } from "@/components/sheet";
-import { applyFix, elapsedSeconds, formatKm, isSportId, paceText, sportOf, type SportId, type TrackPoint } from "@/lib/logic/activity";
+import { applyFix, elapsedSeconds, formatKm, paceText, sportOf, type TrackPoint } from "@/lib/logic/activity";
 import { formatDuration } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "../../entrenar/_components/draft-store";
 import { useWakeLock } from "../../entrenar/_components/session-effects";
 import { saveRecordedActivity } from "../actions";
 import { RouteMap } from "./route-map";
-import { clearTrack, loadTrack, saveTrack, type TrackDraft } from "./track-store";
+import { clearTrack, loadTrack, saveTrack, useTrackStart, type TrackDraft } from "./track-store";
 import { ghostBtn, primaryBtn } from "./ui";
 
 type Gps = { status: "wait" | "ok" | "err"; message?: string; accuracy?: number };
@@ -19,35 +20,36 @@ type Gps = { status: "wait" | "ok" | "err"; message?: string; accuracy?: number 
 const DENIED =
   "Permiso de ubicación denegado. Actívalo en Ajustes del iPhone › Privacidad y seguridad › Localización › Sitios web de Safari (o la app de Pulso) y vuelve a esta pantalla.";
 
-function newDraft(sport: string | null): TrackDraft {
-  const start = Date.now();
-  return {
-    sport: (isSportId(sport) ? sport : "run") as SportId,
-    start,
-    acc: 0,
-    since: start,
-    paused: false,
-    rec: { points: [], distance: 0, gapNext: false },
-  };
-}
-
 /** Grabación con GPS en primer plano (portada de v1): pausa con tramos, pantalla encendida y guardado. */
-export function Recorder({ userId, sport }: { userId: string; sport: string | null }) {
-  // El borrador vive en este móvil: se lee solo en el navegador.
-  if (!useHydrated()) {
+export function Recorder({ userId }: { userId: string }) {
+  // El borrador vive en este móvil: se lee solo en el navegador. Cada grabación (su inicio)
+  // monta un grabador nuevo; al guardarla o descartarla, el borrador desaparece.
+  const hydrated = useHydrated();
+  const start = useTrackStart(userId);
+  if (!hydrated) {
     return (
       <p className="text-muted-foreground" role="status">
         Preparando el GPS…
       </p>
     );
   }
-  return <RecorderInner userId={userId} sport={sport} />;
+  if (start === null) {
+    return (
+      <div className="mt-4 flex flex-col gap-3">
+        <h1 className="font-heading text-[44px] leading-[0.95] font-bold text-move">Actividad</h1>
+        <p className="text-muted-foreground">No hay ninguna actividad en curso.</p>
+        <Link href="/actividad" className={primaryBtn}>
+          Ir a Actividad
+        </Link>
+      </div>
+    );
+  }
+  return <RecorderInner key={start} userId={userId} />;
 }
 
-function RecorderInner({ userId, sport }: { userId: string; sport: string | null }) {
+function RecorderInner({ userId }: { userId: string }) {
   const router = useRouter();
-  // Recuperar la grabación en curso o empezar una nueva.
-  const [t, setT] = useState<TrackDraft | null>(() => loadTrack(userId) ?? newDraft(sport));
+  const [t, setT] = useState<TrackDraft | null>(() => loadTrack(userId));
   const [gps, setGps] = useState<Gps>(() =>
     "geolocation" in navigator ? { status: "wait" } : { status: "err", message: "Este navegador no da acceso al GPS." },
   );
@@ -58,15 +60,19 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
   const [saving, startSaving] = useTransition();
   const tRef = useRef<TrackDraft | null>(t);
   const lastSave = useRef(0);
+  /** true al guardar o descartar: a partir de ahí no se vuelve a escribir el borrador. */
+  const doneRef = useRef(false);
 
   useEffect(() => {
     tRef.current = t;
   }, [t]);
 
-  // Guardar el borrador nuevo al empezar.
-  useEffect(() => {
-    if (!loadTrack(userId) && tRef.current) saveTrack(userId, tRef.current);
-  }, [userId]);
+  const persist = useCallback(
+    (d: TrackDraft) => {
+      if (!doneRef.current) saveTrack(userId, d);
+    },
+    [userId],
+  );
 
   const active = t !== null;
 
@@ -87,7 +93,7 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
           const next = { ...prev, rec: r.recording };
           if (Date.now() - lastSave.current > 10_000) {
             lastSave.current = Date.now();
-            saveTrack(userId, next);
+            persist(next);
           }
           return next;
         });
@@ -99,7 +105,7 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
       { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [active, userId]);
+  }, [active, persist]);
 
   // Reloj y mapa (el mapa se redibuja cada 3 s como en v1).
   useEffect(() => {
@@ -109,9 +115,9 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
     return () => {
       clearInterval(tick);
       clearInterval(map);
-      if (tRef.current) saveTrack(userId, tRef.current);
+      if (tRef.current) persist(tRef.current);
     };
-  }, [active, userId]);
+  }, [active, persist]);
 
   useWakeLock(!!t && !t.paused);
 
@@ -122,14 +128,14 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
       const next: TrackDraft = prev.paused
         ? { ...prev, paused: false, since: n, rec: { ...prev.rec, gapNext: true } }
         : { ...prev, paused: true, acc: prev.acc + (n - prev.since) };
-      saveTrack(userId, next);
+      persist(next);
       return next;
     });
-  }, [userId]);
+  }, [persist]);
 
   function discard() {
+    doneRef.current = true;
     clearTrack(userId);
-    setT(null);
     router.replace("/actividad");
   }
 
@@ -153,6 +159,7 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
         notes: "",
       }).catch(() => ({ ok: false as const, error: "Sin conexión. La actividad sigue guardada en este móvil: vuelve a pulsar «Terminar» cuando tengas cobertura." }));
       if (!r.ok) return setError(r.error);
+      doneRef.current = true;
       clearTrack(userId);
       router.replace(`/actividad/${r.id}?nueva=1`);
     });

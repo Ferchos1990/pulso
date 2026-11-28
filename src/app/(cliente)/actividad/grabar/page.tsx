@@ -5,7 +5,7 @@ import { Recorder } from "../_components/recorder";
 
 export const metadata: Metadata = { title: "Grabar actividad" };
 
-export default function GrabarPage({ searchParams }: PageProps<"/actividad/grabar">) {
+export default function GrabarPage() {
   return (
     <Suspense
       fallback={
@@ -14,13 +14,12 @@ export default function GrabarPage({ searchParams }: PageProps<"/actividad/graba
         </p>
       }
     >
-      <RecorderLoader searchParams={searchParams} />
+      <RecorderLoader />
     </Suspense>
   );
 }
 
-async function RecorderLoader({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
+async function RecorderLoader() {
   const { userId } = await requireUser();
-  return <Recorder userId={userId} sport={typeof sp.deporte === "string" ? sp.deporte : null} />;
+  return <Recorder userId={userId} />;
 }

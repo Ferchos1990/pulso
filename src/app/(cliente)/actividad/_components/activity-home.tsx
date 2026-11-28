@@ -7,7 +7,7 @@ import { SPORTS, sportOf, type SportId } from "@/lib/logic/activity";
 import { cn } from "@/lib/utils";
 import { GpsCheck } from "./gps-check";
 import { ManualActivitySheet } from "./manual-activity";
-import { useTrackInProgress } from "./track-store";
+import { loadTrack, newTrackDraft, saveTrack, useTrackInProgress } from "./track-store";
 import { chipClass, ghostBtn, primaryBtn } from "./ui";
 
 /** Elegir deporte, empezar con GPS o registrar a mano (también de un día pasado). */
@@ -44,9 +44,17 @@ export function ActivityHome({ userId, registerDate }: { userId: string; registe
         ))}
       </div>
       <div className="flex gap-2">
-        <Link href={`/actividad/grabar?deporte=${sport}`} className={cn(primaryBtn, "grow")} aria-disabled={!!live}>
-          Empezar con GPS
-        </Link>
+        <button
+          type="button"
+          className={cn(primaryBtn, "grow")}
+          onClick={() => {
+            // Si ya hay una grabación en curso, se vuelve a ella.
+            if (!loadTrack(userId)) saveTrack(userId, newTrackDraft(sport));
+            router.push("/actividad/grabar");
+          }}
+        >
+          {live ? "Volver a la grabación" : "Empezar con GPS"}
+        </button>
         <button type="button" className={ghostBtn} onClick={() => setManual({})}>
           Sin GPS
         </button>

@@ -71,6 +71,8 @@ export function RouteMap({
       try {
         const maplibre = await import("maplibre-gl");
         if (cancelled || !box.current) return;
+        // Worker copiado a public/ en cada build (scripts/copy-maplibre-worker.mjs).
+        maplibre.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibre.getVersion()}`);
         const pts = pointsRef.current;
         const b = trackBounds(pts);
         map = new maplibre.Map({
@@ -147,8 +149,8 @@ export function RouteMap({
   }, [points, ready, live]);
 
   return (
-    <div className={className ?? "relative h-[300px] overflow-hidden rounded-[18px] border border-line bg-surface-2"}>
-      <div ref={box} role="img" aria-label={label} className="absolute inset-0" />
+    <div role="group" aria-label={label} className={className ?? "relative h-[300px] overflow-hidden rounded-[18px] border border-line bg-surface-2"}>
+      <div ref={box} className="h-full w-full" />
       {failed ? (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-muted-foreground">
           No se ha podido cargar el mapa.

@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { DeleteAccount } from "./delete-account";
 import { getNutritionContext } from "../comida/data";
+import { getTrainingSettings } from "../entrenar/data";
 import { NameForm } from "./name-form";
 import { GoalsForm, MealPlanEditor } from "./nutrition-settings";
+import { TrainingSettingsForm } from "./training-settings";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -31,6 +33,12 @@ export default function AjustesPage() {
         <Section title="Plan por comidas" id="plan">
           <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
             <Plan />
+          </Suspense>
+        </Section>
+
+        <Section title="Entrenamiento" id="entrenamiento">
+          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+            <Training />
           </Suspense>
         </Section>
 
@@ -95,4 +103,10 @@ async function Plan() {
   const { supabase, userId } = await requireUser();
   const ctx = await getNutritionContext(supabase, userId);
   return <MealPlanEditor goals={ctx.goals} plan={ctx.plan} />;
+}
+
+async function Training() {
+  const { supabase, userId } = await requireUser();
+  const s = await getTrainingSettings(supabase, userId);
+  return <TrainingSettingsForm bell={s.bell} restDefault={s.restDefault} />;
 }

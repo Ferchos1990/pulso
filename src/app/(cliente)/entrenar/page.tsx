@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth/session";
@@ -29,9 +30,11 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
   const sp = await searchParams;
   const requested = Number(typeof sp.ver === "string" ? sp.ver : PAGE);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(PAGE, Math.round(requested)), 1000) : PAGE;
-  // Desde el calendario de Hoy: /entrenar?pasado=2026-11-20 abre «Registrar entreno pasado».
-  const pastDate = typeof sp.pasado === "string" && isDayKey(sp.pasado) && sp.pasado <= madridToday() ? sp.pasado : null;
   const { supabase, userId } = await requireUser();
+  // Desde el calendario de Hoy: /entrenar?pasado=2026-11-20 abre «Registrar entreno pasado».
+  // («Hoy» se calcula después de leer la sesión: la página ya es dinámica.)
+  await connection();
+  const pastDate = typeof sp.pasado === "string" && isDayKey(sp.pasado) && sp.pasado <= madridToday() ? sp.pasado : null;
   const [routines, history] = await Promise.all([getRoutines(supabase, userId), getHistory(supabase, userId, limit)]);
 
   return (
