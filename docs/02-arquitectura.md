@@ -48,7 +48,7 @@ Usamos dos proyectos de Supabase en la nube (no Docker local) porque es más sen
 | `/hoy`, `/entrenar`, `/actividad`, `/comida`, `/cuerpo`, `/informes`, `/ajustes` | Usuario autenticado |
 | `/pro/**` | Usuario con `professional_profiles` y MFA verificada |
 
-El `middleware.ts` refresca la sesión de Supabase y redirige según estas reglas. Las comprobaciones reales de permisos están en la base de datos.
+El `src/proxy.ts` refresca la sesión de Supabase y redirige según estas reglas (en Next.js 16 el antiguo `middleware.ts` se llama `proxy.ts`; hace lo mismo y se ejecuta en Node.js). Las comprobaciones reales de permisos están en la base de datos.
 
 ## PWA
 

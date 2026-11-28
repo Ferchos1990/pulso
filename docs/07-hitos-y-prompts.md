@@ -13,7 +13,7 @@ Cada hito es una rama y un pull request. Pega el prompt en Claude Code, deja que
 Lee CLAUDE.md y docs/02-arquitectura.md. Crea la rama feat/esqueleto y monta el proyecto:
 Next.js (App Router, TypeScript estricto, src/), Tailwind, shadcn/ui, ESLint, Vitest y Playwright,
 la estructura de carpetas de CLAUDE.md, los clientes de Supabase con @supabase/ssr (server y browser),
-middleware.ts que refresca la sesión, y un layout de cliente con la barra inferior de pestañas
+src/proxy.ts (el antiguo middleware.ts de Next.js) que refresca la sesión, y un layout de cliente con la barra inferior de pestañas
 (Hoy, Entrenar, Actividad, Comida, Cuerpo, Informes) con páginas vacías. Usa los colores por sección
 de legacy/pulso-v1.html, modo claro y oscuro. Añade los scripts lint, typecheck y test al package.json.
 Primero enséñame el plan; después impleméntalo y explícame cómo arrancarlo en local.
@@ -29,7 +29,7 @@ Primero enséñame el plan; después impleméntalo y explícame cómo arrancarlo
 Lee docs/01-producto.md, docs/02-arquitectura.md y supabase/migrations. Rama feat/auth.
 Implementa registro con email y contraseña (mínimo 10 caracteres), inicio de sesión, enlace mágico,
 verificación de email, cierre de sesión y recuperación de contraseña, con Supabase Auth.
-Redirecciones en middleware: sin sesión → /login; con sesión → /hoy. Pantalla Ajustes con nombre editable
+Redirecciones en src/proxy.ts: sin sesión → /login; con sesión → /hoy. Pantalla Ajustes con nombre editable
 (profiles) y botón "Borrar mi cuenta" (pide confirmación escribiendo BORRAR; implementa el borrado en una
 route handler de servidor que use la service role SOLO ahí y verifique la sesión del usuario).
 Genera los tipos con supabase gen types y úsalos. Textos en español. Tests de Playwright del registro y login
