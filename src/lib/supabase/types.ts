@@ -84,6 +84,7 @@ export type Database = {
           distance_m: number
           duration_seconds: number
           id: string
+          legacy_id: string | null
           notes: string | null
           sport: string
           started_at: string
@@ -95,6 +96,7 @@ export type Database = {
           distance_m?: number
           duration_seconds: number
           id?: string
+          legacy_id?: string | null
           notes?: string | null
           sport: string
           started_at: string
@@ -106,6 +108,7 @@ export type Database = {
           distance_m?: number
           duration_seconds?: number
           id?: string
+          legacy_id?: string | null
           notes?: string | null
           sport?: string
           started_at?: string
@@ -131,6 +134,7 @@ export type Database = {
           created_by: string
           hip_cm: number | null
           id: string
+          legacy_id: string | null
           measured_on: string
           notes: string | null
           skinfolds: Json | null
@@ -147,6 +151,7 @@ export type Database = {
           created_by: string
           hip_cm?: number | null
           id?: string
+          legacy_id?: string | null
           measured_on: string
           notes?: string | null
           skinfolds?: Json | null
@@ -163,6 +168,7 @@ export type Database = {
           created_by?: string
           hip_cm?: number | null
           id?: string
+          legacy_id?: string | null
           measured_on?: string
           notes?: string | null
           skinfolds?: Json | null
@@ -349,6 +355,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          legacy_id: string | null
           muscle_group: string
           name: string
           owner_id: string | null
@@ -357,6 +364,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          legacy_id?: string | null
           muscle_group: string
           name: string
           owner_id?: string | null
@@ -365,6 +373,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          legacy_id?: string | null
           muscle_group?: string
           name?: string
           owner_id?: string | null
@@ -390,6 +399,7 @@ export type Database = {
           grams: number
           id: string
           kcal: number
+          legacy_id: string | null
           meal: string
           name: string
           protein: number
@@ -404,6 +414,7 @@ export type Database = {
           grams?: number
           id?: string
           kcal?: number
+          legacy_id?: string | null
           meal: string
           name: string
           protein?: number
@@ -418,6 +429,7 @@ export type Database = {
           grams?: number
           id?: string
           kcal?: number
+          legacy_id?: string | null
           meal?: string
           name?: string
           protein?: number
@@ -447,6 +459,7 @@ export type Database = {
           fat: number
           id: string
           kcal: number
+          legacy_id: string | null
           name: string
           owner_id: string | null
           portion_g: number | null
@@ -459,6 +472,7 @@ export type Database = {
           fat?: number
           id?: string
           kcal: number
+          legacy_id?: string | null
           name: string
           owner_id?: string | null
           portion_g?: number | null
@@ -471,6 +485,7 @@ export type Database = {
           fat?: number
           id?: string
           kcal?: number
+          legacy_id?: string | null
           name?: string
           owner_id?: string | null
           portion_g?: number | null
@@ -866,6 +881,7 @@ export type Database = {
           created_at: string
           id: string
           is_template: boolean
+          legacy_id: string | null
           name: string
           notes: string | null
           owner_id: string
@@ -878,6 +894,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_template?: boolean
+          legacy_id?: string | null
           name: string
           notes?: string | null
           owner_id: string
@@ -890,6 +907,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_template?: boolean
+          legacy_id?: string | null
           name?: string
           notes?: string | null
           owner_id?: string
@@ -1055,6 +1073,7 @@ export type Database = {
           created_at: string
           duration_seconds: number
           id: string
+          legacy_id: string | null
           name: string
           routine_id: string | null
           started_at: string
@@ -1064,6 +1083,7 @@ export type Database = {
           created_at?: string
           duration_seconds: number
           id?: string
+          legacy_id?: string | null
           name: string
           routine_id?: string | null
           started_at: string
@@ -1073,6 +1093,7 @@ export type Database = {
           created_at?: string
           duration_seconds?: number
           id?: string
+          legacy_id?: string | null
           name?: string
           routine_id?: string | null
           started_at?: string
@@ -1106,6 +1127,10 @@ export type Database = {
       can_view_plan: { Args: { p_plan: string }; Returns: boolean }
       can_view_routine: { Args: { p_routine: string }; Returns: boolean }
       create_invitation: { Args: { p_note?: string }; Returns: string }
+      import_v1_rows: {
+        Args: { p_kind: string; p_rows: Json }
+        Returns: number
+      }
       is_linked: { Args: { p_other: string }; Returns: boolean }
       log_access: {
         Args: { p_client: string; p_scope: string }
