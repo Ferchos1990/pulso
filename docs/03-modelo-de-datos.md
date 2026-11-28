@@ -9,13 +9,13 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 |---|---|---|
 | `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
 | `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) y la declaración de cualificación (`qualification_declared_at`). Las fechas las pone un trigger (migración 0006): la app no puede falsearlas; `dpa_accepted_at` solo se renueva si cambia `dpa_version` |
-| `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2). Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo* |
+| `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2). Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo*. El profesional con `share_nutrition` o `can_assign_nutrition` puede leerlos (no cambiarlos) para el semáforo (migración 0007) |
 | `invitations` | Códigos de invitación del profesional | Se crean con `create_invitation()` y caducan a los 14 días |
 | `client_links` | Vínculo cliente ↔ profesional y sus permisos | Solo se modifica por RPC. Un cliente puede tener varios profesionales. El cliente los lista con `my_professionals()` (incluye vínculos terminados, con el nombre del profesional) |
 | `consent_events` | Historial de cada permiso dado o retirado | Prueba del consentimiento (RGPD art. 7.1) |
 | `access_logs` | Cuándo un profesional abrió cada bloque de datos | Lo ve el cliente |
 | `pro_notes` | Notas privadas del profesional | El cliente no las ve; el profesional las conserva aunque termine el vínculo |
-| `comments` | Comentarios visibles para cliente y profesionales | Asociables a un entreno, día o medición |
+| `comments` | Conversación del cliente con cada profesional | `pro_id` (migración 0007) indica con qué profesional es la conversación: la ven el cliente y ese profesional (con vínculo activo y MFA), no los demás profesionales. Asociables a un entreno, día o medición (`target_type`); el panel usa `general` |
 | `subscriptions` | Suscripción del profesional (fase 2) | Solo la escribe el webhook de Stripe |
 
 ## Entrenamiento y actividad
@@ -102,6 +102,16 @@ El Pulso actual exporta un JSON (`Ajustes › Descargar copia`) con esta forma:
 - `muscle` (masa muscular) no tiene columna en v2: se guarda en `notes` («Masa muscular: 41,2 %»). Los valores fuera de rango se descartan.
 - Recorridos de más de 15 000 puntos se reducen conservando inicio, fin y cortes de tramo. `distance_m` se mantiene tal como la midió el v1.
 - Objetivos (`nutrition_goals`) y ajustes (`user_settings`) se sustituyen por los del archivo. El plan por comidas solo se crea si el usuario no tiene uno activo.
+
+## Panel del profesional (H9, migración 0007)
+
+- **Lista de clientes** (`/pro`): vínculos activos del profesional. El semáforo se calcula en `src/lib/logic/pro-dashboard.ts` solo con los bloques compartidos: cumplimiento del plan de comidas de la semana (frente al `adherence_target_pct` del cliente), entrenos de esta semana y la pasada, último registro y tendencia semanal de peso. Alertas: 4 días o más sin registrar, cumplimiento por debajo del objetivo las dos últimas semanas completas y bajada de peso de más del 1 % semanal (último peso de los últimos 14 días frente al último de entre 7 y 21 días antes, llevado a una semana).
+- **Registro de accesos:** antes de leer un bloque (lista o pestaña de la ficha) se llama a `log_access(cliente, bloque)`; si falla, ese bloque no se muestra. Se espera a la navegación real (`navigation()` de `next/cache`) y las pestañas no se precargan, para que un prefetch no deje un acceso que no ha ocurrido.
+- **Plantillas:** rutinas con `owner_id` = profesional, `client_id` nulo e `is_template = true`. `assign_routine_template(plantilla, clientes[])` (SECURITY INVOKER, una transacción) crea una copia por cliente con `source_routine_id` = plantilla y se salta a quien no tenga `can_assign_training`. Devuelve cuántas creó.
+- **Rutinas asignadas:** el profesional edita y borra solo las que creó él (`can_edit_routine`). Al borrarlas, los entrenos del cliente se conservan (`routine_id` pasa a nulo).
+- **Objetivos:** el profesional hace `update` (no `upsert`) de `nutrition_goals`, porque no tiene política de inserción. **Plan por comidas:** si el cliente ya tiene un plan activo, el profesional lo edita y `created_by` pasa a ser él (el cliente lo ve como «Plan de …»).
+- **Mediciones en consulta:** `body_measurements` con `user_id` = cliente y `created_by` = profesional. El profesional solo edita o borra las suyas; el cliente puede editarlas y borrarlas todas.
+- **Notas privadas** (`pro_notes`): solo su autor. **Comentarios:** el cliente los ve en *Hoy* (últimos 14 días) y en *Ajustes › Mis profesionales › (profesional)*, donde puede responder.
 
 ## Borrado de cuenta (H1)
 
