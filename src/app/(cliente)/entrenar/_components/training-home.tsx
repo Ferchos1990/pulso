@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { ConfirmSheet, Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,34 @@ import { clearDraft, saveDraft, useDraft } from "./draft-store";
 import { ghostBtn, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
 
 /** Rutinas, inicio de sesiones (en directo, libre o pasada) y aviso de entreno en curso. */
-export function TrainingHome({ userId, routines }: { userId: string; routines: RoutineView[] }) {
+export function TrainingHome({
+  userId,
+  routines,
+  pastDate = null,
+}: {
+  userId: string;
+  routines: RoutineView[];
+  /** Día que llega del calendario de Hoy: abre «Registrar entreno pasado» con esa fecha. */
+  pastDate?: string | null;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
   const draft = useDraft(userId);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
-  const [pastOpen, setPastOpen] = useState(false);
-  const [past, setPast] = useState<DraftPast>(() => ({ date: madridToday(), time: "18:00", minutes: "60" }));
+  const [pastOpen, setPastOpen] = useState(pastDate !== null);
+  const [past, setPast] = useState<DraftPast>(() => ({ date: pastDate ?? madridToday(), time: "18:00", minutes: "60" }));
+  const [seenPast, setSeenPast] = useState(pastDate);
+  if (pastDate !== seenPast) {
+    setSeenPast(pastDate);
+    if (pastDate) {
+      setPast((p) => ({ ...p, date: pastDate }));
+      setPastOpen(true);
+    }
+  }
+  useEffect(() => {
+    if (pastDate) router.replace(pathname, { scroll: false });
+  }, [pastDate, pathname, router]);
   const [replace, setReplace] = useState<null | (() => void)>(null);
 
   function start(routine: RoutineView | null, pastData?: DraftPast) {

@@ -190,17 +190,17 @@ function RecorderInner({ userId, sport }: { userId: string; sport: string | null
       </div>
 
       <dl className="grid grid-cols-2 gap-2">
-        <div className="col-span-2 rounded-[18px] border border-line bg-surface p-3 text-center">
-          <dd className="font-heading text-6xl leading-none font-bold tabular-nums">{formatDuration(s)}</dd>
+        <div className="col-span-2 flex flex-col-reverse rounded-[18px] border border-line bg-surface p-3 text-center">
           <dt className="text-sm text-muted-foreground">tiempo</dt>
+          <dd className="font-heading text-6xl leading-none font-bold tabular-nums">{formatDuration(s)}</dd>
         </div>
-        <div className="rounded-[18px] border border-line bg-surface p-3 text-center">
-          <dd className="text-3xl font-semibold tabular-nums">{formatKm(t.rec.distance)}</dd>
+        <div className="flex flex-col-reverse rounded-[18px] border border-line bg-surface p-3 text-center">
           <dt className="text-sm text-muted-foreground">km</dt>
+          <dd className="text-3xl font-semibold tabular-nums">{formatKm(t.rec.distance)}</dd>
         </div>
-        <div className="rounded-[18px] border border-line bg-surface p-3 text-center">
-          <dd className="text-3xl font-semibold tabular-nums">{pv}</dd>
+        <div className="flex flex-col-reverse rounded-[18px] border border-line bg-surface p-3 text-center">
           <dt className="text-sm text-muted-foreground">{pu || "ritmo"}</dt>
+          <dd className="text-3xl font-semibold tabular-nums">{pv}</dd>
         </div>
       </dl>
 

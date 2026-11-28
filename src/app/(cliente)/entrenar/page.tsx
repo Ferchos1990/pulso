@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth/session";
-import { formatDayShort } from "@/lib/logic/dates";
+import { formatDayShort, isDayKey, madridToday } from "@/lib/logic/dates";
 import { formatDuration, formatFixed } from "@/lib/logic/training";
 import { Loading } from "./_components/loading";
 import { TrainingHome } from "./_components/training-home";
@@ -29,12 +29,14 @@ async function Home({ searchParams }: { searchParams: Promise<Record<string, str
   const sp = await searchParams;
   const requested = Number(typeof sp.ver === "string" ? sp.ver : PAGE);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(PAGE, Math.round(requested)), 1000) : PAGE;
+  // Desde el calendario de Hoy: /entrenar?pasado=2026-11-20 abre «Registrar entreno pasado».
+  const pastDate = typeof sp.pasado === "string" && isDayKey(sp.pasado) && sp.pasado <= madridToday() ? sp.pasado : null;
   const { supabase, userId } = await requireUser();
   const [routines, history] = await Promise.all([getRoutines(supabase, userId), getHistory(supabase, userId, limit)]);
 
   return (
     <>
-      <TrainingHome userId={userId} routines={routines} />
+      <TrainingHome userId={userId} routines={routines} pastDate={pastDate} />
 
       <h2 className="mt-8 mb-3 font-heading text-2xl font-bold">
         Historial{" "}
