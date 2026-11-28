@@ -167,5 +167,77 @@ do $$ begin
 end $$;
 reset role;
 
+-- 9. Importación desde Pulso v1 (import_v1_rows): crea filas solo del usuario de la sesión,
+--    no duplica al repetir y no mezcla los ids originales de distintos usuarios.
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$
+declare n int;
+begin
+  n := public.import_v1_rows('exercises', '[{"legacy_id":"c-abc","name":"Remo en anillas","muscle_group":"back"}]');
+  assert n = 1, 'FALLO 9a: no importa el ejercicio propio';
+  n := public.import_v1_rows('foods', '[{"legacy_id":"u-f1","name":"Tortilla","kcal":150,"protein":10,"carbs":2,"fat":11,"portion_g":null}]');
+  assert n = 1, 'FALLO 9b: no importa el alimento propio';
+  n := public.import_v1_rows('routines', '[{"legacy_id":"r1","name":"Fullbody A","items":[
+      {"position":0,"exercise_slug":"sentadilla","exercise_legacy_id":null,"sets":3,"reps":"8-12","rest_seconds":90,"superset":null,"note":null,"alternative":null},
+      {"position":1,"exercise_slug":null,"exercise_legacy_id":"c-abc","sets":3,"reps":"10","rest_seconds":60,"superset":null,"note":null,"alternative":null}]}]');
+  assert n = 1, 'FALLO 9c: no importa la rutina';
+  assert (select count(*) from public.routine_items ri join public.routines r on r.id = ri.routine_id where r.legacy_id = 'r1') = 2,
+    'FALLO 9d: la rutina importada no tiene sus dos ejercicios';
+  n := public.import_v1_rows('workouts', '[{"legacy_id":"w1","name":"Fullbody A","started_at":"2026-01-10T09:00:00.000Z","duration_seconds":3600,"sets":[
+      {"exercise_slug":"sentadilla","exercise_legacy_id":null,"exercise_name":"Sentadilla","ex_position":0,"set_index":0,"kg":60,"reps":8,"rpe":8},
+      {"exercise_slug":null,"exercise_legacy_id":"c-borrado","exercise_name":"Ejercicio borrado","ex_position":1,"set_index":0,"kg":0,"reps":12,"rpe":null}]}]');
+  assert n = 1, 'FALLO 9e: no importa el entreno';
+  assert (select count(*) from public.workout_sets s join public.workouts w on w.id = s.workout_id where w.legacy_id = 'w1') = 2,
+    'FALLO 9f: el entreno importado no tiene sus series';
+  n := public.import_v1_rows('food_entries', '[
+      {"legacy_id":"e1","day":"2026-01-10","meal":"lunch","name":"Arroz","food_legacy_id":null,"base_food_name":"Arroz blanco cocido","grams":150,"kcal":195,"protein":4,"carbs":42,"fat":0.5},
+      {"legacy_id":"e2","day":"2026-01-10","meal":"dinner","name":"Tortilla","food_legacy_id":"u-f1","base_food_name":null,"grams":100,"kcal":150,"protein":10,"carbs":2,"fat":11}]');
+  assert n = 2, 'FALLO 9g: no importa las comidas';
+  assert (select count(*) from public.food_entries where legacy_id in ('e1','e2') and food_id is not null) = 2,
+    'FALLO 9h: las comidas importadas no enlazan con su alimento';
+  n := public.import_v1_rows('body', '[{"legacy_id":"b1","measured_on":"2026-01-10","weight_kg":80.5,"body_fat_pct":null,"waist_cm":null,"chest_cm":null,"hip_cm":null,"arm_cm":null,"thigh_cm":null,"skinfolds":null,"notes":null}]');
+  assert n = 1, 'FALLO 9i: no importa la medida';
+  n := public.import_v1_rows('activities', '[{"legacy_id":"a1","sport":"run","started_at":"2026-01-11T08:00:00.000Z","duration_seconds":1800,"distance_m":5000,"track":null,"notes":""}]');
+  assert n = 1, 'FALLO 9j: no importa la actividad';
+  n := public.import_v1_rows('meal_marks', '[{"day":"2026-01-10","meal":"lunch","status":"ok"}]');
+  assert n = 1, 'FALLO 9k: no importa la marca';
+
+  -- Segunda importación del mismo archivo: nada nuevo
+  n := public.import_v1_rows('workouts', '[{"legacy_id":"w1","name":"Otro","started_at":"2026-01-10T09:00:00.000Z","duration_seconds":1,"sets":[]}]');
+  assert n = 0, 'FALLO 9l: duplica el entreno al reimportar';
+  n := public.import_v1_rows('food_entries', '[{"legacy_id":"e1","day":"2026-01-10","meal":"lunch","name":"Arroz","food_legacy_id":null,"base_food_name":null,"grams":0,"kcal":1,"protein":0,"carbs":0,"fat":0}]');
+  assert n = 0, 'FALLO 9m: duplica la comida al reimportar';
+  n := public.import_v1_rows('routines', '[{"legacy_id":"r1","name":"Fullbody A","items":[]}]');
+  assert n = 0, 'FALLO 9m2: duplica la rutina al reimportar';
+  assert (select count(*) from public.workout_sets s join public.workouts w on w.id = s.workout_id where w.legacy_id = 'w1') = 2,
+    'FALLO 9n: reimportar cambia las series';
+end $$;
+reset role;
+
+-- 9b. Otro usuario con los mismos ids originales: crea los suyos y no toca ni ve los de C
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+do $$
+declare n int;
+begin
+  n := public.import_v1_rows('workouts', '[{"legacy_id":"w1","name":"De D","started_at":"2026-01-12T09:00:00.000Z","duration_seconds":60,"sets":[
+      {"exercise_slug":null,"exercise_legacy_id":"c-abc","exercise_name":"Remo en anillas","ex_position":0,"set_index":0,"kg":0,"reps":5,"rpe":null}]}]');
+  assert n = 1, 'FALLO 9o: D no puede importar un id que ya usó C';
+  assert (select count(*) from public.workouts where legacy_id = 'w1') = 1, 'FALLO 9p: D ve el entreno importado de C';
+  assert (select exercise_id from public.workout_sets limit 1) is null,
+    'FALLO 9q: D enlaza con el ejercicio propio de C';
+end $$;
+reset role;
+
+-- 9c. Anónimo no puede importar
+set local role anon;
+do $$ begin
+  begin
+    perform public.import_v1_rows('workouts', '[]');
+    raise exception 'FALLO 9r: anon puede llamar a import_v1_rows';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

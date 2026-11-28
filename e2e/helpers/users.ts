@@ -64,3 +64,18 @@ export async function logIn(page: Page, user: TestUser) {
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/hoy$/);
 }
+
+/** true si el proyecto ya tiene la migración 0005 (función import_v1_rows). */
+export async function hasImportFunction(): Promise<boolean> {
+  // Con la clave secreta no hay usuario: la función existe si responde "Sin sesión".
+  const { error } = await admin().rpc("import_v1_rows", { p_kind: "meal_marks", p_rows: [] });
+  return !!error && error.code !== "PGRST202";
+}
+
+/** Cuántas filas tiene el usuario en una tabla (para comprobar la importación). */
+export async function countRows(table: "workouts" | "food_entries" | "body_measurements" | "activities" | "routines", userId: string) {
+  const col = table === "routines" ? "owner_id" : "user_id";
+  const { count, error } = await admin().from(table).select("*", { count: "exact", head: true }).eq(col, userId);
+  if (error) throw error;
+  return count ?? 0;
+}
