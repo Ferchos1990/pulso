@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isDayKey } from "@/lib/logic/dates";
-import { MEASURES, SKINFOLD_SITES } from "@/lib/logic/body";
+import { MEASURES, SKINFOLD_SITES, skinfoldSum } from "@/lib/logic/body";
 
 export { firstError } from "./training";
 
@@ -50,3 +50,26 @@ export const checkinSchema = z.object({
   which: z.enum(["weight", "measures"]),
   freq: z.enum(["weekly", "monthly", "off"], { error: "Elige semanal, mensual o sin aviso." }),
 });
+
+/** Fila de body_measurements a partir de un registro validado. La suma de pliegues se calcula aquí. */
+export function bodyRow(e: z.output<typeof bodyEntrySchema>) {
+  const folds: Record<string, number> = {};
+  for (const k of SKINFOLD_SITES) {
+    const v = e.skinfolds[k];
+    if (v != null) folds[k] = Math.round(v * 10) / 10;
+  }
+  const sum = skinfoldSum(folds);
+  return {
+    measured_on: e.date,
+    weight_kg: e.weight,
+    body_fat_pct: e.fat,
+    waist_cm: e.waist,
+    chest_cm: e.chest,
+    hip_cm: e.hip,
+    arm_cm: e.arm,
+    thigh_cm: e.thigh,
+    // La suma se guarda junto a los pliegues (clave `sum`, ver docs/03).
+    skinfolds: sum == null ? null : { ...folds, sum },
+    notes: e.notes || null,
+  };
+}

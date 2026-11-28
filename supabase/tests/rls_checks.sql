@@ -328,5 +328,245 @@ do $$ begin
 end $$;
 reset role;
 
+-- ─────────────────────────────────────────────
+-- 11. Panel del profesional (H9, migración 0007)
+-- Estado de partida: C–Q activo con share_nutrition; C–P terminado. D también es profesional (10b).
+-- ─────────────────────────────────────────────
+
+-- P vuelve a vincularse con C (sin permisos) para probar el aislamiento entre profesionales
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select set_config('test.code_p2', public.create_invitation(null), true);
+reset role;
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select set_config('test.link_p2', public.accept_invitation(current_setting('test.code_p2'))::text, true);
+reset role;
+
+-- 11a. Ajustes de adherencia: Q (nutrición) los lee pero no los cambia; P (sin permisos) no los ve
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+update public.user_settings set adherence_target_pct = 10 where user_id = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  assert (select count(*) from public.user_settings where user_id = '11111111-1111-1111-1111-111111111111') = 1,
+    'FALLO 11a1: Q no ve los ajustes de adherencia de C';
+end $$;
+reset role;
+do $$ begin
+  assert (select adherence_target_pct from public.user_settings where user_id = '11111111-1111-1111-1111-111111111111') = 80,
+    'FALLO 11a2: Q ha cambiado los ajustes de C';
+end $$;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.user_settings where user_id = '11111111-1111-1111-1111-111111111111') = 0,
+    'FALLO 11a3: P ve los ajustes de C sin permiso de nutrición';
+end $$;
+reset role;
+
+-- 11b. Comentarios: cada profesional solo ve su conversación con el cliente
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+insert into public.comments (client_id, author_id, pro_id, target_type, body)
+values ('11111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111',
+        '33333333-3333-3333-3333-333333333333', 'general', 'Hola Q');
+do $$ begin
+  begin  -- C no puede escribir a un profesional con el que no tiene vínculo (D)
+    insert into public.comments (client_id, author_id, pro_id, body)
+    values ('11111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111',
+            '44444444-4444-4444-4444-444444444444', 'Hola D');
+    raise exception 'FALLO 11b1: C escribe a un profesional sin vínculo';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+insert into public.comments (client_id, author_id, pro_id, body)
+values ('11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333',
+        '33333333-3333-3333-3333-333333333333', 'Buen trabajo esta semana');
+do $$ begin
+  assert (select count(*) from public.comments) = 2, 'FALLO 11b2: Q no ve su conversación con C';
+  begin  -- Q no puede escribir en la conversación de P
+    insert into public.comments (client_id, author_id, pro_id, body)
+    values ('11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333',
+            '22222222-2222-2222-2222-222222222222', 'Suplantando a P');
+    raise exception 'FALLO 11b3: Q escribe en la conversación de otro profesional';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+insert into public.comments (client_id, author_id, pro_id, body)
+values ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222',
+        '22222222-2222-2222-2222-222222222222', 'Hola, soy P');
+do $$ begin
+  assert (select count(*) from public.comments) = 1, 'FALLO 11b4: P ve comentarios de la conversación de Q';
+end $$;
+reset role;
+
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333', 'aal1');
+do $$ begin
+  assert (select count(*) from public.comments) = 0, 'FALLO 11b5: Q ve comentarios sin MFA';
+end $$;
+reset role;
+
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select count(*) from public.comments) = 3, 'FALLO 11b6: C no ve todas sus conversaciones';
+end $$;
+reset role;
+
+-- 11c. Plantillas: asignar solo a clientes que lo permiten (assign_routine_template)
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+select set_config('test.tpl', gen_random_uuid()::text, true);
+insert into public.routines (id, owner_id, client_id, name, is_template)
+values (current_setting('test.tpl')::uuid, '33333333-3333-3333-3333-333333333333', null, 'Plantilla Q', true);
+insert into public.routine_items (routine_id, position, exercise_id, sets, reps)
+select current_setting('test.tpl')::uuid, 0, id, 4, '6-8' from public.exercises where owner_id is null limit 1;
+do $$ begin
+  assert public.assign_routine_template(current_setting('test.tpl')::uuid,
+           array['11111111-1111-1111-1111-111111111111']::uuid[]) = 0,
+    'FALLO 11c1: Q asigna una plantilla sin permiso de asignar rutinas';
+end $$;
+reset role;
+
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select count(*) from public.routines where name = 'Plantilla Q') = 0, 'FALLO 11c2: C ve la plantilla de Q';
+end $$;
+select public.set_link_permissions(current_setting('test.link_q')::uuid, '{"can_assign_training": true}');
+reset role;
+
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert public.assign_routine_template(current_setting('test.tpl')::uuid,
+           array['11111111-1111-1111-1111-111111111111', '44444444-4444-4444-4444-444444444444']::uuid[]) = 1,
+    'FALLO 11c3: la asignación no respeta los permisos de cada cliente';
+end $$;
+reset role;
+
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select count(*) from public.routines r join public.routine_items i on i.routine_id = r.id
+           where r.client_id = '11111111-1111-1111-1111-111111111111'
+             and r.owner_id = '33333333-3333-3333-3333-333333333333'
+             and r.source_routine_id = current_setting('test.tpl')::uuid) = 1,
+    'FALLO 11c4: C no recibe la rutina copiada con sus ejercicios';
+end $$;
+reset role;
+
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  begin  -- P no puede usar la plantilla de Q
+    perform public.assign_routine_template(current_setting('test.tpl')::uuid,
+              array['11111111-1111-1111-1111-111111111111']::uuid[]);
+    raise exception 'FALLO 11c5: P usa una plantilla ajena';
+  exception when raise_exception then
+    if sqlerrm <> 'template_not_found' then raise; end if;
+  end;
+  assert (select count(*) from public.routines where client_id = '11111111-1111-1111-1111-111111111111') = 0,
+    'FALLO 11c6: P ve rutinas de C sin permiso de entrenamiento';
+end $$;
+reset role;
+
+-- 11d. Notas privadas: solo las ve su autor; el cliente y otros profesionales no
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+insert into public.pro_notes (pro_id, client_id, body)
+values ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 'Nota privada de Q');
+do $$ begin
+  begin  -- Q no puede escribir notas sobre alguien que no es su cliente
+    insert into public.pro_notes (pro_id, client_id, body)
+    values ('33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444', 'Nota sobre D');
+    raise exception 'FALLO 11d1: Q escribe notas sobre quien no es su cliente';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select count(*) from public.pro_notes) = 0, 'FALLO 11d2: C ve las notas privadas de Q';
+end $$;
+reset role;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.pro_notes) = 0, 'FALLO 11d3: P ve las notas privadas de Q';
+end $$;
+reset role;
+
+-- 11e. Mediciones en consulta: Q solo puede registrarlas si C comparte Cuerpo
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  begin
+    insert into public.body_measurements (user_id, measured_on, weight_kg, created_by)
+    values ('11111111-1111-1111-1111-111111111111', current_date, 79, '33333333-3333-3333-3333-333333333333');
+    raise exception 'FALLO 11e1: Q registra una medición sin permiso de cuerpo';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select public.set_link_permissions(current_setting('test.link_q')::uuid, '{"share_body": true}');
+reset role;
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+insert into public.body_measurements (user_id, measured_on, weight_kg, skinfolds, created_by)
+values ('11111111-1111-1111-1111-111111111111', current_date, 79, '{"triceps": 12, "sum": 12}',
+        '33333333-3333-3333-3333-333333333333');
+do $$ begin
+  begin  -- no puede firmar la medición en nombre del cliente
+    insert into public.body_measurements (user_id, measured_on, weight_kg, created_by)
+    values ('11111111-1111-1111-1111-111111111111', current_date, 78, '11111111-1111-1111-1111-111111111111');
+    raise exception 'FALLO 11e2: Q registra una medición en nombre de C';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select count(*) from public.body_measurements where created_by = '33333333-3333-3333-3333-333333333333') = 1,
+    'FALLO 11e3: C no ve la medición registrada en consulta';
+end $$;
+reset role;
+
+-- 11f. Objetivos diarios: Q solo los cambia con permiso de asignar nutrición
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+update public.nutrition_goals set kcal = 2500 where user_id = '11111111-1111-1111-1111-111111111111';
+reset role;
+do $$ begin
+  assert (select kcal from public.nutrition_goals where user_id = '11111111-1111-1111-1111-111111111111') = 2000,
+    'FALLO 11f1: Q cambia objetivos sin permiso de asignar nutrición';
+end $$;
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select public.set_link_permissions(current_setting('test.link_q')::uuid, '{"can_assign_nutrition": true}');
+reset role;
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+update public.nutrition_goals set kcal = 2500, updated_by = '33333333-3333-3333-3333-333333333333'
+ where user_id = '11111111-1111-1111-1111-111111111111';
+reset role;
+do $$ begin
+  assert (select kcal from public.nutrition_goals where user_id = '11111111-1111-1111-1111-111111111111') = 2500,
+    'FALLO 11f2: Q no puede cambiar objetivos con permiso de asignar nutrición';
+end $$;
+
+-- 11g. Al terminar el vínculo Q deja de ver la conversación, pero conserva sus notas privadas
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select public.revoke_link(current_setting('test.link_q')::uuid);
+reset role;
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.comments) = 0, 'FALLO 11g1: Q ve comentarios tras terminar el vínculo';
+  assert (select count(*) from public.pro_notes) = 1, 'FALLO 11g2: Q pierde sus notas privadas';
+  assert (select count(*) from public.user_settings where user_id = '11111111-1111-1111-1111-111111111111') = 0,
+    'FALLO 11g3: Q ve ajustes de C tras terminar el vínculo';
+end $$;
+reset role;
+
+-- 11h. Anónimo no puede asignar plantillas
+set local role anon;
+do $$ begin
+  begin
+    perform public.assign_routine_template(gen_random_uuid(), '{}'::uuid[]);
+    raise exception 'FALLO 11h: anon puede llamar a assign_routine_template';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

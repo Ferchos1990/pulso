@@ -34,7 +34,13 @@ export function SummaryCard({
   plan,
   freePerWeek,
   adherenceTarget,
+  basePath = "/comida",
+  forPro = false,
 }: {
+  /** Ruta de los enlaces (el panel profesional usa la ficha del cliente). */
+  basePath?: string;
+  /** Vista del profesional: sin el consejo en segunda persona para cerrar la semana. */
+  forPro?: boolean;
   params: ComidaParams;
   period: PeriodRange;
   data: Record<string, DayData>;
@@ -50,7 +56,7 @@ export function SummaryCard({
     period.kind === "year"
       ? yearBars({ today, data, goals, plan, freePerWeek }, Number(period.from.slice(0, 4)))
       : dailyBars(s, period.kind);
-  const remaining = period.kind === "week" && period.current ? weekRemaining(s, today, goals) : null;
+  const remaining = !forPro && period.kind === "week" && period.current ? weekRemaining(s, today, goals) : null;
   const good = (pct: number | null) => (pct == null ? undefined : pct >= adherenceTarget ? "var(--food)" : "var(--warn)");
 
   return (
@@ -63,7 +69,7 @@ export function SummaryCard({
           {VISTAS.map(([k, l]) => (
             <Link
               key={k}
-              href={comidaHref(params, { vista: k, periodo: 0 })}
+              href={comidaHref(params, { vista: k, periodo: 0 }, basePath)}
               scroll={false}
               aria-current={params.vista === k ? "true" : undefined}
               className={cn(
@@ -79,7 +85,7 @@ export function SummaryCard({
 
       <div className="my-2 flex items-center justify-between gap-2">
         <Link
-          href={comidaHref(params, { periodo: params.periodo - 1 })}
+          href={comidaHref(params, { periodo: params.periodo - 1 }, basePath)}
           scroll={false}
           aria-label="Periodo anterior"
           className="flex size-11 items-center justify-center rounded-full border border-line text-2xl"
@@ -93,7 +99,7 @@ export function SummaryCard({
           </span>
         ) : (
           <Link
-            href={comidaHref(params, { periodo: params.periodo + 1 })}
+            href={comidaHref(params, { periodo: params.periodo + 1 }, basePath)}
             scroll={false}
             aria-label="Periodo siguiente"
             className="flex size-11 items-center justify-center rounded-full border border-line text-2xl"
@@ -156,7 +162,7 @@ export function SummaryCard({
       </ul>
 
       {period.kind === "week" ? (
-        <WeekStrip params={params} from={period.from} data={data} goals={goals} plan={plan} />
+        <WeekStrip params={params} from={period.from} data={data} goals={goals} plan={plan} basePath={basePath} />
       ) : null}
 
       {remaining ? (
@@ -199,7 +205,9 @@ function WeekStrip({
   data,
   goals,
   plan,
+  basePath,
 }: {
+  basePath: string;
   params: ComidaParams;
   from: string;
   data: Record<string, DayData>;
@@ -242,7 +250,7 @@ function WeekStrip({
                 </span>
               ) : (
                 <Link
-                  href={comidaHref(params, { dia: k })}
+                  href={comidaHref(params, { dia: k }, basePath)}
                   scroll={false}
                   aria-label={formatKeyLong(k)}
                   aria-current={k === params.dia ? "date" : undefined}

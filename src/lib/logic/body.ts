@@ -86,6 +86,8 @@ export type BodyEntry = {
   notes?: string | null;
   /** true si lo registró un profesional en consulta. */
   byPro?: boolean;
+  /** Quién lo registró (id de perfil). */
+  createdBy?: string;
 };
 
 /** Valor de una medida en un registro (null si no está). */

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { ProComments } from "./_components/pro-comments";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth/session";
 import { activityKcal, formatKm, sportOf, workoutKcal } from "@/lib/logic/activity";
@@ -127,6 +128,10 @@ async function Hoy({ searchParams }: { searchParams: Promise<Record<string, stri
           <CheckinBanner reminder={reminder} />
         </div>
       ) : null}
+
+      <Suspense fallback={null}>
+        <ProComments supabase={supabase} userId={userId} today={today} />
+      </Suspense>
 
       <section aria-label="Calorías y macros de hoy" className="flex items-center gap-4 rounded-[18px] border border-line bg-surface p-4">
         <div className="relative size-32 shrink-0">

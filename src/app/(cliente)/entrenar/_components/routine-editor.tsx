@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { moveItem, newKey } from "@/lib/logic/session";
 import { restLabel, restOptionsFor } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
-import { deleteRoutine, saveRoutine } from "../actions";
+import { deleteRoutine, saveRoutine, type ActionResult } from "../actions";
 import type { CatalogExercise, RoutineView } from "../data";
 import { ExercisePicker } from "./exercise-picker";
 import { ghostBtn, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
@@ -30,6 +30,13 @@ type EditorProps = {
   routine: RoutineView | null;
   catalog: CatalogExercise[];
   defaultRest: number;
+  /** Acciones alternativas (panel profesional: rutinas de un cliente o plantillas). */
+  saveAction?: (input: unknown) => Promise<ActionResult<{ id: string }>>;
+  deleteAction?: (id: string) => Promise<ActionResult>;
+  /** Adónde volver al guardar o borrar (por defecto, /entrenar). */
+  doneHref?: string;
+  /** Texto de la confirmación de borrado. */
+  deleteDescription?: string;
 };
 
 /**
@@ -41,7 +48,15 @@ export function RoutineEditor(props: EditorProps) {
   return <Editor key={`${bfcacheId}-${props.routine?.id ?? "nueva"}`} {...props} />;
 }
 
-function Editor({ routine, catalog, defaultRest }: EditorProps) {
+function Editor({
+  routine,
+  catalog,
+  defaultRest,
+  saveAction = saveRoutine,
+  deleteAction = deleteRoutine,
+  doneHref = "/entrenar",
+  deleteDescription = "Tu historial de entrenos no se toca.",
+}: EditorProps) {
   const router = useRouter();
   const [name, setName] = useState(routine?.name ?? "");
   const [items, setItems] = useState<EditItem[]>(
@@ -72,7 +87,7 @@ function Editor({ routine, catalog, defaultRest }: EditorProps) {
   function save() {
     setError(undefined);
     startTransition(async () => {
-      const res = await saveRoutine({
+      const res = await saveAction({
         id: routine?.id,
         name,
         items: items.map((it) => ({
@@ -89,7 +104,7 @@ function Editor({ routine, catalog, defaultRest }: EditorProps) {
         setError(res.error);
         return;
       }
-      router.push("/entrenar");
+      router.push(doneHref);
       router.refresh();
     });
   }
@@ -97,13 +112,13 @@ function Editor({ routine, catalog, defaultRest }: EditorProps) {
   function remove() {
     if (!routine) return;
     startTransition(async () => {
-      const res = await deleteRoutine(routine.id);
+      const res = await deleteAction(routine.id);
       if (!res.ok) {
         setConfirmDelete(false);
         setError(res.error);
         return;
       }
-      router.push("/entrenar");
+      router.push(doneHref);
       router.refresh();
     });
   }
@@ -271,7 +286,7 @@ function Editor({ routine, catalog, defaultRest }: EditorProps) {
       <ConfirmSheet
         open={confirmDelete}
         title="¿Borrar la rutina?"
-        description="Tu historial de entrenos no se toca."
+        description={deleteDescription}
         confirmLabel="Borrar rutina"
         pending={pending}
         onConfirm={remove}

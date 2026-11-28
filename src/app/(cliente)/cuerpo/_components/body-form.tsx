@@ -8,13 +8,19 @@ import { madridToday } from "@/lib/logic/dates";
 import { MEASURES, SKINFOLD_MEASURES, SKINFOLD_SITES, skinfoldSum, type BodyEntry, type SkinfoldSite } from "@/lib/logic/body";
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
-import { deleteBodyEntry, saveBodyEntry } from "../actions";
+import { deleteBodyEntry, saveBodyEntry, type ActionResult } from "../actions";
 import { ghostBtn, inputClass, labelClass, primaryBtn } from "./ui";
 
 /** peso = solo peso · medidas = % graso, perímetros y pliegues · todo = formulario completo. */
 export type BodyFormMode = "weight" | "measures" | "all";
 
 type Values = Record<string, string>;
+
+/** Acciones alternativas (panel profesional: mediciones en consulta de un cliente). */
+export type BodyActions = {
+  save: (input: unknown) => Promise<ActionResult>;
+  remove: (id: string) => Promise<ActionResult>;
+};
 
 const show = (v: number | null | undefined) => (v == null ? "" : formatFixed(v, v % 1 ? 1 : 0));
 
@@ -37,22 +43,48 @@ export function BodyFormSheet({
   entry,
   onClose,
   onMode,
+  actions,
 }: {
   open: boolean;
   mode: BodyFormMode;
   entry: BodyEntry | null;
   onClose: () => void;
   onMode: (m: BodyFormMode) => void;
+  actions?: BodyActions;
 }) {
-  const title = entry ? "Editar registro" : mode === "weight" ? "Registrar peso" : mode === "measures" ? "Registrar medidas" : "Registrar peso y medidas";
+  const title = entry
+    ? "Editar registro"
+    : actions
+      ? "Medición en consulta"
+      : mode === "weight"
+        ? "Registrar peso"
+        : mode === "measures"
+          ? "Registrar medidas"
+          : "Registrar peso y medidas";
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {open ? <BodyForm key={`${entry?.id ?? "new"}-${mode}`} mode={entry ? "all" : mode} entry={entry} onDone={onClose} onMode={onMode} /> : null}
+      {open ? (
+        <BodyForm key={`${entry?.id ?? "new"}-${mode}`} mode={entry ? "all" : mode} entry={entry} onDone={onClose} onMode={onMode} actions={actions} />
+      ) : null}
     </Sheet>
   );
 }
 
-function BodyForm({ mode, entry, onDone, onMode }: { mode: BodyFormMode; entry: BodyEntry | null; onDone: () => void; onMode: (m: BodyFormMode) => void }) {
+function BodyForm({
+  mode,
+  entry,
+  onDone,
+  onMode,
+  actions,
+}: {
+  mode: BodyFormMode;
+  entry: BodyEntry | null;
+  onDone: () => void;
+  onMode: (m: BodyFormMode) => void;
+  actions?: BodyActions;
+}) {
+  const save = actions?.save ?? saveBodyEntry;
+  const del = actions?.remove ?? deleteBodyEntry;
   const router = useRouter();
   const [v, setV] = useState<Values>(() => initial(entry));
   const [error, setError] = useState<string>();
@@ -81,7 +113,7 @@ function BodyForm({ mode, entry, onDone, onMode }: { mode: BodyFormMode; entry: 
       notes: v.notes ?? "",
     };
     startTransition(async () => {
-      const r = await saveBodyEntry(payload);
+      const r = await save(payload);
       if (!r.ok) return setError(r.error);
       onDone();
       router.refresh();
@@ -91,7 +123,7 @@ function BodyForm({ mode, entry, onDone, onMode }: { mode: BodyFormMode; entry: 
   function remove() {
     if (!entry) return;
     startTransition(async () => {
-      const r = await deleteBodyEntry(entry.id);
+      const r = await del(entry.id);
       setConfirmDelete(false);
       if (!r.ok) return setError(r.error);
       onDone();
@@ -101,8 +133,13 @@ function BodyForm({ mode, entry, onDone, onMode }: { mode: BodyFormMode; entry: 
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-      {entry?.byPro ? (
+      {entry?.byPro && !actions ? (
         <p className="rounded-xl bg-body/10 px-3 py-2 text-sm">Registrado por tu profesional en consulta.</p>
+      ) : null}
+      {actions ? (
+        <p className="rounded-xl bg-body/10 px-3 py-2 text-sm">
+          Queda en el historial del cliente como «en consulta». Él puede verla, editarla y borrarla.
+        </p>
       ) : null}
       <label className={labelClass}>
         Fecha
@@ -119,7 +156,9 @@ function BodyForm({ mode, entry, onDone, onMode }: { mode: BodyFormMode; entry: 
       {folds ? (
         <fieldset className="mt-1 flex flex-col gap-3">
           <legend className="mb-1 text-lg font-bold">Pliegues ISAK (mm)</legend>
-          <p className="-mt-1 text-sm text-muted-foreground">Los 8 pliegues de tu informe. La suma se calcula sola.</p>
+          <p className="-mt-1 text-sm text-muted-foreground">
+            {actions ? "Los 8 pliegues del protocolo ISAK." : "Los 8 pliegues de tu informe."} La suma se calcula sola.
+          </p>
           <div className="grid grid-cols-2 gap-3">
             {SKINFOLD_MEASURES.map((m) => (
               <label key={m.key} className={labelClass}>

@@ -11,7 +11,7 @@
 | `pro_can(cliente, alcance)` | Devuelve `true` si el usuario actual es profesional con vínculo **activo**, ha verificado **MFA** (`aal2`) y el cliente activó ese alcance (`training`, `nutrition`, `body`, `activity`, `assign_training`, `assign_nutrition`, `any`) |
 | `is_linked(otro)` | Hay vínculo activo en cualquier sentido. Solo para ver nombres y ejercicios o alimentos personalizados |
 | Políticas RLS | En las 23 tablas. Patrón: "es mío" **o** `pro_can(dueño, bloque)` |
-| RPC | `create_invitation`, `accept_invitation`, `set_link_permissions`, `revoke_link`, `log_access`. Son la única forma de crear o cambiar vínculos y permisos |
+| RPC | `create_invitation`, `accept_invitation`, `set_link_permissions`, `revoke_link`, `log_access`. Son la única forma de crear o cambiar vínculos y permisos. `assign_routine_template` (0007) copia plantillas con los permisos del profesional (SECURITY INVOKER) |
 
 ## Matriz de acceso del profesional
 
@@ -22,10 +22,11 @@
 | Rutinas asignadas | `share_training` (las que creó él, siempre) | `can_assign_training` |
 | Comidas y marcas | `share_nutrition` | No |
 | Objetivos y plan por comidas | `share_nutrition` o `can_assign_nutrition` | `can_assign_nutrition` |
+| Ajustes de adherencia (objetivo de cumplimiento, comidas libres) | `share_nutrition` o `can_assign_nutrition` | No |
 | Medidas y pliegues | `share_body` | Insertar mediciones de consulta con `share_body` |
 | Actividades y recorridos | `share_activity` | No |
 | Notas privadas | Solo las suyas | Con vínculo activo |
-| Comentarios | Con vínculo activo | Con vínculo activo |
+| Comentarios | Solo su conversación con el cliente (`pro_id`), con vínculo activo | En su conversación, con vínculo activo |
 
 ## Ciclo de vida del vínculo
 
@@ -37,6 +38,8 @@
 ## Registro de accesos
 
 Cada vez que el panel profesional carga un bloque de un cliente, el servidor llama a `log_access(cliente, bloque)` (como mucho un registro cada 30 minutos por bloque). El cliente lo ve en *Ajustes › Accesos a mis datos*.
+
+En el panel (H9): la lista de clientes registra los bloques que usa para el semáforo (nutrición, entrenamiento, cuerpo y actividad, si se comparten) y cada pestaña de la ficha registra el suyo. Se registra **antes** de leer los datos; si el registro falla, no se muestran. Los enlaces a las pestañas no se precargan y el registro espera a la navegación real.
 
 ## MFA
 
@@ -53,7 +56,7 @@ Cada vez que el panel profesional carga un bloque de un cliente, el servidor lla
 3. Debe terminar con `OK: todas las pruebas de permisos han pasado`. Todo se deshace al final (`rollback`).
 4. Si Claude Code añade una tabla o cambia una política, debe añadir su prueba a este archivo.
 
-Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo.
+Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo. Desde H9 (sección 11): ajustes de adherencia, aislamiento de comentarios entre profesionales, asignación de plantillas, notas privadas, mediciones en consulta, objetivos con y sin permiso y lo que conserva el profesional al terminar el vínculo.
 
 ## Otras medidas
 

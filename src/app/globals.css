@@ -29,6 +29,7 @@
   --color-food: var(--food);
   --color-body: var(--body);
   --color-warn: var(--warn);
+  --color-caution: var(--caution);
   --color-on-accent: var(--on-accent);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -85,6 +86,7 @@
   --food: #3B8A34;
   --body: #7546C9;
   --warn: #C0362F;
+  --caution: #94580A;
   --on-accent: #FFFFFF;
   --grid: rgba(23, 33, 43, 0.07);
   color-scheme: light;
@@ -103,6 +105,7 @@
     --food: #73C16B;
     --body: #B48DF7;
     --warn: #F06A62;
+    --caution: #E9A93F;
     --on-accent: #0E1318;
     --grid: rgba(231, 235, 238, 0.07);
     color-scheme: dark;
@@ -121,6 +124,7 @@
   --food: #73C16B;
   --body: #B48DF7;
   --warn: #F06A62;
+  --caution: #E9A93F;
   --on-accent: #0E1318;
   --grid: rgba(231, 235, 238, 0.07);
   color-scheme: dark;
