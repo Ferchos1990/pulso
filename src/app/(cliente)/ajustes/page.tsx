@@ -8,6 +8,7 @@ import { DeleteAccount } from "./delete-account";
 import { getNutritionContext } from "../comida/data";
 import { getTrainingSettings } from "../entrenar/data";
 import { NameForm } from "./name-form";
+import { ImportV1 } from "./import-v1";
 import { GoalsForm, MealPlanEditor } from "./nutrition-settings";
 import { TrainingSettingsForm } from "./training-settings";
 
@@ -40,6 +41,10 @@ export default function AjustesPage() {
           <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
             <Training />
           </Suspense>
+        </Section>
+
+        <Section title="Importar desde Pulso v1" id="importar">
+          <ImportV1 />
         </Section>
 
         <Section title="Sesión">

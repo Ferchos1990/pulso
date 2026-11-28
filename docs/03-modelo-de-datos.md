@@ -91,6 +91,18 @@ El Pulso actual exporta un JSON (`Ajustes › Descargar copia`) con esta forma:
 | `activities[] {sport,date,durationSec,distanceM,track,notes}` | `activities` (`correr→run`, `remo→row`, `bici→bike`, `caminar→walk`, `vela→sail`, `padel→padel`, `nadar→swim`, `otro→other`) |
 | `settings.profile` (PIN) | No se migra: en v2 hay cuenta real; el PIN local es opcional |
 
+**Cómo funciona la importación (*Ajustes › Importar desde Pulso v1*, migración 0005):**
+- El archivo se lee y se convierte en el navegador (`src/lib/logic/import-v1.ts`); no se guarda en ningún sitio. Se muestra un resumen antes de importar.
+- Los datos se envían por lotes a la server action `importV1Batch`, que los vuelve a validar con zod (`src/lib/validation/import.ts`) y llama a `import_v1_rows(p_kind, p_rows)`. La función es `SECURITY INVOKER` (RLS se aplica como en el resto de la app), usa `auth.uid()` como dueño de todo y cada lote es una transacción.
+- **Sin duplicados:** `exercises`, `routines`, `workouts`, `activities`, `foods`, `food_entries` y `body_measurements` tienen la columna `legacy_id` (id original del v1) con índice único por usuario. Lo que ya existe se salta. Las entradas de comida o medidas antiguas sin id usan `día#posición`. Las `meal_marks` existentes no se sobrescriben.
+- Rutinas: se comprueba antes si existe (sin `ON CONFLICT`, porque la política de lectura no ve la fila nueva; ver notas de H3).
+- Ejercicios: base por `slug`; propios (`c-…`) por `legacy_id`. Si un ejercicio ya no existe, la serie se guarda con su nombre y `exercise_id` nulo, y en la rutina se omite.
+- Alimentos de un registro: los base del v1 (`b0`, `b1`…) se enlazan por nombre con los alimentos base; los propios (`u-…`) por `legacy_id`.
+- Se descartan las comidas que el v1 tenía marcadas como borradas (`settings.delFood`).
+- `muscle` (masa muscular) no tiene columna en v2: se guarda en `notes` («Masa muscular: 41,2 %»). Los valores fuera de rango se descartan.
+- Recorridos de más de 15 000 puntos se reducen conservando inicio, fin y cortes de tramo. `distance_m` se mantiene tal como la midió el v1.
+- Objetivos (`nutrition_goals`) y ajustes (`user_settings`) se sustituyen por los del archivo. El plan por comidas solo se crea si el usuario no tiene uno activo.
+
 ## Borrado de cuenta (H1)
 
 *Ajustes › Borrar mi cuenta* llama a `POST /api/cuenta/borrar`, que verifica la sesión y borra el usuario de `auth.users` con la clave secreta. Todo lo demás se borra en cascada (`on delete cascade`).
