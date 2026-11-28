@@ -20,6 +20,10 @@ export const metadata: Metadata = {
   title: { default: "Pulso", template: "%s · Pulso" },
   description: "Entrenamiento y nutrición, con o sin tu profesional.",
   appleWebApp: { capable: true, title: "Pulso", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
