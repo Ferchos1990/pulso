@@ -142,6 +142,20 @@ do $$ begin
 end $$;
 reset role;
 
+-- 7b. Perfil: C puede cambiar su nombre pero no la constancia de mayoría de edad
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+update public.profiles set display_name = 'Nombre nuevo' where id = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  assert (select display_name from public.profiles where id = '11111111-1111-1111-1111-111111111111') = 'Nombre nuevo',
+    'FALLO 7b1: C no puede cambiar su nombre';
+  begin
+    update public.profiles set adult_confirmed_at = now() where id = '11111111-1111-1111-1111-111111111111';
+    raise exception 'FALLO 7b2: C puede modificar adult_confirmed_at';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 -- 8. Anónimo: sin acceso
 set local role anon;
 do $$ begin

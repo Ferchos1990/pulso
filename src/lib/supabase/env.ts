@@ -1,4 +1,6 @@
-// Solo variables PÚBLICAS (NEXT_PUBLIC_*). La clave de servicio nunca se usa aquí.
+// Solo variables PÚBLICAS (NEXT_PUBLIC_*). La clave secreta nunca se usa aquí.
+// NEXT_PUBLIC_SUPABASE_ANON_KEY contiene la clave "publishable" (sb_publishable_...):
+// mantenemos el nombre antiguo de la variable porque ya está así en Vercel y en .env.local.
 export function getSupabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
