@@ -8,10 +8,10 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | Tabla | Para qué | Notas |
 |---|---|---|
 | `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
-| `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) |
+| `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) y la declaración de cualificación (`qualification_declared_at`). Las fechas las pone un trigger (migración 0006): la app no puede falsearlas; `dpa_accepted_at` solo se renueva si cambia `dpa_version` |
 | `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2). Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo* |
 | `invitations` | Códigos de invitación del profesional | Se crean con `create_invitation()` y caducan a los 14 días |
-| `client_links` | Vínculo cliente ↔ profesional y sus permisos | Solo se modifica por RPC. Un cliente puede tener varios profesionales |
+| `client_links` | Vínculo cliente ↔ profesional y sus permisos | Solo se modifica por RPC. Un cliente puede tener varios profesionales. El cliente los lista con `my_professionals()` (incluye vínculos terminados, con el nombre del profesional) |
 | `consent_events` | Historial de cada permiso dado o retirado | Prueba del consentimiento (RGPD art. 7.1) |
 | `access_logs` | Cuándo un profesional abrió cada bloque de datos | Lo ve el cliente |
 | `pro_notes` | Notas privadas del profesional | El cliente no las ve; el profesional las conserva aunque termine el vínculo |

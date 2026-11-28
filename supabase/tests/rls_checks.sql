@@ -239,5 +239,94 @@ do $$ begin
 end $$;
 reset role;
 
+-- 10. Modo profesional y vinculación (H8, migración 0006)
+-- 10a. Sin MFA (aal1) no se pueden crear invitaciones
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222', 'aal1');
+do $$ begin
+  begin
+    perform public.create_invitation(null);
+    raise exception 'FALLO 10a: P crea invitaciones sin MFA';
+  exception when raise_exception then
+    if sqlerrm <> 'mfa_required' then raise; end if;
+  end;
+end $$;
+reset role;
+
+-- 10b. La fecha de aceptación del contrato de encargo la pone la base de datos
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.professional_profiles (user_id, kind, dpa_accepted_at, dpa_version)
+values ('44444444-4444-4444-4444-444444444444', 'both', '2000-01-01', 'v1');
+update public.professional_profiles set dpa_accepted_at = '2000-01-01', qualification_declared_at = null
+ where user_id = '44444444-4444-4444-4444-444444444444';
+do $$ begin
+  assert (select dpa_accepted_at = now() and qualification_declared_at = now()
+            from public.professional_profiles where user_id = '44444444-4444-4444-4444-444444444444'),
+    'FALLO 10b: se puede falsear la fecha de aceptación del contrato o de la declaración';
+end $$;
+reset role;
+
+-- 10c. Un segundo código del mismo profesional no borra en silencio los permisos activos
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+select set_config('test.code_q1', public.create_invitation(null), true);
+select set_config('test.code_q2', public.create_invitation(null), true);
+reset role;
+
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select set_config('test.link_q', public.accept_invitation(current_setting('test.code_q1'))::text, true);
+select public.set_link_permissions(current_setting('test.link_q')::uuid, '{"share_nutrition": true}');
+do $$ begin
+  begin
+    perform public.accept_invitation(current_setting('test.code_q2'));
+    raise exception 'FALLO 10c1: acepta un código con un vínculo ya activo';
+  exception when raise_exception then
+    if sqlerrm <> 'already_linked' then raise; end if;
+  end;
+  assert (select share_nutrition from public.client_links where id = current_setting('test.link_q')::uuid),
+    'FALLO 10c2: aceptar otro código ha retirado permisos';
+end $$;
+reset role;
+
+-- 10d. my_professionals: C ve a sus profesionales (también el vínculo terminado con P); D no ve los de C
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  assert (select count(*) from public.my_professionals()) = 2, 'FALLO 10d1: C no ve sus dos vínculos';
+  assert (select display_name is not null from public.my_professionals()
+           where pro_id = '22222222-2222-2222-2222-222222222222' and status = 'revoked'),
+    'FALLO 10d2: C no ve el nombre del profesional con vínculo terminado';
+end $$;
+reset role;
+
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+do $$ begin
+  assert (select count(*) from public.my_professionals()) = 0, 'FALLO 10d3: D ve vínculos de otros';
+end $$;
+reset role;
+
+-- 10e. Q no puede leer el historial de consentimiento de otro vínculo ni escribir en él
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.consent_events
+           where link_id <> current_setting('test.link_q')::uuid) = 0,
+    'FALLO 10e1: Q ve historial de consentimiento de otro vínculo';
+  begin
+    insert into public.consent_events (link_id, client_id, permission, granted)
+    values (current_setting('test.link_q')::uuid, '11111111-1111-1111-1111-111111111111', 'share_body', true);
+    raise exception 'FALLO 10e2: Q puede escribir en el historial de consentimiento';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- 10f. Anónimo no puede listar profesionales
+set local role anon;
+do $$ begin
+  begin
+    perform public.my_professionals();
+    raise exception 'FALLO 10f: anon puede llamar a my_professionals';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

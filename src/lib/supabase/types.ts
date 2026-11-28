@@ -761,6 +761,7 @@ export type Database = {
           kind: string
           license_number: string | null
           qualifications: string | null
+          qualification_declared_at: string | null
           user_id: string
         }
         Insert: {
@@ -771,6 +772,7 @@ export type Database = {
           kind: string
           license_number?: string | null
           qualifications?: string | null
+          qualification_declared_at?: string | null
           user_id: string
         }
         Update: {
@@ -781,6 +783,7 @@ export type Database = {
           kind?: string
           license_number?: string | null
           qualifications?: string | null
+          qualification_declared_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -1135,6 +1138,27 @@ export type Database = {
       log_access: {
         Args: { p_client: string; p_scope: string }
         Returns: undefined
+      }
+      my_professionals: {
+        Args: never
+        Returns: {
+          business_name: string | null
+          can_assign_nutrition: boolean
+          can_assign_training: boolean
+          created_at: string
+          display_name: string
+          kind: string | null
+          license_number: string | null
+          link_id: string
+          pro_id: string
+          qualifications: string | null
+          revoked_at: string | null
+          share_activity: boolean
+          share_body: boolean
+          share_nutrition: boolean
+          share_training: boolean
+          status: string
+        }[]
       }
       pro_can: { Args: { p_client: string; p_scope: string }; Returns: boolean }
       revoke_link: { Args: { p_link: string }; Returns: undefined }
