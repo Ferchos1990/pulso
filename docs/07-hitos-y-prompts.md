@@ -180,6 +180,8 @@ accesibilidad (etiquetas, contraste, tamaños táctiles).
 ```
 **Hecho cuando:** se instala en el iPhone con icono propio, las páginas legales están enlazadas y el GPS funciona desde la app instalada.
 
+> **Entrega 8A (hecha):** PWA (iconos, pantallas de arranque, service worker, página offline, instrucciones de instalación), páginas legales en borrador, aviso de bienestar, aceptación de condiciones en el registro, cabeceras de seguridad, borrado de cuenta que conserva lo del profesional (migración 0008) y recuperación de contraseña / confirmación de email listas tras variables de entorno. Quedan de H10: Sentry y la revisión completa de accesibilidad.
+
 ---
 
 ## H11 · Preparar el piloto

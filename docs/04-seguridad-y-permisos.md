@@ -25,7 +25,8 @@
 | Ajustes de adherencia (objetivo de cumplimiento, comidas libres) | `share_nutrition` o `can_assign_nutrition` | No |
 | Medidas y pliegues | `share_body` | Insertar mediciones de consulta con `share_body` |
 | Actividades y recorridos | `share_activity` | No |
-| Notas privadas | Solo las suyas | Con vínculo activo |
+| Notas privadas | Solo las suyas | Con vínculo activo. Archivadas (cliente borrado): solo leer y eliminar |
+| Mediciones en consulta archivadas (`pro_archived_measurements`) | Solo las suyas | No (solo eliminar) |
 | Comentarios | Solo su conversación con el cliente (`pro_id`), con vínculo activo | En su conversación, con vínculo activo |
 
 ## Ciclo de vida del vínculo
@@ -56,12 +57,13 @@ En el panel (H9): la lista de clientes registra los bloques que usa para el sem�
 3. Debe terminar con `OK: todas las pruebas de permisos han pasado`. Todo se deshace al final (`rollback`).
 4. Si Claude Code añade una tabla o cambia una política, debe añadir su prueba a este archivo.
 
-Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo. Desde H9 (sección 11): ajustes de adherencia, aislamiento de comentarios entre profesionales, asignación de plantillas, notas privadas, mediciones en consulta, objetivos con y sin permiso y lo que conserva el profesional al terminar el vínculo.
+Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo. Desde H9 (sección 11): ajustes de adherencia, aislamiento de comentarios entre profesionales, asignación de plantillas, notas privadas, mediciones en consulta, objetivos con y sin permiso y lo que conserva el profesional al terminar el vínculo. Desde 0008 (sección 12): borrado de cuenta del cliente (se borran sus datos, se conservan bloqueadas las notas y mediciones en consulta del profesional, nadie más las ve, no se pueden editar ni crear a mano) y que el usuario no puede falsear su aceptación de condiciones.
 
 ## Otras medidas
 
 - `.env.local` y claves fuera del repositorio. Secretos de producción solo en Vercel.
-- Cabeceras de seguridad en `next.config` (CSP, `X-Frame-Options`, `Referrer-Policy`).
+- Cabeceras de seguridad en `next.config.ts`, definidas en `src/lib/security/headers.ts` (con tests): CSP (solo el propio dominio, Supabase y las teselas de OpenFreeMap; `frame-ancestors 'none'`; `script-src` necesita `'unsafe-inline'` por los scripts de hidratación de Next), `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (`geolocation=(self)`, `screen-wake-lock=(self)`, cámara y micrófono desactivados), `X-Content-Type-Options`, `Cross-Origin-Opener-Policy` y HSTS en producción. El test de GPS de Playwright falla si aparece cualquier violación de CSP.
+- Service worker (`src/sw/sw.ts`): solo guarda en caché archivos estáticos (`/_next/static`, iconos, pantallas de arranque, worker del mapa) y la página `/offline`. Nunca páginas, datos de pantallas, `/api`, Supabase ni teselas del mapa (test `e2e/pwa.spec.ts`).
 - Contraseñas: mínimo 10 caracteres y protección de contraseñas filtradas activada en Supabase Auth.
 - Copias de seguridad diarias (Supabase Pro) y prueba de restauración antes del lanzamiento.
 - Sentry sin datos personales (`sendDefaultPii: false`, filtrar cuerpos de peticiones).
