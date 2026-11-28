@@ -9,6 +9,8 @@ import { getNutritionContext } from "../comida/data";
 import { getTrainingSettings } from "../entrenar/data";
 import { NameForm } from "./name-form";
 import { ImportV1 } from "./import-v1";
+import { ProModeSummary } from "./profesional/summary";
+import { MyProfessionals } from "./profesionales/my-professionals";
 import { GoalsForm, MealPlanEditor } from "./nutrition-settings";
 import { TrainingSettingsForm } from "./training-settings";
 
@@ -40,6 +42,18 @@ export default function AjustesPage() {
         <Section title="Entrenamiento" id="entrenamiento">
           <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
             <Training />
+          </Suspense>
+        </Section>
+
+        <Section title="Mis profesionales" id="profesionales">
+          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+            <MyProfessionals />
+          </Suspense>
+        </Section>
+
+        <Section title="Modo profesional" id="modo-profesional">
+          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+            <ProModeSummary />
           </Suspense>
         </Section>
 

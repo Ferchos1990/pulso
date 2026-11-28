@@ -79,3 +79,40 @@ export async function countRows(table: "workouts" | "food_entries" | "body_measu
   if (error) throw error;
   return count ?? 0;
 }
+
+/** true si el proyecto ya tiene la migración 0006 (función my_professionals). */
+export async function hasLinkingFunctions(): Promise<boolean> {
+  const { error } = await admin().rpc("my_professionals");
+  return !error || error.code !== "PGRST202";
+}
+
+/**
+ * Da de alta a un usuario de prueba como profesional y le crea un código de invitación.
+ * (En la app el código sale de create_invitation, que exige MFA; aquí lo prepara el script de administración.)
+ */
+export async function makeProWithInvitation(proId: string): Promise<string> {
+  const db = admin();
+  const { error: e1 } = await db.from("professional_profiles").insert({
+    user_id: proId,
+    kind: "trainer",
+    qualifications: "Grado en CAFYD (prueba)",
+    dpa_version: "v1",
+    dpa_accepted_at: new Date().toISOString(),
+  });
+  if (e1) throw e1;
+  const code = randomBytes(4).toString("hex").toUpperCase();
+  const { error: e2 } = await db.from("invitations").insert({ pro_id: proId, code });
+  if (e2) throw e2;
+  return code;
+}
+
+/** Permisos actuales del vínculo cliente ↔ profesional (para comprobar lo que guarda la base de datos). */
+export async function getLink(clientId: string, proId: string) {
+  const { data } = await admin()
+    .from("client_links")
+    .select("status, share_training, share_nutrition, share_body, share_activity, can_assign_training, can_assign_nutrition")
+    .eq("client_id", clientId)
+    .eq("pro_id", proId)
+    .maybeSingle();
+  return data as Record<string, string | boolean> | null;
+}
