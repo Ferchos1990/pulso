@@ -45,6 +45,14 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | `nutrition_goals` | Objetivo diario de kcal y macros |
 | `meal_plans` + `meal_plan_items` | Plan por comidas: objetivo de cada toma, mínimo de proteína, opciones y notas. Un plan activo por cliente |
 
+**Notas de uso (H4 · Comida):**
+- Los valores de un registro del buscador (`food_entries` con `food_id`) se calculan en el servidor a partir del alimento y los gramos; el navegador solo envía `food_id` y gramos.
+- Añadido rápido: `food_id` nulo y `grams = 0`.
+- `meal_marks`: quitar la marca borra la fila (vuelve el cálculo automático).
+- Plan por comidas: se edita el plan activo (`meal_plans.active`) y sus tres filas de `meal_plan_items` con upsert. Al crear el plan, el `id` se genera en el servidor y se inserta sin `RETURNING` (misma razón que en las rutinas: `can_view_plan`). «Quitar plan» lo desactiva (`active = false`), no lo borra.
+- Alimentos propios: al borrarlos, los registros que los usaban se conservan (`food_id` pasa a nulo).
+- Los resúmenes leen `food_entries` y `meal_marks` del periodo por páginas de 1000 filas (límite de la API).
+
 ## Cuerpo
 
 | Tabla | Para qué |

@@ -37,3 +37,79 @@ export function formatDayShort(iso: string | Date): string {
 export function formatDayLong(iso: string | Date): string {
   return format(new TZDate(new Date(iso).getTime(), APP_TZ), "EEEE, d 'de' MMMM · HH:mm", { locale: es });
 }
+
+// ─────────────────────────────────────────────
+// Días de calendario como texto "yyyy-MM-dd" (sin hora ni zona)
+// ─────────────────────────────────────────────
+
+const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** true si es un día válido "yyyy-MM-dd". */
+export function isDayKey(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const m = DAY_KEY.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!));
+  return d.getUTCFullYear() === +m[1]! && d.getUTCMonth() === +m[2]! - 1 && d.getUTCDate() === +m[3]!;
+}
+
+function keyToUtc(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function utcToKey(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/** Suma (o resta) días a un día "yyyy-MM-dd". */
+export function addDays(key: string, days: number): string {
+  const d = keyToUtc(key);
+  d.setUTCDate(d.getUTCDate() + days);
+  return utcToKey(d);
+}
+
+/** Día de la semana con lunes = 0 … domingo = 6. */
+export function weekdayIndex(key: string): number {
+  return (keyToUtc(key).getUTCDay() + 6) % 7;
+}
+
+/** Lunes de la semana del día (la semana empieza en lunes). */
+export function startOfWeekKey(key: string): string {
+  return addDays(key, -weekdayIndex(key));
+}
+
+/** Primer día del mes desplazado `offsetMonths` meses. */
+export function startOfMonthKey(key: string, offsetMonths = 0): string {
+  const d = keyToUtc(key);
+  return utcToKey(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offsetMonths, 1)));
+}
+
+/** Días desde `from` (incluido) hasta `to` (excluido). */
+export function daysBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let k = from; k < to; k = addDays(k, 1)) out.push(k);
+  return out;
+}
+
+/** Día de calendario como fecha a mediodía UTC (para formatear sin saltos de zona). */
+function keyToNoon(key: string): Date {
+  const d = keyToUtc(key);
+  d.setUTCHours(12);
+  return d;
+}
+
+/** "28 nov" para un día "yyyy-MM-dd". */
+export function formatKeyShort(key: string): string {
+  return format(new TZDate(keyToNoon(key).getTime(), APP_TZ), "d MMM", { locale: es });
+}
+
+/** "sábado, 28 de noviembre" para un día "yyyy-MM-dd". */
+export function formatKeyLong(key: string): string {
+  return format(new TZDate(keyToNoon(key).getTime(), APP_TZ), "EEEE, d 'de' MMMM", { locale: es });
+}
+
+/** "noviembre de 2026" para un día "yyyy-MM-dd". */
+export function formatKeyMonth(key: string): string {
+  return format(new TZDate(keyToNoon(key).getTime(), APP_TZ), "MMMM 'de' yyyy", { locale: es });
+}

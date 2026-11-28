@@ -1,0 +1,141 @@
+import { expect, test } from "@playwright/test";
+import { createTestUser, deleteTestUser, hasSupabase, logIn, type TestUser } from "./helpers/users";
+
+// Cada test con su propio usuario de prueba en pulso-dev (datos ficticios).
+test.use({ storageState: { cookies: [], origins: [] } });
+test.skip(!hasSupabase, "Necesita las claves de Supabase en .env.local");
+
+let user: TestUser;
+test.beforeEach(async ({ page }) => {
+  user = await createTestUser("Comida E2E");
+  await logIn(page, user);
+});
+test.afterEach(async () => {
+  await deleteTestUser(user.id);
+});
+
+test("anota un día: buscador, añadido rápido, alimento propio, marcas, editar y quitar", async ({ page }) => {
+  await page.goto("/comida");
+  await expect(page.getByRole("heading", { name: "Resumen" })).toBeVisible();
+  const breakfast = page.getByRole("region", { name: "Desayuno" });
+  // Objetivo por defecto 2000 kcal / 120 g → desayuno 400 kcal
+  await expect(breakfast.getByText("Objetivo: 400 kcal · P 24 · H 40 · G 14 g")).toBeVisible();
+
+  // Buscar un alimento base y añadir 150 g con cálculo en vivo
+  await breakfast.getByRole("button", { name: "Añadir a desayuno" }).click();
+  const sheet = page.getByRole("dialog", { name: "Añadir a desayuno" });
+  await sheet.getByLabel("Buscar alimento").fill("pechuga de pollo");
+  await sheet.getByRole("button", { name: /^Pechuga de pollo/ }).click();
+  await sheet.getByLabel("Cantidad (g o ml)").fill("150");
+  await expect(sheet.getByText("248")).toBeVisible();
+  await sheet.getByRole("button", { name: "Añadir a desayuno" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(breakfast.getByText("Pechuga de pollo")).toBeVisible();
+  await expect(breakfast.getByText("✗ No cumple")).toBeVisible();
+  await expect(breakfast.getByText(/Te quedaste corto: 248 de 400 kcal/)).toBeVisible();
+
+  // Añadido rápido en la comida
+  const lunch = page.getByRole("region", { name: "Comida", exact: true });
+  await lunch.getByRole("button", { name: "Añadir a comida" }).click();
+  const lunchSheet = page.getByRole("dialog", { name: "Añadir a comida" });
+  await lunchSheet.getByRole("tab", { name: "Añadir rápido" }).click();
+  await lunchSheet.getByLabel("Nombre").fill("Menú del día");
+  await lunchSheet.getByLabel("Calorías (kcal)").fill("800");
+  await lunchSheet.getByLabel("Proteína (g)").fill("50");
+  await lunchSheet.getByRole("button", { name: "Añadir a comida" }).click();
+  await expect(lunchSheet).toBeHidden();
+  await expect(lunch.getByText("✓ Cumple")).toBeVisible();
+
+  // Alimento propio en la cena (valores para una ración de 250 g)
+  const dinner = page.getByRole("region", { name: "Cena" });
+  await dinner.getByRole("button", { name: "Añadir a cena" }).click();
+  const dinnerSheet = page.getByRole("dialog", { name: "Añadir a cena" });
+  await dinnerSheet.getByRole("tab", { name: "Nuevo alimento" }).click();
+  await dinnerSheet.getByLabel("Nombre").fill("Guiso E2E");
+  await dinnerSheet.getByLabel("Valores para (g o ml)").fill("250");
+  await dinnerSheet.getByLabel("Calorías (kcal)").fill("800");
+  await dinnerSheet.getByLabel("Proteína (g)").fill("60");
+  await dinnerSheet.getByRole("button", { name: "Guardar alimento" }).click();
+  // Pasa directo a la cantidad con la ración como valor inicial
+  await expect(dinnerSheet.getByLabel("Cantidad (g o ml)")).toHaveValue("250");
+  await dinnerSheet.getByRole("button", { name: "Añadir a cena" }).click();
+  await expect(dinnerSheet).toBeHidden();
+  await expect(dinner.getByText("Guiso E2E")).toBeVisible();
+
+  // Día completo: 248 + 800 + 800 = 1848 kcal (≥ 80 %), proteína 46,5 + 50 + 60 ≥ 85 % de 120 → dentro.
+  await expect(page.getByText("✓ Día dentro del objetivo")).toBeVisible();
+  // El desayuno corto queda compensado
+  await expect(breakfast.getByText("✓ Compensada")).toBeVisible();
+
+  // Marca manual y quitarla
+  await breakfast.getByRole("button", { name: "Libre" }).click();
+  await expect(breakfast.getByText("Comida libre")).toBeVisible();
+  await expect(page.getByText("Día con comida libre")).toBeVisible();
+  await breakfast.getByRole("button", { name: "Libre" }).click();
+  await expect(breakfast.getByText("✓ Compensada")).toBeVisible();
+
+  // Ver plan
+  await breakfast.getByRole("button", { name: "Ver plan" }).click();
+  const planSheet = page.getByRole("dialog", { name: /Desayuno/ });
+  await expect(planSheet.getByText("Cuenta como cumplida entre 280 y 460 kcal")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Editar la cantidad de un registro
+  await breakfast.getByRole("button", { name: /Pechuga de pollo/ }).click();
+  const editor = page.getByRole("dialog", { name: "Editar registro" });
+  await editor.getByLabel("Cantidad (g o ml)").fill("200");
+  await expect(editor.getByLabel("Calorías (kcal)")).toHaveValue("330");
+  await editor.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(editor).toBeHidden();
+  await expect(breakfast.getByText("200 g · P 62")).toBeVisible();
+
+  // Quitar el registro rápido
+  await lunch.getByRole("button", { name: /Menú del día/ }).click();
+  await page.getByRole("dialog", { name: "Editar registro" }).getByRole("button", { name: "Quitar del registro" }).click();
+  await expect(lunch.getByText("Menú del día")).toBeHidden();
+  await expect(page.getByText("✓ Día dentro del objetivo")).toBeHidden();
+
+  // Resumen: mes y año
+  await page.getByRole("link", { name: "Mes", exact: true }).click();
+  await expect(page.getByText("comidas cumplidas")).toBeVisible();
+  await page.getByRole("link", { name: "Año", exact: true }).click();
+  await expect(page.getByText(String(new Date().getFullYear()), { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Periodo anterior" }).click();
+  await expect(page.getByText(String(new Date().getFullYear() - 1), { exact: true })).toBeVisible();
+});
+
+test("objetivos diarios y plan por comidas en Ajustes", async ({ page }) => {
+  await page.goto("/ajustes");
+  const goals = page.getByRole("region", { name: "Objetivos diarios" });
+  await goals.getByLabel("Calorías al día (kcal)").fill("2500");
+  await goals.getByLabel("Proteína (g)").fill("150");
+  await goals.getByRole("button", { name: "Guardar objetivos" }).click();
+  await expect(goals.getByText("Objetivos guardados.")).toBeVisible();
+  await page.reload();
+  await expect(goals.getByLabel("Calorías al día (kcal)")).toHaveValue("2500");
+
+  const plan = page.getByRole("region", { name: "Plan por comidas" });
+  await plan.getByRole("button", { name: "Repartir mi objetivo 20/40/40" }).click();
+  const breakfast = plan.getByRole("group", { name: "Desayuno" });
+  await expect(breakfast.getByLabel("kcal")).toHaveValue("500");
+  await expect(breakfast.getByLabel("Mín. proteína")).toHaveValue("21");
+  await breakfast.getByLabel("kcal").fill("450");
+  await breakfast.getByLabel("Qué incluye (una opción por línea)").fill("Tostada con huevo\nYogur con avena");
+  await plan.getByRole("button", { name: "Guardar plan" }).click();
+  await expect(plan.getByText("Plan guardado.")).toBeVisible();
+
+  await page.goto("/comida");
+  const b = page.getByRole("region", { name: "Desayuno" });
+  await expect(b.getByText("Objetivo: 450 kcal · P 30 · H")).toBeVisible();
+  await b.getByRole("button", { name: "Ver plan" }).click();
+  await expect(page.getByRole("dialog").getByText("Yogur con avena")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Quitar el plan vuelve al reparto automático
+  await page.goto("/ajustes#plan");
+  await plan.getByRole("button", { name: "Quitar plan y usar el reparto automático" }).click();
+  await page.getByRole("dialog", { name: "¿Quitar el plan por comidas?" }).getByRole("button", { name: "Quitar plan" }).click();
+  await expect(plan.getByText("Plan quitado. Se usa el reparto automático.")).toBeVisible();
+  await page.goto("/comida");
+  await expect(page.getByRole("region", { name: "Desayuno" }).getByText("Objetivo: 500 kcal")).toBeVisible();
+});
