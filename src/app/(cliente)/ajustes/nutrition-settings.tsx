@@ -5,7 +5,7 @@ import { FormMessage } from "@/components/form/form-message";
 import { ConfirmSheet } from "@/components/sheet";
 import { MEAL_LABEL, MEALS, splitGoal, type Goals, type Meal } from "@/lib/logic/nutrition";
 import { parseDecimal } from "@/lib/logic/training";
-import { clearMealPlan, saveGoals, saveMealPlan } from "../comida/actions";
+import { clearMealPlan, saveGoals, saveMealPlan, type ActionResult } from "../comida/actions";
 import type { PlanView } from "../comida/data";
 import { NumField, TextField } from "../comida/_components/fields";
 import { ghostBtn, inputClass, labelClass, primaryBtn } from "../comida/_components/ui";
@@ -13,7 +13,14 @@ import { ghostBtn, inputClass, labelClass, primaryBtn } from "../comida/_compone
 const int = (v: string) => Math.round(parseDecimal(v));
 
 /** Objetivo diario de kcal y macros. */
-export function GoalsForm({ goals }: { goals: Goals }) {
+export function GoalsForm({
+  goals,
+  saveAction = saveGoals,
+}: {
+  goals: Goals;
+  /** Acción alternativa (panel profesional: objetivos de un cliente). */
+  saveAction?: (input: unknown) => Promise<ActionResult>;
+}) {
   const [k, setK] = useState(String(goals.kcal));
   const [p, setP] = useState(String(goals.protein));
   const [c, setC] = useState(String(goals.carbs));
@@ -29,7 +36,7 @@ export function GoalsForm({ goals }: { goals: Goals }) {
         e.preventDefault();
         setMsg(undefined);
         start(async () => {
-          const r = await saveGoals({ kcal: int(k), protein: int(p), carbs: int(c), fat: int(f) });
+          const r = await saveAction({ kcal: int(k), protein: int(p), carbs: int(c), fat: int(f) });
           setMsg(r.ok ? { text: "Objetivos guardados.", ok: true } : { text: r.error, ok: false });
         });
       }}
@@ -65,7 +72,21 @@ function initialMeal(m: Meal, goals: Goals, plan: PlanView | null): MealForm {
 }
 
 /** Plan por comidas: objetivo de cada toma, mínimo de proteína, opciones y notas. */
-export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView | null }) {
+export function MealPlanEditor({
+  goals,
+  plan,
+  saveAction = saveMealPlan,
+  clearAction = clearMealPlan,
+  forPro = false,
+}: {
+  goals: Goals;
+  plan: PlanView | null;
+  /** Acciones alternativas (panel profesional: plan de un cliente). */
+  saveAction?: (input: unknown) => Promise<ActionResult>;
+  clearAction?: () => Promise<ActionResult>;
+  /** Textos para el profesional (en tercera persona). */
+  forPro?: boolean;
+}) {
   const [name, setName] = useState(plan?.name ?? "");
   const [meals, setMeals] = useState<Record<Meal, MealForm>>(
     () => Object.fromEntries(MEALS.map((m) => [m, initialMeal(m, goals, plan)])) as Record<Meal, MealForm>,
@@ -112,7 +133,7 @@ export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView |
           }
         }
         start(async () => {
-          const r = await saveMealPlan({
+          const r = await saveAction({
             name,
             meals: Object.fromEntries(
               MEALS.map((m) => {
@@ -137,8 +158,9 @@ export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView |
       }}
     >
       <p className="text-[15px] text-muted-foreground">
-        Fija el objetivo de cada toma y, si quieres, lo que incluye según tu plan. Si no guardas un plan, se reparte tu
-        objetivo diario (20 % desayuno · 40 % comida · 40 % cena).
+        {forPro
+          ? "Fija el objetivo de cada toma y lo que incluye. Si no hay plan, se reparte su objetivo diario (20 % desayuno · 40 % comida · 40 % cena)."
+          : "Fija el objetivo de cada toma y, si quieres, lo que incluye según tu plan. Si no guardas un plan, se reparte tu objetivo diario (20 % desayuno · 40 % comida · 40 % cena)."}
       </p>
       {plan?.assignedBy ? (
         <span className="self-start rounded-full bg-food/12 px-2.5 py-0.5 text-sm font-semibold text-food">
@@ -150,7 +172,7 @@ export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView |
         value={name}
         onChange={setName}
         maxLength={60}
-        placeholder="Por ejemplo, plan de mi nutricionista"
+        placeholder={forPro ? "Por ejemplo, plan de definición" : "Por ejemplo, plan de mi nutricionista"}
       />
       {MEALS.map((m) => (
         <fieldset key={m} className="flex flex-col gap-2.5 rounded-xl border border-line p-3">
@@ -178,7 +200,7 @@ export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView |
       ))}
       <FormMessage message={msg?.text} ok={msg?.ok} />
       <button type="button" className={ghostBtn} onClick={split} disabled={pending}>
-        Repartir mi objetivo 20/40/40
+        {forPro ? "Repartir su objetivo 20/40/40" : "Repartir mi objetivo 20/40/40"}
       </button>
       <button type="submit" className={primaryBtn} disabled={pending}>
         {pending ? "Guardando…" : "Guardar plan"}
@@ -191,13 +213,13 @@ export function MealPlanEditor({ goals, plan }: { goals: Goals; plan: PlanView |
       <ConfirmSheet
         open={confirmClear}
         title="¿Quitar el plan por comidas?"
-        description="Cada toma volverá a calcularse repartiendo tu objetivo diario 20/40/40."
+        description={`Cada toma volverá a calcularse repartiendo ${forPro ? "su" : "tu"} objetivo diario 20/40/40.`}
         confirmLabel="Quitar plan"
         pending={pending}
         onCancel={() => setConfirmClear(false)}
         onConfirm={() =>
           start(async () => {
-            const r = await clearMealPlan();
+            const r = await clearAction();
             setConfirmClear(false);
             if (!r.ok) return setMsg({ text: r.error, ok: false });
             setMsg({ text: "Plan quitado. Se usa el reparto automático.", ok: true });

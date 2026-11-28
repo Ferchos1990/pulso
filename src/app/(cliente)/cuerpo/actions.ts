@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { madridToday } from "@/lib/logic/dates";
-import { SKINFOLD_SITES, skinfoldSum } from "@/lib/logic/body";
-import { bodyEntrySchema, checkinSchema, firstError } from "@/lib/validation/body";
+import { bodyEntrySchema, bodyRow, checkinSchema, firstError } from "@/lib/validation/body";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -23,25 +22,7 @@ export async function saveBodyEntry(input: unknown): Promise<ActionResult> {
   const e = parsed.data;
   if (e.date > madridToday()) return { ok: false, error: "La fecha no puede ser futura." };
 
-  const folds: Record<string, number> = {};
-  for (const k of SKINFOLD_SITES) {
-    const v = e.skinfolds[k];
-    if (v != null) folds[k] = Math.round(v * 10) / 10;
-  }
-  const sum = skinfoldSum(folds);
-  const row = {
-    measured_on: e.date,
-    weight_kg: e.weight,
-    body_fat_pct: e.fat,
-    waist_cm: e.waist,
-    chest_cm: e.chest,
-    hip_cm: e.hip,
-    arm_cm: e.arm,
-    thigh_cm: e.thigh,
-    // La suma se guarda junto a los pliegues (clave `sum`, ver docs/03).
-    skinfolds: sum == null ? null : { ...folds, sum },
-    notes: e.notes || null,
-  };
+  const row = bodyRow(e);
 
   const { supabase, userId } = await requireUser();
   if (e.id) {

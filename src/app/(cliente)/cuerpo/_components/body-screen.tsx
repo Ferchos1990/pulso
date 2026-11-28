@@ -26,7 +26,7 @@ import { lastPeriods } from "@/lib/logic/periods";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { setCheckin } from "../actions";
-import { BodyFormSheet, type BodyFormMode } from "./body-form";
+import { BodyFormSheet, type BodyActions, type BodyFormMode } from "./body-form";
 import { CheckinBanner } from "./checkin-banner";
 import { chipClass, ghostBtn, h2Class, panelClass, primaryBtn } from "./ui";
 
@@ -39,11 +39,17 @@ export function BodyScreen({
   checkin,
   today,
   openForm,
+  pro,
 }: {
   entries: BodyEntry[];
   checkin: { weight: CheckinFreq; measures: CheckinFreq };
   today: string;
   openForm: BodyFormMode | null;
+  /**
+   * Panel profesional: sin avisos ni frecuencia; registra mediciones en consulta y solo puede
+   * editar las que registró él (la base de datos también lo exige).
+   */
+  pro?: { userId: string; actions: BodyActions };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -64,7 +70,7 @@ export function BodyScreen({
     if (openForm) router.replace(pathname, { scroll: false });
   }, [openForm, pathname, router]);
 
-  const reminder = checkinReminder(entries, checkin.weight, checkin.measures, today);
+  const reminder = pro ? null : checkinReminder(entries, checkin.weight, checkin.measures, today);
   const ws = weightSummary(entries, today);
   const info = measureInfo(measure) ?? MEASURES[0]!;
 
@@ -112,21 +118,34 @@ export function BodyScreen({
         </div>
       </section>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
-          Registrar peso
-        </button>
-        <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "measures", entry: null })}>
-          Registrar medidas
-        </button>
-      </div>
-      <button
-        type="button"
-        className="mt-1 min-h-11 self-start font-semibold text-body underline-offset-4 hover:underline"
-        onClick={() => setForm({ mode: "all", entry: null })}
-      >
-        Formulario completo (peso, % graso, perímetros y pliegues)
-      </button>
+      {pro ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "all", entry: null })}>
+            Registrar medición en consulta
+          </button>
+          <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
+            Solo peso
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
+              Registrar peso
+            </button>
+            <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "measures", entry: null })}>
+              Registrar medidas
+            </button>
+          </div>
+          <button
+            type="button"
+            className="mt-1 min-h-11 self-start font-semibold text-body underline-offset-4 hover:underline"
+            onClick={() => setForm({ mode: "all", entry: null })}
+          >
+            Formulario completo (peso, % graso, perímetros y pliegues)
+          </button>
+        </>
+      )}
 
       <h2 id="evolucion" className={cn(h2Class, "scroll-mt-4")}>Evolución</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Medida">
@@ -232,26 +251,30 @@ export function BodyScreen({
         </>
       ) : null}
 
-      <h2 className={h2Class}>Frecuencia de seguimiento</h2>
-      <CheckinChooser checkin={checkin} />
+      {pro ? null : (
+        <>
+          <h2 className={h2Class}>Frecuencia de seguimiento</h2>
+          <CheckinChooser checkin={checkin} />
+        </>
+      )}
 
-      <MiniCharts entries={entries} />
+      <MiniCharts entries={entries} title={pro ? "Medidas" : "Tus medidas"} />
 
-      <SkinfoldList entries={entries} onPick={(k) => setMeasure(k)} />
+      <SkinfoldList entries={entries} onPick={(k) => setMeasure(k)} title={pro ? "Pliegues" : "Tus pliegues"} />
 
       <h2 className={h2Class}>Registros</h2>
       {recent.length ? (
         <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
-          {recent.map((e) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                className="flex min-h-14 w-full flex-col px-4 py-2.5 text-left hover:bg-surface-2"
-                onClick={() => setForm({ mode: "all", entry: e })}
-              >
+          {recent.map((e) => {
+            const summary = (
+              <>
                 <span className="font-semibold">
                   {formatKeyShort(e.date)}
-                  {e.byPro ? <span className="ml-2 text-sm font-normal text-body">· en consulta</span> : null}
+                  {e.byPro ? (
+                    <span className="ml-2 text-sm font-normal text-body">
+                      · {pro && e.createdBy === pro.userId ? "en consulta (tú)" : "en consulta"}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {ALL_MEASURES.filter((m) => m.key === "sum" || !SKINFOLD_MEASURES.includes(m))
@@ -262,12 +285,30 @@ export function BodyScreen({
                     .filter(Boolean)
                     .join(" · ") || "Solo pliegues"}
                 </span>
-              </button>
-            </li>
-          ))}
+              </>
+            );
+            const editable = !pro || e.createdBy === pro.userId;
+            return (
+              <li key={e.id}>
+                {editable ? (
+                  <button
+                    type="button"
+                    className="flex min-h-14 w-full flex-col px-4 py-2.5 text-left hover:bg-surface-2"
+                    onClick={() => setForm({ mode: "all", entry: e })}
+                  >
+                    {summary}
+                  </button>
+                ) : (
+                  <div className="flex min-h-14 w-full flex-col px-4 py-2.5">{summary}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <p className={cn(panelClass, "text-muted-foreground")}>Registra tu peso para ver la evolución.</p>
+        <p className={cn(panelClass, "text-muted-foreground")}>
+          {pro ? "Aún no hay registros de peso ni medidas." : "Registra tu peso para ver la evolución."}
+        </p>
       )}
 
       <BodyFormSheet
@@ -276,6 +317,7 @@ export function BodyScreen({
         entry={form?.entry ?? null}
         onClose={() => setForm(null)}
         onMode={(m) => setForm((f) => (f ? { ...f, mode: m } : f))}
+        actions={pro?.actions}
       />
     </div>
   );
@@ -325,14 +367,14 @@ function CheckinChooser({ checkin }: { checkin: { weight: CheckinFreq; measures:
   );
 }
 
-function MiniCharts({ entries }: { entries: BodyEntry[] }) {
+function MiniCharts({ entries, title }: { entries: BodyEntry[]; title: string }) {
   const minis = MEASURES.slice(1)
     .map((m) => ({ m, trend: measureTrend(entries, m.key), series: measureSeries(entries, m.key) }))
     .filter((x) => x.trend);
   if (!minis.length) return null;
   return (
     <>
-      <h2 className={h2Class}>Tus medidas</h2>
+      <h2 className={h2Class}>{title}</h2>
       <p className="-mt-2 mb-3 text-sm text-muted-foreground">Cada punto es un registro; la línea muestra si sube o baja.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {minis.map(({ m, trend, series }) => (
@@ -365,12 +407,12 @@ function MiniCharts({ entries }: { entries: BodyEntry[] }) {
   );
 }
 
-function SkinfoldList({ entries, onPick }: { entries: BodyEntry[]; onPick: (k: MeasureKey) => void }) {
+function SkinfoldList({ entries, onPick, title }: { entries: BodyEntry[]; onPick: (k: MeasureKey) => void; title: string }) {
   const rows = SKINFOLD_MEASURES.map((m) => ({ m, t: measureTrend(entries, m.key) })).filter((x) => x.t);
   if (!rows.length) return null;
   return (
     <>
-      <h2 className={h2Class}>Tus pliegues</h2>
+      <h2 className={h2Class}>{title}</h2>
       <p className="-mt-2 mb-3 text-sm text-muted-foreground">Último valor y cambio desde el primero. Toca uno para ver su gráfica en Evolución.</p>
       <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
         {rows.map(({ m, t }) => (

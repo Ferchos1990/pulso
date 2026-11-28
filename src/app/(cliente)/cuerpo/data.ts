@@ -46,6 +46,7 @@ export async function getBodyEntries(supabase: DB, userId: string): Promise<Body
         sum,
         notes: r.notes,
         byPro: r.created_by !== userId,
+        createdBy: r.created_by,
       };
     })
     .reverse();
