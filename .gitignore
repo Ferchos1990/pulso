@@ -31,3 +31,6 @@ npm-debug.log*
 .DS_Store
 *.pem
 e2e/.auth/
+
+# Worker de MapLibre (se copia en cada build)
+public/maplibre/

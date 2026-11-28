@@ -9,7 +9,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 |---|---|---|
 | `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
 | `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) |
-| `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2) |
+| `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2). Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo* |
 | `invitations` | Códigos de invitación del profesional | Se crean con `create_invitation()` y caducan a los 14 días |
 | `client_links` | Vínculo cliente ↔ profesional y sus permisos | Solo se modifica por RPC. Un cliente puede tener varios profesionales |
 | `consent_events` | Historial de cada permiso dado o retirado | Prueba del consentimiento (RGPD art. 7.1) |
@@ -35,6 +35,13 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 - Guardar rutina o editar entreno: primero se insertan los ejercicios/series nuevos y después se borran los antiguos, para no perder datos si algo falla a mitad.
 - La sesión en curso vive en `localStorage` (`pulso:entreno-en-curso:<user_id>`) solo como borrador hasta terminar o descartar; no se guarda nada en la base de datos hasta entonces.
 
+**Notas de uso (Actividad):**
+- `track` es una lista de puntos `[lat, lng, ms]`; el punto que empieza un tramo nuevo tras una pausa lleva un cuarto valor `1` (`[lat, lng, ms, 1]`). Máximo 15 000 puntos por actividad.
+- En las actividades grabadas con GPS, `distance_m` se recalcula en el servidor a partir de `track` (sin sumar los huecos entre tramos); el navegador no la envía.
+- Al editar una actividad (fecha, duración, distancia, notas) el recorrido grabado se conserva.
+- La grabación en curso vive en `localStorage` (`pulso:actividad-en-curso:<user_id>`) solo como borrador hasta guardar o descartar.
+- El mapa usa MapLibre con teselas de OpenFreeMap (datos de OpenStreetMap, con su atribución). Las teselas se piden a `tiles.openfreemap.org` desde el navegador; no se envía el recorrido, solo la zona del mapa que se muestra.
+
 ## Nutrición
 
 | Tabla | Para qué |
@@ -59,7 +66,12 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 |---|---|
 | `body_measurements` | Peso, % graso, perímetros y pliegues ISAK en `skinfolds` (jsonb). `created_by` indica si lo registró el cliente o el profesional en consulta |
 
-Claves de `skinfolds` (mm): `subscapular`, `biceps`, `triceps`, `supraspinale`, `iliac_crest`, `abdominal`, `front_thigh`, `medial_calf`.
+Claves de `skinfolds` (mm): `subscapular`, `biceps`, `triceps`, `supraspinale`, `iliac_crest`, `abdominal`, `front_thigh`, `medial_calf`, y `sum` con el sumatorio de los pliegues registrados (lo calcula el servidor al guardar; si no hay pliegues, `skinfolds` es nulo).
+
+**Notas de uso (Cuerpo):**
+- «Registrar peso» rellena solo `weight_kg`; «Registrar medidas» rellena % graso, perímetros y pliegues. Cada registro es una fila; un día puede tener varias.
+- Recordatorios en `user_settings.checkin_weight` y `checkin_measures` (`weekly`, `monthly`, `off`). Para el de medidas cuenta cualquier registro con % graso, algún perímetro o pliegues.
+- Los registros con `created_by` distinto del cliente aparecen como «en consulta». El cliente puede editarlos y borrarlos (lo permite la política `body_update`/`body_delete`).
 
 ## Correspondencia con el Pulso v1 (para la importación)
 

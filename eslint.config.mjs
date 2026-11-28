@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "legacy/**",
     "playwright-report/**",
     "test-results/**",
+    // Worker de MapLibre copiado en cada build
+    "public/maplibre/**",
   ]),
 ]);
 
