@@ -79,6 +79,11 @@ test("registra una actividad de ayer a mano, aparece en Hoy, se edita y se borra
 });
 
 test("graba una salida con GPS, con pausa, y la guarda con su recorrido", async ({ page, context }) => {
+  // Las cabeceras de seguridad (CSP) no deben bloquear nada: ni Supabase, ni el mapa, ni su worker.
+  const cspViolations: string[] = [];
+  page.on("console", (msg) => {
+    if (/Content[- ]Security[- ]Policy/i.test(msg.text())) cspViolations.push(msg.text());
+  });
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 41.38, longitude: 2.17, accuracy: 5 });
   await page.goto("/actividad");
@@ -111,4 +116,8 @@ test("graba una salida con GPS, con pausa, y la guarda con su recorrido", async 
   await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
   // 5 × ~11 m + ~11 m tras reanudar ≈ 0,07 km (sin el kilómetro del hueco)
   await expect(page.getByText(/^0,0[6-7]$/)).toBeVisible();
+  // Espera a que el mapa haya pintado las teselas antes de revisar la consola.
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(cspViolations).toEqual([]);
 });
