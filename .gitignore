@@ -1,0 +1,14 @@
+# Variables de entorno con claves (nunca se suben)
+.env*.local
+
+# Dependencias
+node_modules/
+
+# Compilación de Next.js
+.next/
+
+# Configuración local de Vercel
+.vercel/
+
+# Sistema macOS
+.DS_Store

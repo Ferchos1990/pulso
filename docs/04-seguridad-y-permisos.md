@@ -1,0 +1,64 @@
+# 04 · Seguridad y permisos
+
+## Principio
+
+**La base de datos decide quién ve qué.** La interfaz solo muestra u oculta; aunque tuviera un fallo, Postgres no devolvería datos no autorizados. Por eso todas las consultas de usuarios usan su sesión (anon key + JWT) y nunca la clave de servicio.
+
+## Piezas
+
+| Pieza | Qué hace |
+|---|---|
+| `pro_can(cliente, alcance)` | Devuelve `true` si el usuario actual es profesional con vínculo **activo**, ha verificado **MFA** (`aal2`) y el cliente activó ese alcance (`training`, `nutrition`, `body`, `activity`, `assign_training`, `assign_nutrition`, `any`) |
+| `is_linked(otro)` | Hay vínculo activo en cualquier sentido. Solo para ver nombres y ejercicios o alimentos personalizados |
+| Políticas RLS | En las 23 tablas. Patrón: "es mío" **o** `pro_can(dueño, bloque)` |
+| RPC | `create_invitation`, `accept_invitation`, `set_link_permissions`, `revoke_link`, `log_access`. Son la única forma de crear o cambiar vínculos y permisos |
+
+## Matriz de acceso del profesional
+
+| Datos del cliente | Leer | Escribir |
+|---|---|---|
+| Perfil (nombre) | Con vínculo activo | No |
+| Entrenos, series, progreso | `share_training` | No |
+| Rutinas asignadas | `share_training` (las que creó él, siempre) | `can_assign_training` |
+| Comidas y marcas | `share_nutrition` | No |
+| Objetivos y plan por comidas | `share_nutrition` o `can_assign_nutrition` | `can_assign_nutrition` |
+| Medidas y pliegues | `share_body` | Insertar mediciones de consulta con `share_body` |
+| Actividades y recorridos | `share_activity` | No |
+| Notas privadas | Solo las suyas | Con vínculo activo |
+| Comentarios | Con vínculo activo | Con vínculo activo |
+
+## Ciclo de vida del vínculo
+
+1. `create_invitation()` → código de 8 caracteres, válido 14 días.
+2. `accept_invitation(código)` → vínculo activo **sin permisos** (o reactivado y con permisos a cero si existía).
+3. `set_link_permissions(link, {...})` → solo el cliente. Cada cambio queda en `consent_events`.
+4. `revoke_link(link)` → cliente o profesional. Pone permisos a cero, registra el evento y pasa la propiedad de las rutinas asignadas al cliente. Las notas privadas siguen siendo del profesional.
+
+## Registro de accesos
+
+Cada vez que el panel profesional carga un bloque de un cliente, el servidor llama a `log_access(cliente, bloque)` (como mucho un registro cada 30 minutos por bloque). El cliente lo ve en *Ajustes › Accesos a mis datos*.
+
+## MFA
+
+`pro_can` exige `aal2`. En la app:
+- Al activar el modo profesional, pedir el registro de TOTP (Supabase Auth MFA) antes de mostrar `/pro`.
+- Si la sesión es `aal1`, pedir el código antes de entrar en `/pro`.
+- En desarrollo puede ser incómodo: no lo desactives en SQL; usa una app de autenticación también para las cuentas de prueba.
+
+## Cómo probar los permisos
+
+1. Aplica las migraciones en **pulso-dev**.
+2. Abre *SQL Editor*, pega `supabase/tests/rls_checks.sql` y ejecútalo.
+3. Debe terminar con `OK: todas las pruebas de permisos han pasado`. Todo se deshace al final (`rollback`).
+4. Si Claude Code añade una tabla o cambia una política, debe añadir su prueba a este archivo.
+
+Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo.
+
+## Otras medidas
+
+- `.env.local` y claves fuera del repositorio. Secretos de producción solo en Vercel.
+- Cabeceras de seguridad en `next.config` (CSP, `X-Frame-Options`, `Referrer-Policy`).
+- Contraseñas: mínimo 10 caracteres y protección de contraseñas filtradas activada en Supabase Auth.
+- Copias de seguridad diarias (Supabase Pro) y prueba de restauración antes del lanzamiento.
+- Sentry sin datos personales (`sendDefaultPii: false`, filtrar cuerpos de peticiones).
+- Auditoría externa de RLS y autenticación antes de meter datos reales de terceros.
