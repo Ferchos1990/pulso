@@ -29,11 +29,12 @@ export function WorkoutActions({ userId, workout }: { userId: string; workout: W
     const { date, time } = isoToMadrid(workout.startedAt);
     const next: WorkoutDraft = {
       v: 1,
+      sid: newKey(),
       name: workout.name,
       routineId: workout.routineId,
       startedAt: Date.now(),
       editId: workout.id,
-      past: { date, time, minutes: String(Math.round(workout.durationSeconds / 60)) },
+      past: { date, time, minutes: String(Math.max(1, Math.round(workout.durationSeconds / 60))) },
       exercises: workout.exercises.map((e) => ({
         key: newKey(),
         exerciseId: e.exerciseId,

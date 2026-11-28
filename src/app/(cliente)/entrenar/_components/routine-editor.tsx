@@ -26,16 +26,22 @@ type EditItem = {
   alternative: string;
 };
 
-/** Editor de rutinas: ejercicios en orden, series, reps, descanso, superserie, nota y alternativa. */
-export function RoutineEditor({
-  routine,
-  catalog,
-  defaultRest,
-}: {
+type EditorProps = {
   routine: RoutineView | null;
   catalog: CatalogExercise[];
   defaultRest: number;
-}) {
+};
+
+/**
+ * Editor de rutinas: ejercicios en orden, series, reps, descanso, superserie, nota y alternativa.
+ * Se reinicia en cada navegación nueva (bfcacheId) para no mostrar cambios a medias de otra visita.
+ */
+export function RoutineEditor(props: EditorProps) {
+  const { bfcacheId } = useRouter();
+  return <Editor key={`${bfcacheId}-${props.routine?.id ?? "nueva"}`} {...props} />;
+}
+
+function Editor({ routine, catalog, defaultRest }: EditorProps) {
   const router = useRouter();
   const [name, setName] = useState(routine?.name ?? "");
   const [items, setItems] = useState<EditItem[]>(

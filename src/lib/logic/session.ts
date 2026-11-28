@@ -32,6 +32,8 @@ export type DraftPast = { date: string; time: string; minutes: string };
 
 export type WorkoutDraft = {
   v: 1;
+  /** Identificador de esta sesión (para no pisar un borrador más nuevo). */
+  sid: string;
   name: string;
   routineId: string | null;
   /** Momento de inicio (ms) de una sesión en directo. */
@@ -95,6 +97,7 @@ export function buildDraft(opts: {
 }): WorkoutDraft {
   return {
     v: 1,
+    sid: newKey(),
     name: opts.name,
     routineId: opts.routineId,
     startedAt: opts.now ?? Date.now(),
@@ -203,5 +206,5 @@ export function moveItem<T>(list: T[], index: number, dir: -1 | 1): T[] {
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   if (!value || typeof value !== "object") return false;
   const d = value as Partial<WorkoutDraft>;
-  return d.v === 1 && typeof d.name === "string" && typeof d.startedAt === "number" && Array.isArray(d.exercises);
+  return d.v === 1 && typeof d.sid === "string" && typeof d.name === "string" && typeof d.startedAt === "number" && Array.isArray(d.exercises);
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
@@ -67,13 +68,13 @@ export async function saveRoutine(input: unknown): Promise<ActionResult<{ id: st
     oldItemIds = (old ?? []).map((o) => o.id);
   } else {
     // Rutina propia: la crea y es para uno mismo (client_id = owner_id).
-    const { data: r, error } = await supabase
+    // El id se genera aquí y se inserta sin RETURNING: la política de lectura (can_view_routine)
+    // no ve la fila nueva dentro de la misma sentencia y Postgres rechazaría el insert.
+    routineId = randomUUID();
+    const { error } = await supabase
       .from("routines")
-      .insert({ name, owner_id: userId, client_id: userId, is_template: false })
-      .select("id")
-      .single();
-    if (error || !r) return { ok: false, error: GENERIC };
-    routineId = r.id;
+      .insert({ id: routineId, name, owner_id: userId, client_id: userId, is_template: false });
+    if (error) return { ok: false, error: GENERIC };
     created = true;
   }
 

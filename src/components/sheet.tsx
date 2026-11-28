@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -24,11 +24,15 @@ export function Sheet({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
+  // useLayoutEffect: al navegar, Next oculta la página con <Activity> y ejecuta esta limpieza;
+  // así nunca queda un diálogo modal abierto (que bloquearía la pantalla) en una página oculta.
+  useLayoutEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
-    else if (!open && d.open) d.close();
+    return () => {
+      if (d.open) d.close();
+    };
   }, [open]);
 
   return (

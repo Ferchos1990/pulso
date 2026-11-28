@@ -29,7 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { fetchLastSets, saveWorkout, updateRoutineRest } from "../actions";
 import type { CatalogExercise } from "../data";
-import { clearDraft, saveDraft, useDraft, useHydrated } from "./draft-store";
+import { clearDraft, loadDraft, saveDraft, useDraft, useHydrated } from "./draft-store";
 import { ExercisePicker } from "./exercise-picker";
 import { restDoneAlert, unlockAudio, useAudioUnlock, useWakeLock } from "./session-effects";
 import { ghostBtn, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
@@ -40,12 +40,9 @@ type Props = { userId: string; catalog: CatalogExercise[]; bell: boolean; defaul
 export function Session(props: Props) {
   const hydrated = useHydrated();
   const stored = useDraft(props.userId);
-  // Se queda con el primer borrador leído: la sesión trabaja en memoria y lo va guardando.
-  const [initial, setInitial] = useState<WorkoutDraft | null>(null);
-  if (stored && !initial) setInitial(stored);
 
   if (!hydrated) return <p className="text-muted-foreground">Cargando…</p>;
-  if (!initial) {
+  if (!stored) {
     return (
       <div className={panelClass}>
         <p className="mb-3">No tienes ningún entreno en curso.</p>
@@ -55,7 +52,9 @@ export function Session(props: Props) {
       </div>
     );
   }
-  return <SessionView {...props} initial={initial} />;
+  // La sesión trabaja en memoria y va guardando el borrador. La clave (sid) hace que una
+  // sesión nueva (o una edición) empiece de cero aunque Next conserve la pantalla anterior.
+  return <SessionView key={stored.sid} {...props} initial={stored} />;
 }
 
 type Rest = { end: number; total: number; beeped: boolean };
@@ -81,9 +80,12 @@ function SessionView({ userId, catalog, bell, defaultRest, initial }: Props & { 
   useAudioUnlock();
   useWakeLock(live);
 
-  // Guarda el borrador en cada cambio (hasta terminar o descartar).
+  // Guarda el borrador en cada cambio (hasta terminar o descartar). Si el guardado ya no es
+  // esta sesión (se terminó, descartó o se empezó otra), no lo resucita.
   useEffect(() => {
-    if (!leaving.current) saveDraft(userId, draft);
+    if (leaving.current) return;
+    if (loadDraft(userId)?.sid !== draft.sid) return;
+    saveDraft(userId, draft);
   }, [draft, userId]);
 
   // Reloj de la sesión y del descanso. Al acabar el descanso: campana una vez

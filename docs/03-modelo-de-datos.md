@@ -29,6 +29,12 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | `workout_sets` | Series hechas: kg, reps, RPE. Guarda una copia del nombre del ejercicio |
 | `activities` | Correr, remo, bici, pádel… con distancia y recorrido `track` (jsonb) |
 
+**Notas de uso (H3 · Entrenar):**
+- Rutina propia del cliente: `owner_id = client_id = usuario` e `is_template = false`.
+- Al crear una rutina el `id` se genera en el servidor y se inserta **sin** `RETURNING`: la política de lectura `can_view_routine` no ve la fila nueva dentro de la misma sentencia y Postgres rechazaría el insert.
+- Guardar rutina o editar entreno: primero se insertan los ejercicios/series nuevos y después se borran los antiguos, para no perder datos si algo falla a mitad.
+- La sesión en curso vive en `localStorage` (`pulso:entreno-en-curso:<user_id>`) solo como borrador hasta terminar o descartar; no se guarda nada en la base de datos hasta entonces.
+
 ## Nutrición
 
 | Tabla | Para qué |
