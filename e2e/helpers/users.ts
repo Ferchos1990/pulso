@@ -37,6 +37,11 @@ export async function deleteTestUser(id: string) {
   await admin().auth.admin.deleteUser(id);
 }
 
+export async function findUserIdByEmail(email: string): Promise<string | null> {
+  const { data } = await admin().auth.admin.listUsers({ perPage: 1000 });
+  return data.users.find((u) => u.email === email)?.id ?? null;
+}
+
 export async function userExists(id: string): Promise<boolean> {
   const { data } = await admin().auth.admin.getUserById(id);
   return Boolean(data.user);

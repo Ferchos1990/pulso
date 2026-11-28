@@ -5,7 +5,7 @@ import { FormMessage } from "@/components/form/form-message";
 
 const NOTICES: Record<string, { message: string; ok: boolean }> = {
   "enlace-caducado": {
-    message: "El enlace ha caducado o ya se ha usado. Entra con tu contraseña o pide uno nuevo.",
+    message: "El enlace ha caducado o ya se ha usado. Entra con tu email y contraseña.",
     ok: false,
   },
   "cuenta-borrada": { message: "Tu cuenta y todos tus datos se han borrado.", ok: true },
