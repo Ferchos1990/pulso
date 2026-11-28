@@ -34,3 +34,6 @@ e2e/.auth/
 
 # Worker de MapLibre (se copia en cada build)
 public/maplibre/
+
+# Service worker (se genera en cada build desde src/sw/sw.ts)
+public/sw.js

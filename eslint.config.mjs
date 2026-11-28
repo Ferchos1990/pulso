@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     // Worker de MapLibre copiado en cada build
     "public/maplibre/**",
+    // Service worker compilado desde src/sw/sw.ts
+    "public/sw.js",
   ]),
 ]);
 
