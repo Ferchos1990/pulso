@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { hasSupabase } from "./helpers/users";
+
+// Las pestañas solo se ven con sesión (usuario de prueba creado en auth.setup.ts).
+test.skip(!hasSupabase, "Necesita las claves de Supabase en .env.local");
 
 const TABS = ["Hoy", "Entrenar", "Actividad", "Comida", "Cuerpo", "Informes"];
 
