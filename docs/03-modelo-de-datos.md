@@ -7,7 +7,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 
 | Tabla | Para qué | Notas |
 |---|---|---|
-| `profiles` | Una fila por usuario (nombre, idioma) | Se crea sola al registrarse (trigger `handle_new_user`) |
+| `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
 | `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) |
 | `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2) |
 | `invitations` | Códigos de invitación del profesional | Se crean con `create_invitation()` y caducan a los 14 días |
@@ -64,3 +64,10 @@ El Pulso actual exporta un JSON (`Ajustes › Descargar copia`) con esta forma:
 | `body[] {date,weight,fat,waist,chest,hip,arm,thigh,sfSub,sfBic,sfTri,sfSupra,sfIleo,sfAbd,sfMuslo,sfPier}` | `body_measurements` (`sfSub→subscapular`, `sfBic→biceps`, `sfTri→triceps`, `sfSupra→supraspinale`, `sfIleo→iliac_crest`, `sfAbd→abdominal`, `sfMuslo→front_thigh`, `sfPier→medial_calf`) |
 | `activities[] {sport,date,durationSec,distanceM,track,notes}` | `activities` (`correr→run`, `remo→row`, `bici→bike`, `caminar→walk`, `vela→sail`, `padel→padel`, `nadar→swim`, `otro→other`) |
 | `settings.profile` (PIN) | No se migra: en v2 hay cuenta real; el PIN local es opcional |
+
+## Borrado de cuenta (H1)
+
+*Ajustes › Borrar mi cuenta* llama a `POST /api/cuenta/borrar`, que verifica la sesión y borra el usuario de `auth.users` con la clave secreta. Todo lo demás se borra en cascada (`on delete cascade`).
+
+> **Pendiente (H4/H5):** la cascada también borra las notas privadas (`pro_notes`) y las mediciones de consulta (`body_measurements` con `created_by` del profesional) que un profesional tenga sobre ese cliente. `docs/06` pide conservarlas para el profesional (Ley 41/2002). Hay que corregirlo con una migración antes de que haya profesionales reales.
+
