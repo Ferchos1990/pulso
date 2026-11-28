@@ -18,6 +18,7 @@ Fernando es el dueño del producto. Es jurista, no desarrollador.
 - **Trabaja de forma autónoma.** No le pidas confirmación ni le enseñes el plan antes de empezar: toma tú las decisiones técnicas con buen criterio y ejecuta.
 - **Pregunta solo** si una decisión afecta a **datos reales de usuarios**, a **producción** o a **pagos**. Para lo demás, decide tú y explica en el resumen final qué decidiste y por qué.
 - Al final de cada tarea, explícale en **español** y en lenguaje sencillo qué has hecho y qué tiene que probar.
+- Si has decidido algo sobre **permisos, datos de salud o borrado de datos**, incluye siempre en el resumen final un apartado **"Decisiones de privacidad"** que lo explique.
 - Cuando necesites que él haga algo fuera del código (Supabase, Vercel, GitHub), dale los pasos exactos.
 
 ## Stack

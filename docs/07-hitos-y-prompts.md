@@ -190,6 +190,8 @@ políticas RLS de cada tabla, validación con zod en todas las server actions, d
 secretos en el repositorio. Ejecuta rls_checks.sql y los tests. Prepara un documento docs/AUDITORIA.md
 con lo revisado y lo pendiente para que lo revise un desarrollador externo.
 ```
+**Pendiente de acceso para el lanzamiento** (decidido en H1): configurar SMTP propio (Resend o Brevo), volver a activar *Confirm email* en Supabase y las plantillas de `token_hash`, mostrar el enlace "¿Has olvidado tu contraseña?" en `/login` (el flujo ya está programado) y valorar el enlace mágico.
+
 Después: aplicar migraciones en **pulso-prod**, configurar el dominio, crear tu cuenta real, importar tus datos e invitar a tu entrenador.
 
 ---
