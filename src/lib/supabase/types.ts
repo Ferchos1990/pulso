@@ -304,15 +304,15 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "comments_pro_id_fkey"
-            columns: ["pro_id"]
+            foreignKeyName: "comments_client_id_fkey"
+            columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "comments_client_id_fkey"
-            columns: ["client_id"]
+            foreignKeyName: "comments_pro_id_fkey"
+            columns: ["pro_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -720,27 +720,95 @@ export type Database = {
           },
         ]
       }
+      pro_archived_measurements: {
+        Row: {
+          archived_at: string
+          arm_cm: number | null
+          body_fat_pct: number | null
+          chest_cm: number | null
+          former_client_name: string | null
+          hip_cm: number | null
+          id: string
+          measured_on: string
+          notes: string | null
+          pro_id: string
+          recorded_at: string
+          skinfolds: Json | null
+          thigh_cm: number | null
+          waist_cm: number | null
+          weight_kg: number | null
+        }
+        Insert: {
+          archived_at?: string
+          arm_cm?: number | null
+          body_fat_pct?: number | null
+          chest_cm?: number | null
+          former_client_name?: string | null
+          hip_cm?: number | null
+          id?: string
+          measured_on: string
+          notes?: string | null
+          pro_id: string
+          recorded_at: string
+          skinfolds?: Json | null
+          thigh_cm?: number | null
+          waist_cm?: number | null
+          weight_kg?: number | null
+        }
+        Update: {
+          archived_at?: string
+          arm_cm?: number | null
+          body_fat_pct?: number | null
+          chest_cm?: number | null
+          former_client_name?: string | null
+          hip_cm?: number | null
+          id?: string
+          measured_on?: string
+          notes?: string | null
+          pro_id?: string
+          recorded_at?: string
+          skinfolds?: Json | null
+          thigh_cm?: number | null
+          waist_cm?: number | null
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_archived_measurements_pro_id_fkey"
+            columns: ["pro_id"]
+            isOneToOne: false
+            referencedRelation: "professional_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       pro_notes: {
         Row: {
+          archived_at: string | null
           body: string
-          client_id: string
+          client_id: string | null
           created_at: string
+          former_client_name: string | null
           id: string
           pro_id: string
           updated_at: string
         }
         Insert: {
+          archived_at?: string | null
           body: string
-          client_id: string
+          client_id?: string | null
           created_at?: string
+          former_client_name?: string | null
           id?: string
           pro_id: string
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           body?: string
-          client_id?: string
+          client_id?: string | null
           created_at?: string
+          former_client_name?: string | null
           id?: string
           pro_id?: string
           updated_at?: string
@@ -770,8 +838,8 @@ export type Database = {
           dpa_version: string
           kind: string
           license_number: string | null
-          qualifications: string | null
           qualification_declared_at: string | null
+          qualifications: string | null
           user_id: string
         }
         Insert: {
@@ -781,8 +849,8 @@ export type Database = {
           dpa_version: string
           kind: string
           license_number?: string | null
-          qualifications?: string | null
           qualification_declared_at?: string | null
+          qualifications?: string | null
           user_id: string
         }
         Update: {
@@ -792,8 +860,8 @@ export type Database = {
           dpa_version?: string
           kind?: string
           license_number?: string | null
-          qualifications?: string | null
           qualification_declared_at?: string | null
+          qualifications?: string | null
           user_id?: string
         }
         Relationships: [
@@ -814,6 +882,8 @@ export type Database = {
           display_name: string
           id: string
           locale: string
+          terms_accepted_at: string | null
+          terms_version: string | null
         }
         Insert: {
           adult_confirmed_at?: string | null
@@ -822,6 +892,8 @@ export type Database = {
           display_name: string
           id: string
           locale?: string
+          terms_accepted_at?: string | null
+          terms_version?: string | null
         }
         Update: {
           adult_confirmed_at?: string | null
@@ -830,6 +902,8 @@ export type Database = {
           display_name?: string
           id?: string
           locale?: string
+          terms_accepted_at?: string | null
+          terms_version?: string | null
         }
         Relationships: []
       }
@@ -1156,17 +1230,17 @@ export type Database = {
       my_professionals: {
         Args: never
         Returns: {
-          business_name: string | null
+          business_name: string
           can_assign_nutrition: boolean
           can_assign_training: boolean
           created_at: string
           display_name: string
-          kind: string | null
-          license_number: string | null
+          kind: string
+          license_number: string
           link_id: string
           pro_id: string
-          qualifications: string | null
-          revoked_at: string | null
+          qualifications: string
+          revoked_at: string
           share_activity: boolean
           share_body: boolean
           share_nutrition: boolean
