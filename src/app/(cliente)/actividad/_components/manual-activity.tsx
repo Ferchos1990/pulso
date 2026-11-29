@@ -27,8 +27,19 @@ export function ManualActivitySheet({
   defaultDate?: string;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={activity ? "Editar actividad" : "Registrar actividad"}>
-      {open ? <ManualForm activity={activity ?? null} defaultSport={defaultSport} defaultDate={defaultDate} onDone={onClose} /> : null}
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={activity ? "Editar actividad" : "Registrar actividad"}
+    >
+      {open ? (
+        <ManualForm
+          activity={activity ?? null}
+          defaultSport={defaultSport}
+          defaultDate={defaultDate}
+          onDone={onClose}
+        />
+      ) : null}
     </Sheet>
   );
 }
@@ -51,13 +62,23 @@ function ManualForm({
   const [v, setV] = useState({
     sport: (activity?.sport as SportId) ?? defaultSport ?? "run",
     date: activity ? now.date : (defaultDate ?? madridToday()),
-    time: activity ? now.time : defaultDate && defaultDate !== madridToday() ? "18:00" : now.time,
+    time: activity
+      ? now.time
+      : defaultDate && defaultDate !== madridToday()
+        ? "18:00"
+        : now.time,
     minutes: activity ? formatFixed(activity.durationSeconds / 60) : "",
     km: activity?.distanceM ? formatFixed(activity.distanceM / 1000, 2) : "",
     notes: activity?.notes ?? "",
   });
-  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setV((p) => ({ ...p, [k]: e.target.value }));
+  const set =
+    (k: keyof typeof v) =>
+    (
+      e: React.ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >,
+    ) =>
+      setV((p) => ({ ...p, [k]: e.target.value }));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -81,7 +102,11 @@ function ManualForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-      {!activity ? <p className="-mt-2 text-[15px] text-muted-foreground">Sin GPS o de un día anterior.</p> : null}
+      {!activity ? (
+        <p className="-mt-2 text-[15px] text-muted-foreground">
+          Sin GPS o de un día anterior.
+        </p>
+      ) : null}
       <label className={labelClass}>
         Deporte
         <select className={inputClass} value={v.sport} onChange={set("sport")}>
@@ -95,33 +120,67 @@ function ManualForm({
       <div className="grid grid-cols-[1.4fr_1fr] gap-3">
         <label className={labelClass}>
           Fecha
-          <input type="date" className={cn(inputClass, "px-2")} max={madridToday()} value={v.date} onChange={set("date")} />
+          <input
+            type="date"
+            className={inputClass}
+            max={madridToday()}
+            value={v.date}
+            onChange={set("date")}
+          />
         </label>
         <label className={labelClass}>
           Hora
-          <input type="time" className={cn(inputClass, "px-2")} value={v.time} onChange={set("time")} />
+          <input
+            type="time"
+            className={inputClass}
+            value={v.time}
+            onChange={set("time")}
+          />
         </label>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <label className={labelClass}>
           Duración (min)
-          <input inputMode="decimal" placeholder="60" className={inputClass} value={v.minutes} onChange={set("minutes")} />
+          <input
+            inputMode="decimal"
+            placeholder="60"
+            className={inputClass}
+            value={v.minutes}
+            onChange={set("minutes")}
+          />
         </label>
         <label className={labelClass}>
           Distancia (km)
-          <input inputMode="decimal" placeholder="Opcional" className={inputClass} value={v.km} onChange={set("km")} />
+          <input
+            inputMode="decimal"
+            placeholder="Opcional"
+            className={inputClass}
+            value={v.km}
+            onChange={set("km")}
+          />
         </label>
       </div>
       <label className={labelClass}>
         Notas
-        <textarea className={cn(inputClass, "h-20 py-2")} maxLength={1000} value={v.notes} onChange={set("notes")} />
+        <textarea
+          className={cn(inputClass, "h-24 py-2.5")}
+          maxLength={1000}
+          value={v.notes}
+          onChange={set("notes")}
+        />
       </label>
       {activity && activity.track.length > 1 ? (
-        <p className="text-sm text-muted-foreground">Si cambias la distancia, el recorrido grabado se mantiene.</p>
+        <p className="text-sm text-muted-foreground">
+          Si cambias la distancia, el recorrido grabado se mantiene.
+        </p>
       ) : null}
       <FormMessage message={error} />
       <button type="submit" className={primaryBtn} disabled={pending}>
-        {pending ? "Guardando…" : activity ? "Guardar cambios" : "Guardar actividad"}
+        {pending
+          ? "Guardando…"
+          : activity
+            ? "Guardar cambios"
+            : "Guardar actividad"}
       </button>
     </form>
   );

@@ -8,11 +8,7 @@ export const metadata: Metadata = { title: "Grabar actividad" };
 
 export default function GrabarPage() {
   return (
-    <Suspense
-      fallback={
-        <BlockSkeleton />
-      }
-    >
+    <Suspense fallback={<BlockSkeleton />}>
       <RecorderLoader />
     </Suspense>
   );

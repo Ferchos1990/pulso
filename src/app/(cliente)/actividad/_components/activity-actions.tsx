@@ -30,7 +30,11 @@ export function ActivityActions({ activity }: { activity: ActivityView }) {
     setMsg(undefined);
     startTransition(async () => {
       const r = await saveActivityNotes({ id: activity.id, notes });
-      setMsg(r.ok ? { text: "Notas guardadas.", ok: true } : { text: r.error, ok: false });
+      setMsg(
+        r.ok
+          ? { text: "Notas guardadas.", ok: true }
+          : { text: r.error, ok: false },
+      );
       if (r.ok) router.refresh();
     });
   }
@@ -65,10 +69,19 @@ export function ActivityActions({ activity }: { activity: ActivityView }) {
       <button type="button" className={ghostBtn} onClick={() => setEdit(true)}>
         Editar fecha, duración y distancia
       </button>
-      <button type="button" className={cn(ghostBtn, "text-warn")} onClick={() => setConfirm(true)} disabled={pending}>
+      <button
+        type="button"
+        className={cn(ghostBtn, "text-warn")}
+        onClick={() => setConfirm(true)}
+        disabled={pending}
+      >
         Borrar actividad
       </button>
-      <ManualActivitySheet open={edit} onClose={() => setEdit(false)} activity={{ ...activity, notes }} />
+      <ManualActivitySheet
+        open={edit}
+        onClose={() => setEdit(false)}
+        activity={{ ...activity, notes }}
+      />
       <ConfirmSheet
         open={confirm}
         title="¿Borrar esta actividad?"

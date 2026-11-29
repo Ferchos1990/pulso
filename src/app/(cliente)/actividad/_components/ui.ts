@@ -2,7 +2,8 @@
 export const inputClass =
   "h-12 w-full min-w-0 rounded-xl border border-line bg-surface px-3 text-base text-ink outline-none focus-visible:border-move focus-visible:ring-3 focus-visible:ring-move/25 aria-invalid:border-warn";
 
-export const labelClass = "flex min-w-0 flex-col gap-1.5 text-[15px] font-semibold";
+export const labelClass =
+  "flex min-w-0 flex-col gap-1.5 text-[15px] font-semibold";
 
 export const primaryBtn =
   "inline-flex h-12 items-center justify-center rounded-xl bg-move px-4 text-base font-semibold text-on-accent hover:bg-move/90 disabled:opacity-60";

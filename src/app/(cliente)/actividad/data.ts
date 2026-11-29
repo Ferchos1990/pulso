@@ -19,7 +19,9 @@ export type ActivityView = {
 function thin(track: TrackPoint[], max = 120): TrackPoint[] {
   if (track.length <= max) return track;
   const step = Math.ceil(track.length / max);
-  return track.filter((p, i) => i % step === 0 || p[3] || i === track.length - 1);
+  return track.filter(
+    (p, i) => i % step === 0 || p[3] || i === track.length - 1,
+  );
 }
 
 /** Historial: las `limit` actividades más recientes (y el total). */
@@ -30,7 +32,10 @@ export async function getActivities(
 ): Promise<{ items: ActivityView[]; total: number }> {
   const { data, count } = await supabase
     .from("activities")
-    .select("id, sport, started_at, duration_seconds, distance_m, notes, track", { count: "exact" })
+    .select(
+      "id, sport, started_at, duration_seconds, distance_m, notes, track",
+      { count: "exact" },
+    )
     .eq("user_id", userId)
     .order("started_at", { ascending: false })
     .limit(limit);
@@ -46,7 +51,11 @@ export async function getActivities(
   return { items, total: count ?? items.length };
 }
 
-export async function getActivity(supabase: DB, userId: string, id: string): Promise<ActivityView | null> {
+export async function getActivity(
+  supabase: DB,
+  userId: string,
+  id: string,
+): Promise<ActivityView | null> {
   const { data: a } = await supabase
     .from("activities")
     .select("id, sport, started_at, duration_seconds, distance_m, notes, track")
@@ -66,7 +75,10 @@ export async function getActivity(supabase: DB, userId: string, id: string): Pro
 }
 
 /** Último peso registrado (para las kcal estimadas); null si no hay. */
-export async function getLatestWeight(supabase: DB, userId: string): Promise<number | null> {
+export async function getLatestWeight(
+  supabase: DB,
+  userId: string,
+): Promise<number | null> {
   const { data } = await supabase
     .from("body_measurements")
     .select("weight_kg")
