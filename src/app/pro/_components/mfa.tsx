@@ -1,14 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Field } from "@/components/form/field";
 import { FormMessage } from "@/components/form/form-message";
 import { SubmitButton } from "@/components/form/submit-button";
-import { createClient } from "@/lib/supabase/client";
 import { mfaCodeSchema } from "@/lib/validation/linking";
-
-const WRONG_CODE = "Ese código no es correcto o ha caducado. Escribe el que aparece ahora en la app.";
+import { confirmTotpEnrollment, startTotpEnrollment, verifyTotp } from "../_lib/mfa-actions";
 
 function codeError(code: string): string | undefined {
   const r = mfaCodeSchema.safeParse(code);
@@ -34,7 +32,7 @@ function CodeField({ value, onChange, error }: { value: string; onChange: (v: st
 
 type Enrollment = { factorId: string; qr: string; secret: string; uri: string };
 
-/** Alta de la app de autenticación (TOTP de Supabase Auth). */
+/** Alta de la app de autenticación (TOTP de Supabase Auth, desde el servidor). */
 export function MfaEnroll() {
   const router = useRouter();
   const started = useRef(false);
@@ -45,30 +43,22 @@ export function MfaEnroll() {
   const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const start = useCallback(async () => {
+    setError(undefined);
+    try {
+      const r = await startTotpEnrollment();
+      if (r.ok) setEnrollment({ factorId: r.factorId, qr: r.qr, secret: r.secret, uri: r.uri });
+      else setError(r.error);
+    } catch {
+      setError("No hemos podido conectar con el servidor. Revisa tu conexión y pulsa «Reintentar». (código: network)");
+    }
+  }, []);
+
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    (async () => {
-      const supabase = createClient();
-      // Si quedó un alta a medias (sin verificar), la quitamos y empezamos de nuevo.
-      const { data: factors } = await supabase.auth.mfa.listFactors();
-      for (const f of factors?.all ?? []) {
-        if (f.factor_type === "totp" && f.status !== "verified") {
-          await supabase.auth.mfa.unenroll({ factorId: f.id });
-        }
-      }
-      const { data, error: e } = await supabase.auth.mfa.enroll({
-        factorType: "totp",
-        friendlyName: `Pulso ${new Date().toISOString().slice(0, 16)}`,
-        issuer: "Pulso",
-      });
-      if (e || !data) {
-        setError("No hemos podido preparar la app de autenticación. Recarga la página e inténtalo de nuevo.");
-        return;
-      }
-      setEnrollment({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri });
-    })();
-  }, []);
+    void start();
+  }, [start]);
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
@@ -78,21 +68,34 @@ export function MfaEnroll() {
     setError(undefined);
     if (fe) return;
     setPending(true);
-    const supabase = createClient();
-    const { error: err } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: enrollment.factorId,
-      code: mfaCodeSchema.parse(code),
-    });
-    if (err) {
+    const r = await confirmTotpEnrollment(enrollment.factorId, code).catch(() => ({
+      ok: false as const,
+      error: "No hemos podido conectar con el servidor. Inténtalo de nuevo. (código: network)",
+      field: false,
+    }));
+    if (!r.ok) {
       setPending(false);
-      setFieldError(WRONG_CODE);
+      if (r.field) setFieldError(r.error);
+      else setError(r.error);
       return;
     }
     router.replace("/pro");
     router.refresh();
   }
 
-  if (error) return <FormMessage message={error} />;
+  if (error && !enrollment)
+    return (
+      <div className="flex flex-col gap-3">
+        <FormMessage message={error} />
+        <button
+          type="button"
+          onClick={() => void start()}
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line px-4 text-[15px] font-semibold"
+        >
+          Reintentar
+        </button>
+      </div>
+    );
   if (!enrollment) return <p className="text-muted-foreground" role="status">Preparando…</p>;
 
   return (
@@ -139,6 +142,7 @@ export function MfaEnroll() {
         Cambia cada 30 segundos.
       </Step>
       <CodeField value={code} onChange={setCode} error={fieldError} />
+      <FormMessage message={error} />
       <SubmitButton pending={pending} pendingText="Comprobando…">
         Activar
       </SubmitButton>
@@ -178,21 +182,15 @@ export function MfaVerify() {
     setError(undefined);
     if (fe) return;
     setPending(true);
-    const supabase = createClient();
-    const { data: factors } = await supabase.auth.mfa.listFactors();
-    const factor = factors?.totp[0];
-    if (!factor) {
-      router.replace("/pro/seguridad");
-      return;
-    }
-    const { error: err } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: factor.id,
-      code: mfaCodeSchema.parse(code),
-    });
-    if (err) {
+    const r = await verifyTotp(code).catch(() => ({
+      ok: false as const,
+      error: "No hemos podido conectar con el servidor. Inténtalo de nuevo. (código: network)",
+      field: false,
+    }));
+    if (!r.ok) {
       setPending(false);
-      if (err.status === 429) setError("Demasiados intentos. Espera un minuto y vuelve a probar.");
-      else setFieldError(WRONG_CODE);
+      if (r.field) setFieldError(r.error);
+      else setError(r.error);
       return;
     }
     router.replace("/pro");
