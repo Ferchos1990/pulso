@@ -1,5 +1,7 @@
 # 04 · Seguridad y permisos
 
+> Actualizado el 29-11-2026. Las tandas 2 y 3 no cambiaron permisos. `rls_checks.sql` pasa en pulso-dev (13 secciones).
+
 ## Principio
 
 **La base de datos decide quién ve qué.** La interfaz solo muestra u oculta; aunque tuviera un fallo, Postgres no devolvería datos no autorizados. Por eso todas las consultas de usuarios usan su sesión (anon key + JWT) y nunca la clave de servicio.
@@ -10,7 +12,7 @@
 |---|---|
 | `pro_can(cliente, alcance)` | Devuelve `true` si el usuario actual es profesional con vínculo **activo**, ha verificado **MFA** (`aal2`) y el cliente activó ese alcance (`training`, `nutrition`, `body`, `activity`, `assign_training`, `assign_nutrition`, `any`) |
 | `is_linked(otro)` | Hay vínculo activo en cualquier sentido. Solo para ver nombres y ejercicios o alimentos personalizados |
-| Políticas RLS | En las 23 tablas. Patrón: "es mío" **o** `pro_can(dueño, bloque)` |
+| Políticas RLS | En las 24 tablas (23 de 0001 + `pro_archived_measurements` de 0008). Patrón: "es mío" **o** `pro_can(dueño, bloque)`. Única lectura sin sesión: el catálogo base de alimentos y ejercicios (0009), sin datos personales |
 | RPC | `create_invitation`, `accept_invitation`, `set_link_permissions`, `revoke_link`, `log_access`. Son la única forma de crear o cambiar vínculos y permisos. `assign_routine_template` (0007) copia plantillas con los permisos del profesional (SECURITY INVOKER) |
 
 ## Matriz de acceso del profesional
@@ -21,7 +23,7 @@
 | Entrenos, series, progreso | `share_training` | No |
 | Rutinas asignadas | `share_training` (las que creó él, siempre) | `can_assign_training` |
 | Comidas y marcas | `share_nutrition` | No |
-| Objetivos y plan por comidas | `share_nutrition` o `can_assign_nutrition` | `can_assign_nutrition` |
+| Objetivos (incluido el tipo de objetivo, 0011) y plan por comidas | `share_nutrition` o `can_assign_nutrition` | `can_assign_nutrition` |
 | Ajustes de adherencia (objetivo de cumplimiento, comidas libres) | `share_nutrition` o `can_assign_nutrition` | No |
 | Medidas y pliegues | `share_body` | Insertar mediciones de consulta con `share_body` |
 | Actividades y recorridos | `share_activity` | No |
@@ -53,18 +55,23 @@ En el panel (H9): la lista de clientes registra los bloques que usa para el sem�
 ## Cómo probar los permisos
 
 1. Aplica las migraciones en **pulso-dev**.
-2. Abre *SQL Editor*, pega `supabase/tests/rls_checks.sql` y ejecútalo.
+2. Ejecuta `npx supabase db query --remote --yes -f supabase/tests/rls_checks.sql` (o pégalo en el *SQL Editor* de pulso-dev).
 3. Debe terminar con `OK: todas las pruebas de permisos han pasado`. Todo se deshace al final (`rollback`).
 4. Si Claude Code añade una tabla o cambia una política, debe añadir su prueba a este archivo.
 
-Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo. Desde H9 (sección 11): ajustes de adherencia, aislamiento de comentarios entre profesionales, asignación de plantillas, notas privadas, mediciones en consulta, objetivos con y sin permiso y lo que conserva el profesional al terminar el vínculo. Desde 0008 (sección 12): borrado de cuenta del cliente (se borran sus datos, se conservan bloqueadas las notas y mediciones en consulta del profesional, nadie más las ve, no se pueden editar ni crear a mano) y que el usuario no puede falsear su aceptación de condiciones.
+Las pruebas cubren: vínculo sin permisos, intento del profesional de darse permisos, permiso por bloque, MFA, terceros sin acceso, asignar rutina con y sin permiso, historial de consentimiento, registro de accesos, revocación y acceso anónimo. Desde H9 (sección 11): ajustes de adherencia, aislamiento de comentarios entre profesionales, asignación de plantillas, notas privadas, mediciones en consulta, objetivos con y sin permiso y lo que conserva el profesional al terminar el vínculo. Desde 0008 (sección 12): borrado de cuenta del cliente (se borran sus datos, se conservan bloqueadas las notas y mediciones en consulta del profesional, nadie más las ve, no se pueden editar ni crear a mano) y que el usuario no puede falsear su aceptación de condiciones. Desde 0009/0010 (sección 13): el rol anónimo solo lee alimentos y ejercicios base y solo las columnas permitidas.
 
 ## Otras medidas
 
 - `.env.local` y claves fuera del repositorio. Secretos de producción solo en Vercel.
 - Cabeceras de seguridad en `next.config.ts`, definidas en `src/lib/security/headers.ts` (con tests): CSP (solo el propio dominio, Supabase y las teselas de OpenFreeMap; `frame-ancestors 'none'`; `script-src` necesita `'unsafe-inline'` por los scripts de hidratación de Next), `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (`geolocation=(self)`, `screen-wake-lock=(self)`, cámara y micrófono desactivados), `X-Content-Type-Options`, `Cross-Origin-Opener-Policy` y HSTS en producción. El test de GPS de Playwright falla si aparece cualquier violación de CSP.
 - Service worker (`src/sw/sw.ts`): solo guarda en caché archivos estáticos (`/_next/static`, iconos, pantallas de arranque, worker del mapa) y la página `/offline`. Nunca páginas, datos de pantallas, `/api`, Supabase ni teselas del mapa (test `e2e/pwa.spec.ts`).
-- Contraseñas: mínimo 10 caracteres y protección de contraseñas filtradas activada en Supabase Auth.
-- Copias de seguridad diarias (Supabase Pro) y prueba de restauración antes del lanzamiento.
-- Sentry sin datos personales (`sendDefaultPii: false`, filtrar cuerpos de peticiones).
-- Auditoría externa de RLS y autenticación antes de meter datos reales de terceros.
+- Contraseñas: mínimo 10 caracteres. La protección de contraseñas filtradas de Supabase Auth hay que comprobarla al crear `pulso-prod`.
+- Excel: se genera en el dispositivo; los datos no salen hacia ningún servicio. El paquete `xlsx` viene del CDN oficial de SheetJS con versión fijada (revisarlo en la auditoría).
+- Caché de pantallas (`"use cache: private"`): solo en la memoria del navegador del propio usuario; se vacía al guardar o recargar. No es almacenamiento persistente de datos de salud.
+
+**Pendiente** (ver ROADMAP):
+- Copias de seguridad diarias (Supabase Pro en `pulso-prod`) y prueba de restauración antes del lanzamiento.
+- Sentry sin datos personales (`sendDefaultPii: false`, filtrar cuerpos de peticiones): **no instalado todavía**.
+- Auditoría externa de RLS y autenticación antes de meter datos reales de terceros (preparar `docs/AUDITORIA.md`, H11).
+- Cambiar la clave secreta de Supabase (rotarla) antes de producción.

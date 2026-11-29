@@ -1,0 +1,67 @@
+# CHANGELOG · Pulso
+
+Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
+Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Revisión general y documentación — 29-11-2026
+- Comprobado: 11 migraciones aplicadas en pulso-dev, `rls_checks.sql`, lint, typecheck, 270 tests y build en verde.
+- Borradas las ramas ya fusionadas en local y en GitHub.
+- Documentación al día (README, CLAUDE.md, docs/01–07, guía) y nuevos `docs/ROADMAP.md`, `docs/PRUEBAS.md` y este archivo.
+
+## Tanda 3 · Cuerpo en tabla, Excel e informes — 29-11-2026 (PR #15)
+- **Cuerpo:** histórico en tabla por registro o por mes, fecha fija al desplazar, diferencias en color, tocar una fila abre el registro. Gráficos con valor al tocar, tendencia y comparación de dos medidas.
+- **Excel:** «Descargar en Excel» en Cuerpo y en todos los informes, generado en el dispositivo (SheetJS); en el móvil abre la hoja de compartir.
+- **Informes por sección:** pestaña interna «Informes» en Entrenar, Comida, Cuerpo y Actividad.
+- **Consolidado** en Informes: balance energético, peso frente a balance y cumplimiento, volumen frente a proteína y resumen en frases.
+- Sin cambios de esquema ni de permisos.
+
+## Tanda 2 · Tipo de objetivo y Actividad — 29-11-2026 (PR #14)
+- **Tipo de objetivo** nutricional: déficit, mantenimiento (por defecto) o superávit, con márgenes de cumplimiento propios (migración 0011). Selector en Ajustes y en el panel profesional, etiqueta en Comida y explicación en «Ver plan».
+- **Actividad rediseñada:** tarjeta «Nueva actividad», historial en lista como Entrenar, cifras comunes y mapa con los colores de la app en claro y oscuro.
+
+## Correcciones · MFA, velocidad y alimentos — 29-11-2026 (PR #13)
+- Alta de la app de autenticación (MFA) en el servidor, con nombre único, reintento y errores concretos.
+- **Velocidad:** región `dub1`, pestañas precargadas y en caché privada, guardado optimista en Comida, entreno sin esperas, esqueletos de carga. Cambio de pestaña de ~310 ms a ~15 ms.
+- **Alimentos:** categorías, filtro en el buscador y 50 alimentos base comunes en España (USDA) (migraciones 0009 y 0010).
+
+## Entrega 8A · Preparar el lanzamiento — 28-11-2026 (PR #12)
+- **PWA:** iconos, pantallas de arranque del iPhone, service worker (solo estáticos y página sin conexión) e instrucciones de instalación.
+- **Legal:** privacidad, condiciones, contrato de encargo y cookies en borrador; aviso de bienestar; aceptación de condiciones en el registro.
+- **Cabeceras de seguridad** (CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS).
+- **Borrado de cuenta** que conserva bloqueadas las notas y mediciones del profesional; `/pro/archivo` (migración 0008).
+- Confirmación de email y recuperar contraseña listas tras interruptores (apagados).
+
+## Entrega 7 · Panel del profesional — 28-11-2026 (PR #11)
+- Lista de clientes con semáforo y alertas; ficha por permisos con registro de accesos.
+- Plantillas de rutinas y asignación a varios clientes; objetivos y plan por comidas; mediciones en consulta; notas privadas y comentarios (migración 0007).
+
+## Entrega 6 · Modo profesional y vinculación — 28-11-2026 (PR #10)
+- Activar modo profesional con contrato de encargo y MFA obligatoria.
+- Códigos de invitación; *Mis profesionales* con permisos apagados por defecto, terminar vínculo, accesos a mis datos e historial de consentimiento (migración 0006).
+
+## Entrega 5 · Importar desde Pulso v1 — 28-11-2026 (PR #9)
+- Subir la copia JSON del v1, ver un resumen e importar por lotes sin duplicar (migración 0005).
+
+## Entrega 4 · Cuerpo, Actividad, Hoy, Calendario e Informes — 28-11-2026 (PR #8)
+- **Cuerpo:** peso, medidas, 8 pliegues ISAK, evolución y avisos de seguimiento.
+- **Actividad:** 8 deportes, GPS en primer plano con pausas, mapa, registro manual.
+- **Hoy:** kcal y macros, semana, plan, calendario con detalle del día.
+- **Informes** semanales y mensuales (luego rehechos en la tanda 3). Campana y descanso en Ajustes.
+
+## Entrega 3 · Comida y adherencia — 28-11-2026 (PR #7)
+- Lógica de nutrición del v1 con tests: objetivo por toma, veredictos, compensación, comidas libres, resumen por periodo y kcal restantes.
+- Tres tomas (desayuno, comida y cena), **sin merienda**: los registros antiguos de merienda se muestran aparte.
+- Pestaña Comida, buscador de alimentos, alimentos propios, objetivos y plan por comidas en Ajustes.
+
+## Entrega 2 · Entrenar — 28-11-2026 (PR #6)
+- Lógica de entrenamiento del v1 con tests (progresión por RPE, volumen, 1RM, descansos).
+- Rutinas, editor, selector de ejercicios, sesión con descanso y campana, historial y entrenos pasados.
+
+## Entrega 1 · Cuentas y perfil — 28-11-2026 (PR #3, #4, #5)
+- Registro e inicio de sesión, casilla de mayor de 18 años, ajustes con nombre, cerrar sesión y borrar cuenta (migración 0004).
+- Acceso simplificado para el piloto: registro directo a Hoy, sin confirmación de email ni recuperar contraseña visibles.
+- CLAUDE.md: trabajo autónomo y fusión directa en `main`.
+
+## Entrega 0 · Esqueleto — 28-11-2026 (PR #1, #2)
+- Paquete inicial: documentación, migraciones 0001–0003 y Pulso v1 de referencia.
+- Next.js 16, TypeScript estricto, Tailwind, shadcn/ui, clientes de Supabase, `src/proxy.ts`, barra de pestañas, Vitest y Playwright.

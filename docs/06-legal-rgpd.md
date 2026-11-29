@@ -2,6 +2,8 @@
 
 Resumen operativo para construir el producto. Los textos son **borradores de trabajo** para revisar antes de usarlos con usuarios reales.
 
+> Actualizado el 29-11-2026: estado de la lista bloqueante marcado. Las páginas `/legal/privacidad`, `/legal/condiciones`, `/legal/profesionales` (contrato de encargo v1; `/legal/contrato-encargo` redirige) y `/legal/cookies` están publicadas **como borrador** y pendientes de revisión jurídica.
+
 ## Calificación
 
 - Peso, perímetros, % graso, pliegues, dieta orientada a objetivos de salud, lesiones: **datos relativos a la salud** (art. 4.15 y art. 9 RGPD).
@@ -21,17 +23,17 @@ Documentar este reparto en la EIPD y en la política de privacidad. Pulso no usa
 
 ## Antes del primer usuario real (bloqueante)
 
-- [ ] Titular definido (persona física o sociedad), **separado** de cualquier empresa en la que trabaje Fernando.
+- [ ] Titular definido (persona física o sociedad), **separado** de cualquier empresa en la que trabaje Fernando. *Revisar si el equipo de Vercel «documate1» es del trabajo y mover Pulso a la cuenta personal.*
 - [ ] Registro de actividades de tratamiento (art. 30).
 - [ ] Evaluación de impacto (art. 35) — herramienta *Gestiona EIPD* de la AEPD.
-- [ ] Política de privacidad por capas, aviso legal (LSSI) y política de cookies (solo técnicas en el MVP: sin banner de analítica si no hay analítica).
-- [ ] Condiciones de uso para clientes y condiciones para profesionales.
-- [ ] Contrato de encargo (DPA) para profesionales, aceptado al activar el modo profesional (`dpa_version`).
+- [ ] Política de privacidad por capas, aviso legal (LSSI) y política de cookies (solo técnicas en el MVP: sin banner de analítica si no hay analítica). *Borradores publicados en `/legal/*`; falta revisión jurídica y el aviso legal con los datos del titular.*
+- [ ] Condiciones de uso para clientes y condiciones para profesionales. *Borrador publicado; se aceptan en el registro con fecha y versión (`terms_accepted_at`, `terms_version`).*
+- [x] Contrato de encargo (DPA) para profesionales, aceptado al activar el modo profesional (`dpa_version`, fecha puesta por la base de datos). *El texto v1 está pendiente de revisión jurídica.*
 - [ ] Contratos de encargo firmados o aceptados con Supabase, Vercel, Stripe y el proveedor de email; lista pública de subencargados; garantías de transferencia (Marco de Privacidad UE-EE. UU. o cláusulas tipo).
-- [ ] Datos en región UE (Supabase Irlanda eu-west-1, funciones de Vercel en `dub1` Dublín).
+- [x] Datos en región UE (Supabase Irlanda eu-west-1, funciones de Vercel en `dub1` Dublín). *Repetir al crear `pulso-prod`.*
 - [ ] Procedimiento de brechas (notificación a la AEPD en 72 h, art. 33) y de ejercicio de derechos (un mes).
-- [ ] Exportación de datos y **borrado de cuenta desde la app** (también lo exige Apple).
-- [ ] Auditoría de seguridad de RLS y autenticación.
+- [ ] Exportación de datos y **borrado de cuenta desde la app** (también lo exige Apple). *Borrado: hecho (conserva lo del profesional, migración 0008). Exportación: solo Excel por sección; falta una descarga completa de todos los datos (portabilidad, art. 20).*
+- [ ] Auditoría de seguridad de RLS y autenticación (externa; ver ROADMAP).
 
 ## Profesionales
 
@@ -60,13 +62,19 @@ Documentar este reparto en la EIPD y en la política de privacidad. Pulso no usa
 > ☐ Declaro que tengo la cualificación necesaria para mi actividad y que soy responsable de mis pautas.
 > ☐ He leído y acepto el contrato de encargo.
 
-### Aviso permanente
+### Aviso permanente (publicado en Ajustes)
 
 > Pulso es una herramienta de bienestar y seguimiento deportivo. No sustituye el consejo médico. Consulta con un profesional sanitario antes de empezar un plan de entrenamiento o alimentación, especialmente si tienes alguna patología.
 
 ## Contenido mínimo del contrato de encargo (art. 28.3)
 
 Objeto, duración, naturaleza y finalidad; tipos de datos (incluidas categorías especiales) y de interesados; instrucciones documentadas; confidencialidad del personal; medidas del art. 32; subencargados (lista y aviso de cambios con derecho de oposición); asistencia en derechos, brechas y EIPD; devolución o supresión al terminar; auditorías; transferencias internacionales.
+
+## Integraciones con relojes y salud (futuro)
+
+- Importar archivos FIT/GPX/TCX: los sube el propio usuario; mismo tratamiento que una actividad manual.
+- Agregador europeo, Apple Salud o Health Connect: nuevo subencargado o nueva fuente de datos de salud → actualizar registro de tratamientos, EIPD, política de privacidad y lista de subencargados antes de activarlo.
+- **Strava descartado:** sus condiciones de API no permiten mostrar los datos de un usuario a otras personas (el entrenador).
 
 ## Producto y tiendas (fase 3)
 

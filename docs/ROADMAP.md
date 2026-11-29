@@ -1,0 +1,82 @@
+# ROADMAP · Pulso
+
+> Estado a **29-11-2026**. Lo hecho, en detalle, está en [`CHANGELOG.md`](../CHANGELOG.md).
+> Cuando se termine o aparezca un pendiente, se actualiza este archivo.
+
+## Estado de las entregas
+
+| Entrega | Qué | Estado | PR |
+|---|---|---|---|
+| 0 | Esqueleto: Next.js 16, Tailwind, shadcn/ui, Supabase, pestañas, tests | ✅ Hecha | #1, #2 |
+| 1 | Cuentas y perfil (registro, login, ajustes, borrar cuenta) + acceso simplificado | ✅ Hecha | #3, #4, #5 |
+| 2 | Entrenar (rutinas, sesión, descanso y campana, historial) | ✅ Hecha | #6 |
+| 3 | Comida y adherencia (tomas, veredictos, compensación, resumen, plan) | ✅ Hecha | #7 |
+| 4 | Cuerpo, Actividad (GPS), Hoy, Calendario e Informes | ✅ Hecha | #8 |
+| 5 | Importar desde Pulso v1 | ✅ Hecha | #9 |
+| 6 | Modo profesional, MFA y vinculación con permisos | ✅ Hecha | #10 |
+| 7 | Panel del profesional | ✅ Hecha | #11 |
+| 8A | Lanzamiento (parte A): PWA, legal en borrador, cabeceras, borrado de cuenta | ✅ Hecha | #12 |
+| Correcciones | Alta MFA en el servidor, velocidad, categorías de alimentos | ✅ Hecha | #13 |
+| Tanda 2 | Tipo de objetivo (déficit/mantenimiento/superávit) y rediseño de Actividad | ✅ Hecha | #14 |
+| Tanda 3 | Tabla de Cuerpo, Excel, informes por sección y consolidado | ✅ Hecha | #15 |
+| **8B** | **Puesta en producción** | ⏳ Pendiente | — |
+
+Comprobado el 29-11-2026: las 11 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
+lint, typecheck, 270 tests y build en verde, `main` al día y ramas fusionadas borradas.
+
+## Pendientes
+
+### 1. Puesta en producción (entrega 8B) — antes de cualquier usuario real
+
+Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pasos exactos).
+
+- [ ] 👤 **Cuentas a tu nombre:** revisar si el equipo de Vercel **«documate1»** es del trabajo y, si lo es, **mover Pulso a tu cuenta personal** (o de la sociedad titular). Hacerlo antes de contratar planes de pago y de conectar el dominio.
+- [ ] 👤 **Dominio propio** (comprarlo y conectarlo en Vercel).
+- [ ] 👤 **Emails con SMTP propio** (Resend o Brevo) con el dominio, y plantillas en español.
+- [ ] **Reactivar la confirmación de email** (`AUTH_EMAIL_CONFIRMATION=on` + *Confirm email* en Supabase) y **mostrar «recuperar contraseña»** (`AUTH_PASSWORD_RECOVERY=on`). El código ya está hecho y apagado. Probar los enlaces de `token_hash`.
+- [ ] 👤 **Crear `pulso-prod`** en Supabase (Irlanda eu-west-1, plan Pro con copias diarias), MFA TOTP activada, contraseñas filtradas activadas, URLs de redirección del dominio.
+- [ ] Aplicar las 11 migraciones en `pulso-prod` y configurar las variables de producción en Vercel (Preview sigue con pulso-dev). **Nunca** ejecutar `rls_checks.sql` en producción.
+- [ ] 👤 **Cambiar (rotar) la clave secreta de Supabase** (`sb_secret_…`) y ponerla solo en Vercel. La actual ha estado en el ordenador de desarrollo.
+- [ ] 👤 **Importar tus datos** del Pulso v1 en tu cuenta real de producción (*Ajustes › Importar desde Pulso v1*) y comprobar el historial.
+- [ ] Prueba de restauración de una copia de seguridad.
+- [ ] Vercel Pro (uso comercial) y aceptar los DPA de Supabase, Vercel y el proveedor de email.
+
+### 2. Auditoría de seguridad externa
+
+- [ ] Preparar `docs/AUDITORIA.md` (H11): uso de la clave secreta, políticas RLS de cada tabla, validación zod en todas las server actions, datos de salud en logs, secretos en el repositorio, dependencias (incluido `xlsx` desde el CDN de SheetJS).
+- [ ] Contratar a un desarrollador externo que revise RLS y autenticación antes de meter datos de terceros (500–2.000 € orientativo).
+
+### 3. Revisión legal de los textos
+
+- [ ] Revisar los borradores de `/legal/privacidad`, `/legal/condiciones`, `/legal/profesionales` (contrato de encargo v1) y `/legal/cookies`, el texto de permisos y el aviso de bienestar. Al cambiarlos, subir `LEGAL_VERSION` (`src/lib/legal.ts`) o `dpa_version`.
+- [ ] Lista bloqueante de [`06-legal-rgpd.md`](06-legal-rgpd.md): titular, registro de tratamientos, EIPD, aviso legal, procedimientos de brechas y derechos, DPA de proveedores.
+
+### 4. Pendientes técnicos anotados en entregas anteriores
+
+- [ ] **Sentry** sin datos personales (quedó pendiente de H10).
+- [ ] **Revisión completa de accesibilidad** (etiquetas, contraste AA, 44 px) en todas las pantallas (pendiente de H10).
+- [ ] **Exportar todos mis datos** (descarga completa, p. ej. JSON o Excel con todas las hojas) en Ajustes: hoy solo hay Excel por sección. Lo pide el RGPD (portabilidad).
+- [ ] Pantalla para que el profesional **edite sus datos** (tipo, nº de colegiado, nombre comercial) después del alta.
+- [ ] Lo que cambia otra persona (p. ej. el profesional asigna una rutina) tarda hasta 5 min en verse sin recargar, por la caché de pantallas. Valorar refresco al volver a la app.
+- [ ] Revisar los valores de los alimentos base iniciales con BEDCA (comentario de la migración 0003).
+- [ ] Valorar el **enlace mágico** para entrar sin contraseña (opcional).
+- [ ] Actualizar la CLI de Supabase (v3.2.0 → v3.4.0) y repasar dependencias.
+- [ ] Bloqueo local con PIN (opcional, sin prioridad).
+
+### 5. Fase 2 (después del piloto)
+
+- [ ] Pagos con Stripe para profesionales (tabla `subscriptions` ya creada, sin usar).
+- [ ] Notificaciones web push (recordatorios, comentario nuevo).
+- [ ] Informes PDF para consulta, chat, plantillas de planes de comidas y plantillas compartidas.
+- [ ] % graso por fórmulas ISAK y somatotipo.
+- [ ] Catalán e inglés (`next-intl`, aún no instalado).
+
+### 6. Futuro: relojes deportivos de cualquier marca
+
+Objetivo: que las actividades de Garmin, Coros, Polar, Suunto, Apple Watch, etc. lleguen a Pulso
+y **el entrenador pueda verlas** (con el permiso de actividad del cliente).
+
+1. [ ] **Importar archivos FIT, GPX y TCX** desde Actividad. Funciona con cualquier marca, sin acuerdos con terceros, y encaja con `activities.track`. Es el primer paso.
+2. [ ] **Agregador europeo** (un servicio que conecta con muchas marcas a la vez, con servidores en la UE) para sincronizar sin subir archivos. Requiere contrato de encargo y actualizar privacidad/EIPD.
+3. [ ] **Apple Salud (HealthKit) y Health Connect (Android)**: solo con **app nativa** (Expo), que también da GPS en segundo plano.
+4. ❌ **Strava: evitar.** Sus condiciones de API no permiten mostrar los datos de un usuario a otras personas, así que el entrenador no podría verlos.

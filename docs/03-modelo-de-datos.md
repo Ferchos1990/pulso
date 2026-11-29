@@ -1,6 +1,26 @@
 # 03 · Modelo de datos
 
+> Actualizado el 29-11-2026: 24 tablas, migraciones 0001–0011 aplicadas en pulso-dev. Las tandas 2 y 3 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema).
+
 El esquema completo está en `supabase/migrations/`. Este documento explica para qué sirve cada tabla.
+
+## Migraciones
+
+| Nº | Archivo | Qué hace | Entrega |
+|---|---|---|---|
+| 0001 | `20261201000001_schema.sql` | Esquema: las 23 tablas iniciales | Paquete inicial |
+| 0002 | `20261201000002_security.sql` | `pro_can`, `is_linked`, RLS de todas las tablas y RPC de vínculos | Paquete inicial |
+| 0003 | `20261201000003_seed.sql` | Ejercicios y 45 alimentos base del Pulso v1 | Paquete inicial |
+| 0004 | `20261201000004_adult_confirmation.sql` | `profiles.adult_confirmed_at` (mayoría de edad, no editable) | 1 · Cuentas |
+| 0005 | `20261201000005_import_v1.sql` | `legacy_id` en 7 tablas e `import_v1_rows` | 5 · Importar v1 |
+| 0006 | `20261201000006_pro_mode.sql` | Fechas del alta profesional por trigger, `create_invitation` exige `aal2`, `accept_invitation` con `already_linked`, `my_professionals()` | 6 · Modo profesional |
+| 0007 | `20261201000007_pro_panel.sql` | `comments.pro_id`, lectura de ajustes de adherencia por el profesional, `assign_routine_template` | 7 · Panel profesional |
+| 0008 | `20261201000008_launch.sql` | Aceptación de condiciones, borrado de cuenta que conserva lo del profesional (`pro_archived_measurements`, archivado de `pro_notes`), FK diferida en `routine_items` | 8A · Lanzamiento |
+| 0009 | `20261201000009_public_catalog.sql` | Lectura `anon` del catálogo base (alimentos y ejercicios sin dueño) | Correcciones |
+| 0010 | `20261201000010_food_categories.sql` | `foods.category` y 50 alimentos base de USDA | Correcciones |
+| 0011 | `20261201000011_goal_type.sql` | `nutrition_goals.goal_type` (déficit / mantenimiento / superávit) | Tanda 2 |
+
+Nunca se edita una migración aplicada: cada cambio va en una nueva. La tabla `subscriptions` (Stripe) existe pero **no se usa** todavía (fase 2).
 Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, momentos en `timestamptz`.
 
 ## Identidad y relación profesional
@@ -17,7 +37,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | `pro_notes` | Notas privadas del profesional | El cliente no las ve; el profesional las conserva aunque termine el vínculo. Si el cliente borra su cuenta, la nota queda **archivada** (migración 0008): `client_id` = null, `archived_at` y `former_client_name`; ya no se puede editar (sí leer y eliminar) |
 | `pro_archived_measurements` | Mediciones en consulta de clientes que borraron su cuenta | Copia de las `body_measurements` que registró el profesional (migración 0008). Solo su profesional puede leerlas y eliminarlas; nadie puede crearlas ni editarlas (las crea el trigger de borrado) |
 | `comments` | Conversación del cliente con cada profesional | `pro_id` (migración 0007) indica con qué profesional es la conversación: la ven el cliente y ese profesional (con vínculo activo y MFA), no los demás profesionales. Asociables a un entreno, día o medición (`target_type`); el panel usa `general` |
-| `subscriptions` | Suscripción del profesional (fase 2) | Solo la escribe el webhook de Stripe |
+| `subscriptions` | Suscripción del profesional (fase 2, **sin usar**) | Solo la escribirá el webhook de Stripe |
 
 ## Entrenamiento y actividad
 
@@ -48,7 +68,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | Tabla | Para qué |
 |---|---|
 | `foods` | Alimentos base y propios, valores por 100 g. `category` (0010): `protein`, `carbs_legumes`, `vegetables`, `fruits`, `dairy`, `fats`, `other` (por defecto). 95 base (45 iniciales + 50 de USDA FoodData Central, con «crudo/cocido» en el nombre). Los base se pueden leer sin sesión (rol `anon`, sin `source` ni `created_at`; migración 0009) para cachearlos en el servidor |
-| `food_entries` | Lo que se come cada día en cada toma (`breakfast`, `lunch`, `dinner`; `snack` solo para datos antiguos) |
+| `food_entries` | Lo que se come cada día en cada toma (`breakfast`, `lunch`, `dinner`). **Sin merienda:** `snack` sigue permitido en la columna solo para datos antiguos importados del v1; la app lo muestra aparte («La merienda ya no forma parte de las tomas») : sus kcal suman en el total del día, pero no se evalúa como toma |
 | `meal_marks` | Marca manual de una toma: `ok`, `no`, `free` (comida libre), `fast` (ayuno). Manda sobre el cálculo automático |
 | `nutrition_goals` | Objetivo diario de kcal y macros y tipo de objetivo `goal_type` (`deficit`, `maintenance` por defecto, `surplus`; migración 0011) |
 | `meal_plans` + `meal_plan_items` | Plan por comidas: objetivo de cada toma, mínimo de proteína, opciones y notas. Un plan activo por cliente |
@@ -73,6 +93,7 @@ Claves de `skinfolds` (mm): `subscapular`, `biceps`, `triceps`, `supraspinale`, 
 - «Registrar peso» rellena solo `weight_kg`; «Registrar medidas» rellena % graso, perímetros y pliegues. Cada registro es una fila; un día puede tener varias.
 - Recordatorios en `user_settings.checkin_weight` y `checkin_measures` (`weekly`, `monthly`, `off`). Para el de medidas cuenta cualquier registro con % graso, algún perímetro o pliegues.
 - Los registros con `created_by` distinto del cliente aparecen como «en consulta». El cliente puede editarlos y borrarlos (lo permite la política `body_update`/`body_delete`).
+- Tabla del histórico y Excel (tanda 3): se calculan a partir de `body_measurements` sin columnas nuevas (`src/lib/logic/body-table.ts`). Si un registro antiguo no tiene `skinfolds.sum`, el sumatorio se calcula al mostrarlo.
 
 ## Correspondencia con el Pulso v1 (para la importación)
 
