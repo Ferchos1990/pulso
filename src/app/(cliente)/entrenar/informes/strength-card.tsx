@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LineChart } from "@/components/charts";
-import type { StrengthExercise } from "../data";
+import type { StrengthExercise } from "./data";
 
 /** Progreso por ejercicio: 1RM estimado y peso máximo (o repeticiones con peso corporal). */
 export function StrengthCard({ exercises }: { exercises: StrengthExercise[] }) {
@@ -30,13 +30,15 @@ export function StrengthCard({ exercises }: { exercises: StrengthExercise[] }) {
           <p className="my-2 text-sm text-muted-foreground">
             {ex.bodyweight
               ? "Máximo de repeticiones por sesión (peso corporal)."
-              : "1RM estimado (fórmula de Epley) y peso máximo de cada sesión."}
+              : "1RM estimado (el peso que podrías levantar una vez, calculado con la fórmula de Epley) y peso máximo de cada sesión."}{" "}
+            Toca un punto para ver el valor; la línea de puntos marca la tendencia.
           </p>
           {ex.bodyweight ? (
             <LineChart
               labels={ex.labels}
               series={[{ name: "Repeticiones", color: "var(--gym)", values: ex.values }]}
               label={`Repeticiones máximas de ${ex.name}`}
+              trend
             />
           ) : (
             <LineChart
@@ -46,6 +48,7 @@ export function StrengthCard({ exercises }: { exercises: StrengthExercise[] }) {
                 { name: "Peso máximo (kg)", color: "var(--body)", values: ex.topKg },
               ]}
               label={`Progreso de fuerza en ${ex.name}`}
+              trend
               unit="kg"
               decimals={1}
             />

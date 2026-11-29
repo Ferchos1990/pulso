@@ -36,17 +36,31 @@ test("Hoy muestra kcal, accesos, semana y calendario; el día abre «entreno pas
   await expect(page.getByRole("link", { name: "Mes siguiente" })).toBeVisible();
 });
 
-test("Informes: vista semanal y mensual con sus secciones", async ({ page }) => {
+test("Informes: consolidado semanal y mensual, con enlaces a los informes de cada sección", async ({ page }) => {
   await page.goto("/informes");
-  await expect(page.getByText("Últimas 12 semanas")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Esta semana" })).toBeVisible();
-  for (const h of ["Actividad", "Fuerza", "Nutrición", "Cuerpo"]) {
+  for (const h of ["Qué dicen tus datos", "Balance energético", "Peso, balance y cumplimiento", "Entrenamiento y proteína"]) {
     await expect(page.getByRole("heading", { level: 2, name: h })).toBeVisible();
   }
-  await expect(page.getByText("Registra entrenos para ver tu progreso")).toBeVisible();
+  await expect(page.getByText(/Cuando lleves unas semanas registrando/)).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar en Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^pulso-consolidado-semanal-.*\.xlsx$/);
   await page.getByRole("link", { name: "Mensual" }).click();
-  await expect(page.getByText("Últimas 12 meses")).toBeVisible();
+  await expect(page).toHaveURL(/vista=mensual/);
+  await expect(page.getByText(/Cuando lleves unos meses registrando/)).toBeVisible();
+
+  // Informes de cada sección
+  await page.getByRole("navigation", { name: "Informes de cada sección" }).getByRole("link", { name: "Entrenar" }).click();
+  await expect(page).toHaveURL(/\/entrenar\/informes$/);
+  await expect(page.getByRole("heading", { name: "Frecuencia por grupo muscular" })).toBeVisible();
+  await expect(page.getByText("Registra entrenos para ver tu progreso")).toBeVisible();
+  await page.goto("/comida/informes?vista=mensual");
   await expect(page.getByRole("heading", { name: "Este mes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Calorías y macros" })).toBeVisible();
+  await page.goto("/actividad/informes");
+  await expect(page.getByRole("heading", { name: "Por deporte" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Apartados de la sección" }).getByRole("link", { name: "Actividad" }).click();
+  await expect(page).toHaveURL(/\/actividad$/);
 });
 
 test("Ajustes: descanso por defecto y campana", async ({ page }) => {

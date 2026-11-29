@@ -88,3 +88,13 @@ Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre
 
 ## Calendario
 Cada día muestra un punto azul si hubo gimnasio y uno turquesa si hubo otra actividad. Tocar un día lista lo hecho y permite añadir un entreno o actividad con esa fecha.
+
+## Informes (tanda 3)
+
+Cada sección tiene su pestaña interna «Informes» (`/entrenar/informes`, `/comida/informes`, `/cuerpo/informes`, `/actividad/informes`), por semana o mes (últimos 12 periodos). La pestaña Informes es un **consolidado** (`src/lib/logic/consolidated.ts`):
+
+- **Balance energético** (media diaria): kcal consumidas (días con comidas) frente a kcal quemadas con ejercicio (MET × peso × horas, gimnasio MET 5) repartidas entre los días transcurridos del periodo, y su diferencia. No incluye el gasto en reposo: sirve para comparar periodos, no como balance real (se explica en pantalla).
+- **Balance acumulado**: suma de los balances frente al objetivo (`periodSum`, solo días completos).
+- **Frases**: cambio medio del peso medio frente al periodo anterior, separando periodos con cumplimiento ≥ objetivo (80 %) y el resto; periodos con balance negativo y positivo; volumen medio en periodos con proteína media ≥ objetivo y el resto; kcal medias quemadas con ejercicio; balance acumulado y peso del primer al último periodo. Solo se muestra una comparación si hay datos en los dos grupos. Se avisa de que son relaciones, no causa.
+- **Cuerpo · tabla**: una fila por registro o por mes (media), columnas peso, % graso, perímetros, 8 pliegues y sumatorio (si no está guardado se calcula). La diferencia compara con la fila anterior que tenga esa medida. En peso, % graso, cintura, cadera y pliegues, bajar se pinta en verde y subir en rojo; en pecho, brazo y muslo, en gris.
+- **Excel**: el .xlsx se genera en el dispositivo (SheetJS); en móvil se abre la hoja de compartir y en ordenador se descarga.

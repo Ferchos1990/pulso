@@ -44,26 +44,46 @@ test("registra peso y medidas con pliegues, el aviso desaparece, edita y borra",
   await expect(meas).toBeHidden();
   await expect(page.getByRole("button", { name: /Toca/ })).toHaveCount(0);
 
-  // Mini gráficos y pliegues
+  // Histórico en tabla (fecha fija, una columna por medida)
+  const table = page.getByRole("table", { name: /Histórico de peso y medidas por registro/ });
+  await expect(table).toContainText("80,4");
+  await expect(table).toContainText("30,5");
+  await page.getByRole("button", { name: "Por mes", exact: true }).click();
+  await expect(page.getByRole("table", { name: /por mes/ })).toContainText("2 registros");
+  await page.getByRole("button", { name: "Por registro", exact: true }).click();
+
+  // Descargar en Excel (en el navegador de escritorio se descarga el .xlsx)
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Descargar en Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^pulso-cuerpo-\d{4}-\d{2}-\d{2}\.xlsx$/);
+
+  // Informes de Cuerpo: mini gráficos, pliegues y seguimiento por meses
+  const sectionNav = page.getByRole("navigation", { name: "Apartados de la sección" });
+  await sectionNav.getByRole("link", { name: "Informes" }).click();
+  await expect(page).toHaveURL(/\/cuerpo\/informes$/);
   await expect(page.getByRole("region", { name: "Suma de pliegues" }).getByText("30,5 mm", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tus pliegues" })).toBeVisible();
-
-  // Seguimiento por meses
+  await page.getByLabel("Comparar con").selectOption("waist");
+  await expect(page.getByText("Toca un punto y verás el valor de las dos medidas")).toBeVisible();
   await page.getByRole("button", { name: "Por meses" }).click();
   await expect(page.getByRole("heading", { name: "Seguimiento mensual" })).toBeVisible();
-  await expect(page.getByRole("table")).toContainText("80,4 kg");
+  await expect(page.getByRole("table", { name: /Medias de peso/ })).toContainText("80,4 kg");
 
-  // Editar el registro de medidas y borrarlo
-  await page.getByRole("button", { name: /Cintura 84,0 cm/ }).click();
+  // Editar el registro de medidas desde la tabla y borrarlo
+  await sectionNav.getByRole("link", { name: "Registro" }).click();
+  await expect(page).toHaveURL(/\/cuerpo$/);
+  // (Next conserva oculta la pantalla de Informes, que también tiene la tabla: se usa la visible.)
+  const visibleTable = table.locator("visible=true");
+  await visibleTable.getByRole("row").filter({ hasText: "84,0" }).getByRole("button").click();
   const edit = page.getByRole("dialog", { name: "Editar registro" });
   await expect(edit.getByLabel("Cintura (cm)")).toHaveValue("84");
   await edit.getByLabel("Cintura (cm)").fill("83,5");
   await edit.getByRole("button", { name: "Guardar" }).click();
   await expect(edit).toBeHidden();
-  await page.getByRole("button", { name: /Cintura 83,5 cm/ }).click();
+  await visibleTable.getByRole("row").filter({ hasText: "83,5" }).getByRole("button").click();
   await page.getByRole("dialog", { name: "Editar registro" }).getByRole("button", { name: "Borrar registro" }).click();
   await page.getByRole("dialog", { name: "¿Borrar este registro?" }).getByRole("button", { name: "Borrar registro" }).click();
-  await expect(page.getByRole("button", { name: /Cintura 83,5 cm/ })).toHaveCount(0);
+  await expect(visibleTable.getByRole("row").filter({ hasText: "83,5" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Toca registrar medidas/ })).toBeVisible();
 
   // Frecuencia: sin aviso para las medidas

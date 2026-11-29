@@ -9,6 +9,7 @@ import { BodyScreen } from "./_components/body-screen";
 import type { BodyFormMode } from "./_components/body-form";
 import { getBodyEntries, getCheckinSettings } from "./data";
 import { ScreenSkeleton } from "@/components/skeleton";
+import { SECTION_TABS, SectionTabs } from "@/components/section-tabs";
 
 export const metadata: Metadata = { title: "Cuerpo" };
 
@@ -18,6 +19,7 @@ export default function CuerpoPage({ searchParams }: PageProps<"/cuerpo">) {
   return (
     <>
       <PageHeader title="Cuerpo" subtitle="Peso, medidas y pliegues." color="var(--body)" />
+      <SectionTabs tabs={SECTION_TABS.cuerpo} current="/cuerpo" color="var(--body)" />
       <Suspense
         fallback={
           <ScreenSkeleton cards={2} />
@@ -46,5 +48,5 @@ async function CuerpoScreen({ sp }: { sp: Record<string, string | string[] | und
   const { supabase, userId } = await requireSessionUser();
   const [entries, checkin] = await Promise.all([getBodyEntries(supabase, userId), getCheckinSettings(supabase, userId)]);
   const open = typeof sp.registrar === "string" ? (OPEN[sp.registrar] ?? null) : null;
-  return <BodyScreen entries={entries} checkin={checkin} today={today} openForm={open} />;
+  return <BodyScreen entries={entries} checkin={checkin} today={today} openForm={open} view="registro" />;
 }

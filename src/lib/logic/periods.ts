@@ -61,3 +61,8 @@ export function dayOf(iso: string): string {
 export function average(values: readonly number[]): number | null {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
+
+/** Vistas de los informes (`?vista=`): semanal (por defecto) o mensual. */
+export function parseReportView(value: unknown): { vista: "semanal" | "mensual"; kind: SeriesKind } {
+  return value === "mensual" ? { vista: "mensual", kind: "month" } : { vista: "semanal", kind: "week" };
+}
