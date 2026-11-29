@@ -28,7 +28,7 @@ Documentar este reparto en la EIPD y en la política de privacidad. Pulso no usa
 - [ ] Condiciones de uso para clientes y condiciones para profesionales.
 - [ ] Contrato de encargo (DPA) para profesionales, aceptado al activar el modo profesional (`dpa_version`).
 - [ ] Contratos de encargo firmados o aceptados con Supabase, Vercel, Stripe y el proveedor de email; lista pública de subencargados; garantías de transferencia (Marco de Privacidad UE-EE. UU. o cláusulas tipo).
-- [ ] Datos en región UE (Supabase Fráncfort, funciones de Vercel en `fra1`).
+- [ ] Datos en región UE (Supabase Irlanda eu-west-1, funciones de Vercel en `dub1` Dublín).
 - [ ] Procedimiento de brechas (notificación a la AEPD en 72 h, art. 33) y de ejercicio de derechos (un mes).
 - [ ] Exportación de datos y **borrado de cuenta desde la app** (también lo exige Apple).
 - [ ] Auditoría de seguridad de RLS y autenticación.

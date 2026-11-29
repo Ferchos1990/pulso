@@ -11,6 +11,7 @@ import { deleteTemplate, saveTemplate } from "../../_lib/actions";
 import { getProClients } from "../../_lib/data";
 import { getAssignedCounts, getTemplate } from "../../_lib/routines";
 import { AssignToClients } from "../_components/assign-to-clients";
+import { BlockSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Plantilla" };
 
@@ -18,7 +19,7 @@ export default function TemplatePage({ params }: PageProps<"/pro/plantillas/[id]
   return (
     <>
       <BackLink href="/pro/plantillas">Plantillas</BackLink>
-      <Suspense fallback={<p className="text-muted-foreground" role="status">Cargando…</p>}>
+      <Suspense fallback={<BlockSkeleton />}>
         <Content params={params} />
       </Suspense>
     </>

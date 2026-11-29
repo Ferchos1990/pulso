@@ -13,9 +13,8 @@ export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: 
 const GENERIC = "No hemos podido guardar la actividad. Revisa tu conexión e inténtalo de nuevo.";
 const FUTURE = "La fecha no puede ser futura.";
 
-function refresh(id?: string) {
+function refresh() {
   revalidatePath("/", "layout");
-  if (id) revalidatePath(`/actividad/${id}`);
 }
 
 /** Guarda una actividad grabada con GPS. La distancia se recalcula aquí a partir del recorrido. */
@@ -61,7 +60,7 @@ export async function saveManualActivity(input: unknown): Promise<ActionResult<{
   if (a.id) {
     const { data, error } = await supabase.from("activities").update(row).eq("id", a.id).eq("user_id", userId).select("id");
     if (error || !data?.length) return { ok: false, error: GENERIC };
-    refresh(a.id);
+    refresh();
     return { ok: true, id: a.id };
   }
   const id = randomUUID();
@@ -82,7 +81,7 @@ export async function saveActivityNotes(input: unknown): Promise<ActionResult> {
     .eq("user_id", userId)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "No hemos podido guardar las notas." };
-  refresh(parsed.data.id);
+  refresh();
   return { ok: true };
 }
 

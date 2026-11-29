@@ -12,12 +12,13 @@ import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { LightBadge } from "./_components/light";
 import { getClientOverview, getProClients, type ClientOverview } from "./_lib/data";
+import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Panel profesional" };
 
 export default function ProHomePage() {
   return (
-    <Suspense fallback={<p className="text-muted-foreground" role="status">Cargando…</p>}>
+    <Suspense fallback={<ListSkeleton />}>
       <Content />
     </Suspense>
   );

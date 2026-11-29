@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
+import { PRIVATE_SCREEN } from "@/lib/cache";
 import { formatDayShort, isDayKey, madridToday } from "@/lib/logic/dates";
 import { formatDuration, formatFixed } from "@/lib/logic/training";
 import { Loading } from "./_components/loading";
@@ -28,12 +29,22 @@ export default function EntrenarPage({ searchParams }: PageProps<"/entrenar">) {
 
 async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
+  return <HomeScreen sp={{ ...sp }} />;
+}
+
+/**
+ * Pantalla completa (datos + render) en `"use cache: private"`: vive solo en la memoria del
+ * navegador de este usuario (5 min), así la pestaña se precarga y volver a ella es inmediato.
+ * Guardar cualquier cambio (server actions con revalidatePath) invalida esta caché.
+ */
+async function HomeScreen({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  "use cache: private";
+  cacheLife(PRIVATE_SCREEN);
   const requested = Number(typeof sp.ver === "string" ? sp.ver : PAGE);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(PAGE, Math.round(requested)), 1000) : PAGE;
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await requireSessionUser();
   // Desde el calendario de Hoy: /entrenar?pasado=2026-11-20 abre «Registrar entreno pasado».
   // («Hoy» se calcula después de leer la sesión: la página ya es dinámica.)
-  await connection();
   const pastDate = typeof sp.pasado === "string" && isDayKey(sp.pasado) && sp.pasado <= madridToday() ? sp.pasado : null;
   const [routines, history] = await Promise.all([getRoutines(supabase, userId), getHistory(supabase, userId, limit)]);
 

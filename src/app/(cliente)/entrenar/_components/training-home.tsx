@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { madridToday } from "@/lib/logic/dates";
 import { buildDraft, type DraftPast } from "@/lib/logic/session";
 import { cn } from "@/lib/utils";
-import { fetchLastSets } from "../actions";
 import type { RoutineView } from "../data";
 import { clearDraft, saveDraft, useDraft } from "./draft-store";
 import { ghostBtn, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
@@ -44,28 +43,27 @@ export function TrainingHome({
     if (pastDate) router.replace(pathname, { scroll: false });
   }, [pastDate, pathname, router]);
   const [replace, setReplace] = useState<null | (() => void)>(null);
+  // La sesión se precarga para que «Empezar» la abra sin esperar al servidor.
+  useEffect(() => {
+    router.prefetch("/entrenar/sesion");
+  }, [router]);
 
   function start(routine: RoutineView | null, pastData?: DraftPast) {
     const go = () => {
       setError(undefined);
-      startTransition(async () => {
+      startTransition(() => {
+        // La sesión empieza al momento, sin esperar al servidor: la referencia «Anterior»
+        // se pide desde la propia sesión en segundo plano (pendingLast).
         const items = routine?.items ?? [];
-        let lastSets = {};
-        try {
-          lastSets = await fetchLastSets(items.map((i) => i.exerciseId));
-        } catch {
-          // Sin conexión: la sesión empieza sin la referencia "Anterior".
-        }
-        saveDraft(
-          userId,
-          buildDraft({
-            name: routine?.name ?? "Entreno libre",
-            routineId: routine?.id ?? null,
-            items,
-            lastSets,
-            past: pastData,
-          }),
-        );
+        const draft = buildDraft({
+          name: routine?.name ?? "Entreno libre",
+          routineId: routine?.id ?? null,
+          items,
+          lastSets: {},
+          past: pastData,
+        });
+        const ids = [...new Set(items.map((i) => i.exerciseId))];
+        saveDraft(userId, ids.length ? { ...draft, pendingLast: ids } : draft);
         router.push("/entrenar/sesion");
       });
     };

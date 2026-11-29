@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { Sheet } from "@/components/sheet";
 import {
@@ -21,6 +21,7 @@ import {
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { deleteEntry, setMealMark, updateEntry } from "../actions";
+import { useDay } from "./day-state";
 import type { EntryView, FoodView, PlanView } from "../data";
 import { NumField, numText, TextField } from "./fields";
 import { FoodPicker } from "./food-picker";
@@ -42,16 +43,12 @@ const MARK_ACTIVE: Record<Mark, string> = {
 /** Las tres tomas del día con lo anotado, su veredicto y la marca manual. */
 export function MealsSection({
   day,
-  entries,
-  evalDay,
   plan,
   foods,
   recentIds,
   defaultMeal,
 }: {
   day: string;
-  entries: EntryView[];
-  evalDay: DayEval;
   plan: PlanView | null;
   foods: FoodView[];
   recentIds: string[];
@@ -59,21 +56,14 @@ export function MealsSection({
 }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [pickerMeal, setPickerMeal] = useState<Meal>(defaultMeal);
-  const [error, setError] = useState<string>();
-  const [pendingMark, setPendingMark] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const { entries, evalDay, error, run } = useDay();
 
   const hasSnack = entries.some((e) => e.meal === "snack");
   const cards: EntryMeal[] = hasSnack ? [...MEALS, "snack"] : [...MEALS];
 
   function toggleMark(meal: Meal, mark: Mark, current: Mark | null) {
-    setError(undefined);
-    setPendingMark(`${meal}:${mark}`);
-    startTransition(async () => {
-      const r = await setMealMark({ day, meal, status: current === mark ? null : mark });
-      if (!r.ok) setError(r.error);
-      setPendingMark(null);
-    });
+    const status = current === mark ? null : mark;
+    run({ t: "mark", meal, mark: status }, () => setMealMark({ day, meal, status }));
   }
 
   return (
@@ -96,7 +86,7 @@ export function MealsSection({
             ) : (
               <MealVerdict
                 ev={evalDay.meals[m]}
-                pendingMark={pendingMark}
+                pendingMark={null}
                 onMark={(mark) => toggleMark(m, mark, evalDay.meals[m].mark)}
                 onPlan={() => setSheet({ kind: "plan", meal: m })}
                 meal={m}
@@ -110,7 +100,12 @@ export function MealsSection({
                     <button
                       type="button"
                       onClick={() => setSheet({ kind: "entry", entry: e })}
-                      className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2"
+                      disabled={e.pending}
+                      aria-busy={e.pending || undefined}
+                      className={cn(
+                        "flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left hover:bg-surface-2",
+                        e.pending && "opacity-60",
+                      )}
                     >
                       <span className="flex min-w-0 grow flex-col">
                         <span className="truncate font-semibold">{e.name}</span>
@@ -150,6 +145,7 @@ export function MealsSection({
         {sheet?.kind === "picker" ? (
           <FoodPicker
             day={day}
+            onOptimistic={run}
             initialMeal={sheet.meal}
             initialFoods={foods}
             recentIds={recentIds}
@@ -293,7 +289,8 @@ function EntryEditor({ entry, food, onDone }: { entry: EntryView; food: FoodView
   const [c, setC] = useState(numText(entry.carbs));
   const [f, setF] = useState(numText(entry.fat));
   const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
+  const day = useDay();
+  const pending = false;
 
   function changeGrams(v: string) {
     setGrams(v);
@@ -315,20 +312,19 @@ function EntryEditor({ entry, food, onDone }: { entry: EntryView; food: FoodView
         e.preventDefault();
         if (per && !parseDecimal(grams)) return setError("Indica la cantidad.");
         setError(undefined);
-        startTransition(async () => {
-          const r = await updateEntry({
-            id: entry.id,
-            name,
-            meal,
-            grams: per ? parseDecimal(grams) : 0,
-            kcal: parseDecimal(k),
-            protein: parseDecimal(p),
-            carbs: parseDecimal(c),
-            fat: parseDecimal(f),
-          });
-          if (!r.ok) setError(r.error);
-          else onDone();
-        });
+        const values = {
+          id: entry.id,
+          name,
+          meal,
+          grams: per ? parseDecimal(grams) : 0,
+          kcal: parseDecimal(k),
+          protein: parseDecimal(p),
+          carbs: parseDecimal(c),
+          fat: parseDecimal(f),
+        };
+        // Se cierra al momento; el cambio ya se ve y se guarda detrás.
+        day.run({ t: "update", entry: { ...entry, ...values } }, () => updateEntry(values));
+        onDone();
       }}
     >
       <TextField label="Nombre" value={name} onChange={setName} />
@@ -371,13 +367,10 @@ function EntryEditor({ entry, food, onDone }: { entry: EntryView; food: FoodView
         type="button"
         className={dangerBtn}
         disabled={pending}
-        onClick={() =>
-          startTransition(async () => {
-            const r = await deleteEntry(entry.id);
-            if (!r.ok) setError(r.error);
-            else onDone();
-          })
-        }
+        onClick={() => {
+          day.run({ t: "remove", id: entry.id }, () => deleteEntry(entry.id));
+          onDone();
+        }}
       >
         Quitar del registro
       </button>

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
+import { PRIVATE_SCREEN } from "@/lib/cache";
 import { madridToday } from "@/lib/logic/dates";
 import { BodyScreen } from "./_components/body-screen";
 import type { BodyFormMode } from "./_components/body-form";
 import { getBodyEntries, getCheckinSettings } from "./data";
+import { ScreenSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Cuerpo" };
 
@@ -18,9 +20,7 @@ export default function CuerpoPage({ searchParams }: PageProps<"/cuerpo">) {
       <PageHeader title="Cuerpo" subtitle="Peso, medidas y pliegues." color="var(--body)" />
       <Suspense
         fallback={
-          <p className="text-muted-foreground" role="status">
-            Cargando…
-          </p>
+          <ScreenSkeleton cards={2} />
         }
       >
         <Body searchParams={searchParams} />
@@ -31,9 +31,19 @@ export default function CuerpoPage({ searchParams }: PageProps<"/cuerpo">) {
 
 async function Body({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  await connection();
+  return <CuerpoScreen sp={{ ...sp }} />;
+}
+
+/**
+ * Pantalla completa (datos + render) en `"use cache: private"`: vive solo en la memoria del
+ * navegador de este usuario (5 min), así la pestaña se precarga y volver a ella es inmediato.
+ * Guardar cualquier cambio (server actions con revalidatePath) invalida esta caché.
+ */
+async function CuerpoScreen({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  "use cache: private";
+  cacheLife(PRIVATE_SCREEN);
   const today = madridToday();
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await requireSessionUser();
   const [entries, checkin] = await Promise.all([getBodyEntries(supabase, userId), getCheckinSettings(supabase, userId)]);
   const open = typeof sp.registrar === "string" ? (OPEN[sp.registrar] ?? null) : null;
   return <BodyScreen entries={entries} checkin={checkin} today={today} openForm={open} />;

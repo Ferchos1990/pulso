@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { ProComments } from "./_components/pro-comments";
 import { PageHeader } from "@/components/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
+import { PRIVATE_SCREEN } from "@/lib/cache";
 import { activityKcal, formatKm, sportOf, workoutKcal } from "@/lib/logic/activity";
 import { checkinReminder, latestWeight } from "@/lib/logic/body";
 import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey } from "@/lib/logic/dates";
@@ -18,6 +19,7 @@ import { getBodyEntries, getCheckinSettings } from "../cuerpo/data";
 import { MonthCalendar } from "./_components/calendar";
 import { QuickActions } from "./_components/quick-actions";
 import { getActivitiesLite, getWorkoutsLite } from "./data";
+import { ScreenSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Hoy" };
 
@@ -29,9 +31,7 @@ export default function HoyPage({ searchParams }: PageProps<"/hoy">) {
       fallback={
         <>
           <Header subtitle="Tu resumen del día." />
-          <p className="text-muted-foreground" role="status">
-            Cargando…
-          </p>
+          <ScreenSkeleton />
         </>
       }
     >
@@ -60,7 +60,17 @@ function Header({ subtitle }: { subtitle: string }) {
 
 async function Hoy({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  await connection();
+  return <HoyScreen sp={{ ...sp }} />;
+}
+
+/**
+ * Pantalla completa (datos + render) en `"use cache: private"`: vive solo en la memoria del
+ * navegador de este usuario (5 min), así la pestaña se precarga y volver a ella es inmediato.
+ * Guardar cualquier cambio (server actions con revalidatePath) invalida esta caché.
+ */
+async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  "use cache: private";
+  cacheLife(PRIVATE_SCREEN);
   const today = madridToday();
   const weekStart = startOfWeekKey(today);
   const tomorrow = addDays(today, 1);
@@ -71,7 +81,7 @@ async function Hoy({ searchParams }: { searchParams: Promise<Record<string, stri
   const from = month < weekStart ? month : weekStart;
   const to = monthEnd > tomorrow ? monthEnd : tomorrow;
 
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await requireSessionUser();
   const [profile, ctx, food, body, checkin, workouts, activities, lastW, lastA] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     getNutritionContext(supabase, userId),

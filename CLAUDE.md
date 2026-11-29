@@ -25,7 +25,7 @@ Fernando es el dueño del producto. Es jurista, no desarrollador.
 
 - **Next.js 16** (App Router) + **TypeScript** estricto + **Tailwind CSS** + componentes **shadcn/ui**.
 - **Supabase**: Postgres, Auth (email + magic link, MFA TOTP para profesionales), Storage. Cliente con `@supabase/ssr`.
-- **Vercel** para el despliegue (región de funciones `fra1`).
+- **Vercel** para el despliegue (región de funciones `dub1`, Dublín, junto a Supabase eu-west-1; fijada en `vercel.json`).
 - **PWA**: manifest + service worker (Serwist). Instalable en iPhone desde Safari.
 - Validación con **zod**. Fechas con `date-fns` y zona `Europe/Madrid`. Gráficos con **Recharts**.
 - Tests: **Vitest** para lógica pura (`src/lib/logic`), **Playwright** para flujos críticos.

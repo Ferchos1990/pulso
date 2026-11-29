@@ -11,6 +11,7 @@ import { BackLink } from "../../entrenar/_components/back-link";
 import { ActivityActions } from "../_components/activity-actions";
 import { RouteMap } from "../_components/route-map";
 import { getActivity, getLatestWeight } from "../data";
+import { ScreenSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Actividad" };
 
@@ -22,9 +23,7 @@ export default function ActividadDetallePage({ params, searchParams }: PageProps
       </BackLink>
       <Suspense
         fallback={
-          <p className="text-muted-foreground" role="status">
-            Cargando…
-          </p>
+          <ScreenSkeleton cards={1} />
         }
       >
         <Detail params={params} searchParams={searchParams} />

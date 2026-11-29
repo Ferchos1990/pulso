@@ -46,7 +46,7 @@ export async function saveProProfile(_prev: FormState, formData: FormData): Prom
       dpa_accepted_at: new Date().toISOString(), // la base de datos lo sustituye por now()
     });
     if (error) return { message: "No hemos podido activar el modo profesional. Inténtalo de nuevo.", values };
-    revalidatePath("/ajustes");
+    revalidatePath("/", "layout");
     // Siguiente paso obligatorio: la app de autenticación (MFA).
     redirect("/pro/seguridad");
   }
@@ -64,6 +64,6 @@ export async function saveProProfile(_prev: FormState, formData: FormData): Prom
     })
     .eq("user_id", userId);
   if (error) return { message: "No hemos podido guardar los cambios. Inténtalo de nuevo.", values };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return { ok: true, message: "Datos profesionales guardados.", values };
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { madridToday } from "@/lib/logic/dates";
 import {
   addSet,
+  applyLastSets,
   buildSessionExercise,
   draftToPayload,
   moveItem,
@@ -33,6 +34,7 @@ import { clearDraft, loadDraft, saveDraft, useDraft, useHydrated } from "./draft
 import { ExercisePicker } from "./exercise-picker";
 import { restDoneAlert, unlockAudio, useAudioUnlock, useWakeLock } from "./session-effects";
 import { ghostBtn, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
+import { ScreenSkeleton } from "@/components/skeleton";
 
 type Props = { userId: string; catalog: CatalogExercise[]; bell: boolean; defaultRest: number };
 
@@ -41,7 +43,7 @@ export function Session(props: Props) {
   const hydrated = useHydrated();
   const stored = useDraft(props.userId);
 
-  if (!hydrated) return <p className="text-muted-foreground">Cargando…</p>;
+  if (!hydrated) return <ScreenSkeleton cards={2} />;
   if (!stored) {
     return (
       <div className={panelClass}>
@@ -79,6 +81,23 @@ function SessionView({ userId, catalog, bell, defaultRest, initial }: Props & { 
 
   useAudioUnlock();
   useWakeLock(live);
+
+  // «Anterior» de los ejercicios con los que empezó la sesión: se pide en segundo plano una vez
+  // (si no hay conexión, se reintenta la próxima vez que se abra la sesión).
+  const pendingKey = draft.pendingLast?.join(",") ?? "";
+  useEffect(() => {
+    if (!pendingKey) return;
+    const ids = pendingKey.split(",");
+    let cancelled = false;
+    fetchLastSets(ids, draft.editId)
+      .then((last) => {
+        if (!cancelled) setDraft((d) => applyLastSets(d, last, ids));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingKey, draft.editId]);
 
   // Guarda el borrador en cada cambio (hasta terminar o descartar). Si el guardado ya no es
   // esta sesión (se terminó, descartó o se empezó otra), no lo resucita.
@@ -166,18 +185,15 @@ function SessionView({ userId, catalog, bell, defaultRest, initial }: Props & { 
     setMenu(null);
   }
 
-  async function addExercise(e: CatalogExercise) {
-    let last: Awaited<ReturnType<typeof fetchLastSets>> = {};
-    try {
-      last = await fetchLastSets([e.id], draft.editId);
-    } catch {
-      // sin conexión: sin "Anterior"
-    }
-    const ex = buildSessionExercise(
-      { exerciseId: e.id, name: e.name, sets: 3, reps: "", restSeconds: defaultRest },
-      last[e.id] ?? [],
-    );
+  function addExercise(e: CatalogExercise) {
+    // Se añade al momento; «Anterior» llega detrás sin pisar lo que ya se haya escrito.
+    const ex = buildSessionExercise({ exerciseId: e.id, name: e.name, sets: 3, reps: "", restSeconds: defaultRest }, []);
     setDraft((d) => ({ ...d, exercises: [...d.exercises, ex] }));
+    fetchLastSets([e.id], draft.editId)
+      .then((last) => setDraft((d) => applyLastSets(d, last, [], [ex.key])))
+      .catch(() => {
+        // sin conexión: sin "Anterior"
+      });
   }
 
   function leave(to: string) {

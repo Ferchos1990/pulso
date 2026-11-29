@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Caché de pantallas en el navegador: volver a una pestaña ya vista es inmediato.
+    // Cada server action que guarda datos invalida esta caché (revalidatePath/refresh),
+    // así que lo que cambia el propio usuario se ve al momento.
+    staleTimes: { dynamic: 300, static: 600 },
     // Recorridos GPS largos (hasta 15 000 puntos) caben de sobra en 2 MB.
     serverActions: { bodySizeLimit: "2mb" },
   },

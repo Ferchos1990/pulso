@@ -25,7 +25,7 @@ const FUTURE = "No puedes anotar comidas de días que aún no han llegado.";
 const uuid = z.uuid();
 
 function done<T extends object>(extra?: T): ActionResult<T> {
-  revalidatePath("/comida");
+  revalidatePath("/", "layout");
   return { ok: true, ...(extra as T) };
 }
 
@@ -222,7 +222,7 @@ export async function updateFood(
       if (!upErr) updated++;
     }
   }
-  revalidatePath("/comida");
+  revalidatePath("/", "layout");
   return { ok: true, food, updated };
 }
 
@@ -247,7 +247,7 @@ export async function saveGoals(input: unknown): Promise<ActionResult> {
     .from("nutrition_goals")
     .upsert({ user_id: userId, ...parsed.data, updated_by: userId, updated_at: new Date().toISOString() });
   if (error) return { ok: false, error: GENERIC };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return done();
 }
 
@@ -293,7 +293,7 @@ export async function saveMealPlan(input: unknown): Promise<ActionResult> {
     { onConflict: "plan_id,meal" },
   );
   if (error) return { ok: false, error: GENERIC };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return done();
 }
 
@@ -306,6 +306,6 @@ export async function clearMealPlan(): Promise<ActionResult> {
     .eq("client_id", userId)
     .eq("active", true);
   if (error) return { ok: false, error: GENERIC };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return done();
 }

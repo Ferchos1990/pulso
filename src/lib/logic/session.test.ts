@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addSet, buildDraft, draftToPayload, isWorkoutDraft, toggleSet, type WorkoutDraft } from "./session";
+import { addSet, applyLastSets, buildDraft, draftToPayload, isWorkoutDraft, toggleSet, type WorkoutDraft } from "./session";
 
 const ITEM = { exerciseId: "ex-1", name: "Press banca", sets: 3, reps: "8-12", restSeconds: 90, superset: null };
 
@@ -123,5 +123,36 @@ describe("isWorkoutDraft", () => {
     expect(isWorkoutDraft(draft())).toBe(true);
     expect(isWorkoutDraft(null)).toBe(false);
     expect(isWorkoutDraft({ v: 2 })).toBe(false);
+  });
+});
+
+describe("applyLastSets (Anterior en segundo plano)", () => {
+  const LAST = { "ex-1": [{ kg: 80, reps: 10, rpe: 8 }, { kg: 80, reps: 9 }] };
+
+  it("empieza sin referencia y la rellena al llegar, sin pisar lo escrito", () => {
+    const d0 = { ...buildDraft({ name: "A", routineId: null, items: [ITEM], lastSets: {} }), pendingLast: ["ex-1"] };
+    const typed: WorkoutDraft = {
+      ...d0,
+      exercises: d0.exercises.map((e) => ({ ...e, sets: e.sets.map((s, n) => (n === 0 ? { ...s, kg: "82,5", reps: "8" } : s)) })),
+    };
+    const d = applyLastSets(typed, LAST, ["ex-1"]);
+    const ex = at(d.exercises, 0);
+    expect(at(ex.sets, 0)).toMatchObject({ kg: "82,5", reps: "8", prev: { kg: 80, reps: 10, rpe: 8 } });
+    expect(at(ex.sets, 1).prev).toEqual({ kg: 80, reps: 9 });
+    expect(at(ex.sets, 2).prev).toBeNull();
+    expect(ex.tip).not.toBeNull();
+    expect(d.pendingLast).toBeUndefined();
+  });
+
+  it("solo toca los ejercicios indicados y conserva los pendientes no consultados", () => {
+    const d0 = { ...buildDraft({ name: "A", routineId: null, items: [ITEM, { ...ITEM, exerciseId: "ex-2" }], lastSets: {} }), pendingLast: ["ex-1", "ex-2"] };
+    const k2 = at(d0.exercises, 1).key;
+    const d = applyLastSets(d0, LAST, ["ex-1"], [k2]);
+    expect(at(at(d.exercises, 0).sets, 0).prev).toBeNull();
+    expect(d.pendingLast).toEqual(["ex-2"]);
+  });
+
+  it("el borrador con pendientes sigue siendo válido", () => {
+    expect(isWorkoutDraft({ ...draft(), pendingLast: ["ex-1"] })).toBe(true);
   });
 });

@@ -3,6 +3,8 @@
 import { useMemo, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { macrosForGrams, MEAL_LABEL, MEALS, normalizeName, type Meal } from "@/lib/logic/nutrition";
+import { tempId } from "@/lib/logic/optimistic";
+import type { EntryChange } from "./day-state";
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { addFoodEntry, createFood, deleteFood, quickAdd, updateFood } from "../actions";
@@ -24,8 +26,11 @@ export function FoodPicker({
   recentIds,
   onDone,
   onMealChange,
+  onOptimistic,
 }: {
   day: string;
+  /** Guardado optimista (DayProvider): la entrada aparece al instante y se guarda detrás. */
+  onOptimistic: (change: EntryChange, save: () => Promise<{ ok: true } | { ok: false; error: string }>) => void;
   initialMeal: Meal;
   initialFoods: FoodView[];
   recentIds: string[];
@@ -62,13 +67,15 @@ export function FoodPicker({
           setError(undefined);
           setStep({ kind: "list" });
         }}
-        onAdd={(grams) =>
-          run(async () => {
-            const r = await addFoodEntry({ day, meal, foodId: step.food.id, grams });
-            if (!r.ok) setError(r.error);
-            else onDone();
-          })
-        }
+        onAdd={(grams) => {
+          const food = step.food;
+          const m = macrosForGrams(food, grams);
+          onOptimistic(
+            { t: "add", entry: { id: tempId(), meal, name: food.name, foodId: food.id, grams, ...m } },
+            () => addFoodEntry({ day, meal, foodId: food.id, grams }),
+          );
+          onDone();
+        }}
       />
     );
   }
@@ -172,13 +179,13 @@ export function FoodPicker({
           meal={meal}
           pending={pending}
           error={error}
-          onSubmit={(values) =>
-            run(async () => {
-              const r = await quickAdd({ day, meal, ...values });
-              if (!r.ok) setError(r.error);
-              else onDone();
-            })
-          }
+          onSubmit={(values) => {
+            onOptimistic(
+              { t: "add", entry: { id: tempId(), meal, foodId: null, grams: 0, ...values } },
+              () => quickAdd({ day, meal, ...values }),
+            );
+            onDone();
+          }}
         />
       ) : (
         <FoodForm

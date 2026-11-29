@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { requireProSession } from "@/lib/auth/pro";
 import { invitationStatus } from "@/lib/logic/linking";
 import { InvitationList, NewInvitation, type InvitationRow } from "./invitations";
+import { BlockSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Invitar clientes" };
 
@@ -14,7 +15,7 @@ export default function InvitarPage() {
         title="Invitar clientes"
         subtitle="Cada código sirve para una persona y caduca en 14 días. Al usarlo, tu cliente decide qué comparte contigo: al principio no verás nada."
       />
-      <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+      <Suspense fallback={<BlockSkeleton />}>
         <Content />
       </Suspense>
     </>

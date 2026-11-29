@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getBaseExercises } from "@/lib/catalog";
 import type { Database } from "@/lib/supabase/types";
 import { lastSetsByExercise, type LoggedSet } from "@/lib/logic/training";
 import type { MuscleGroup } from "@/lib/validation/training";
@@ -31,17 +32,15 @@ export type RoutineView = {
 
 /** Ejercicios para el selector: base y propios. */
 export async function getExerciseCatalog(supabase: DB, userId: string): Promise<CatalogExercise[]> {
-  const { data } = await supabase
-    .from("exercises")
-    .select("id, name, muscle_group, owner_id")
-    .or(`owner_id.is.null,owner_id.eq.${userId}`)
-    .order("name");
-  return (data ?? []).map((e) => ({
-    id: e.id,
-    name: e.name,
-    muscleGroup: e.muscle_group as MuscleGroup,
-    custom: e.owner_id === userId,
-  }));
+  // Base: caché compartida del servidor (lib/catalog). Propios: con la sesión del usuario.
+  const [base, { data: own }] = await Promise.all([
+    getBaseExercises(supabase),
+    supabase.from("exercises").select("id, name, muscle_group").eq("owner_id", userId).order("name"),
+  ]);
+  return [
+    ...base.map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscle_group as MuscleGroup, custom: false })),
+    ...(own ?? []).map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscle_group as MuscleGroup, custom: true })),
+  ].sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
 const ROUTINE_SELECT =

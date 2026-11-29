@@ -17,7 +17,7 @@ export async function acceptInvitation(rawCode: unknown): Promise<Result<{ linkI
   if (error || !data) {
     return { ok: false, error: rpcErrorMessage(error, "No hemos podido usar el código. Inténtalo de nuevo.") };
   }
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return { ok: true, data: { linkId: data } };
 }
 
@@ -29,7 +29,7 @@ export async function saveLinkPermissions(linkId: unknown, perms: unknown): Prom
   const { supabase } = await requireUser();
   const { error } = await supabase.rpc("set_link_permissions", { p_link: id.data, p_perms: p.data });
   if (error) return { ok: false, error: rpcErrorMessage(error, "No hemos podido guardar los permisos. Inténtalo de nuevo.") };
-  revalidatePath("/ajustes", "layout");
+  revalidatePath("/", "layout");
   return { ok: true, data: undefined };
 }
 
@@ -40,7 +40,7 @@ export async function endLink(linkId: unknown): Promise<Result> {
   const { supabase } = await requireUser();
   const { error } = await supabase.rpc("revoke_link", { p_link: id.data });
   if (error) return { ok: false, error: rpcErrorMessage(error, "No hemos podido terminar el vínculo. Inténtalo de nuevo.") };
-  revalidatePath("/ajustes", "layout");
+  revalidatePath("/", "layout");
   return { ok: true, data: undefined };
 }
 
@@ -65,7 +65,7 @@ export async function sendCommentToPro(proId: string, input: unknown): Promise<C
     body: parsed.data.body,
   });
   if (error) return { ok: false, error: "No hemos podido enviar el comentario. Comprueba que el vínculo sigue activo." };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -76,6 +76,6 @@ export async function deleteMyComment(commentId: string): Promise<CommentResult>
   const { supabase, userId } = await requireUser();
   const { data, error } = await supabase.from("comments").delete().eq("id", id.data).eq("author_id", userId).select("id");
   if (error || !data?.length) return { ok: false, error: "No hemos podido borrar el comentario." };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return { ok: true };
 }

@@ -43,6 +43,11 @@ export type WorkoutDraft = {
   /** Entreno pasado o edición: fecha, hora y duración manuales, sin temporizador. */
   past?: DraftPast;
   exercises: DraftExercise[];
+  /**
+   * Ejercicios cuya referencia «Anterior» aún no ha llegado del servidor. La sesión empieza al
+   * momento y la referencia se rellena en segundo plano (applyLastSets).
+   */
+  pendingLast?: string[];
 };
 
 /** Elemento de rutina (o ejercicio suelto) con el que se arranca un ejercicio de la sesión. */
@@ -203,6 +208,35 @@ export function moveItem<T>(list: T[], index: number, dir: -1 | 1): T[] {
 }
 
 /** Comprobación mínima de que lo leído de localStorage es un borrador válido. */
+/**
+ * Rellena «Anterior» y el consejo de progresión cuando llegan del servidor, sin pisar nada:
+ * solo series sin referencia y ejercicios sin consejo. `onlyKeys` limita a ciertos ejercicios
+ * (los recién añadidos). Quita de `pendingLast` los ejercicios ya consultados.
+ */
+export function applyLastSets(
+  draft: WorkoutDraft,
+  last: Record<string, LoggedSet[]>,
+  checkedIds: string[],
+  onlyKeys?: string[],
+): WorkoutDraft {
+  const checked = new Set(checkedIds);
+  const exercises = draft.exercises.map((ex) => {
+    if (onlyKeys && !onlyKeys.includes(ex.key)) return ex;
+    const sets = ex.exerciseId ? last[ex.exerciseId] : undefined;
+    if (!sets?.length) return ex;
+    return {
+      ...ex,
+      tip: ex.tip ?? suggestProgression(sets, ex.target)?.message ?? null,
+      sets: ex.sets.map((s, n) => (s.prev ? s : { ...s, prev: sets[n] ?? null })),
+    };
+  });
+  const pending = (draft.pendingLast ?? []).filter((id) => !checked.has(id));
+  const next: WorkoutDraft = { ...draft, exercises };
+  if (pending.length) next.pendingLast = pending;
+  else delete next.pendingLast;
+  return next;
+}
+
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   if (!value || typeof value !== "object") return false;
   const d = value as Partial<WorkoutDraft>;

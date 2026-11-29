@@ -26,6 +26,7 @@ export function TabBarView({ pathname }: { pathname: string | null }) {
             <li key={tab.id}>
               <Link
                 href={tab.href}
+                prefetch
                 aria-current={active ? "page" : undefined}
                 style={{ "--c": tab.color } as CSSProperties}
                 className={cn(

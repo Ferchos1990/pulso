@@ -7,6 +7,7 @@ import { getExerciseCatalog } from "@/app/(cliente)/entrenar/data";
 import { PageHeader } from "@/components/page-header";
 import { requireProSession } from "@/lib/auth/pro";
 import { deleteTemplate, saveTemplate } from "../../_lib/actions";
+import { BlockSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Nueva plantilla" };
 
@@ -15,7 +16,7 @@ export default function NewTemplatePage() {
     <>
       <BackLink href="/pro/plantillas">Plantillas</BackLink>
       <PageHeader title="Nueva plantilla" color="var(--gym)" />
-      <Suspense fallback={<p className="text-muted-foreground" role="status">Cargando…</p>}>
+      <Suspense fallback={<BlockSkeleton />}>
         <Editor />
       </Suspense>
     </>

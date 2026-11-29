@@ -6,16 +6,28 @@
 iPhone / navegador (PWA)
         │  HTTPS
         ▼
-Vercel (Next.js, región fra1) ── server actions / route handlers
+Vercel (Next.js, región dub1) ── server actions / route handlers
         │  @supabase/ssr con la sesión del usuario (anon key + JWT)
         ▼
-Supabase (Fráncfort, UE)
+Supabase (Irlanda eu-west-1, UE)
   ├─ Auth (email, magic link, MFA TOTP)
   ├─ Postgres con RLS  ← aquí se deciden los permisos
   └─ Storage (fotos de progreso, fase 2)
 ```
 
 La app **nunca** usa la clave de servicio para peticiones de usuarios: todas las consultas viajan con el JWT del usuario y Postgres aplica las políticas RLS. Así, aunque haya un fallo en la interfaz, un profesional no puede leer datos que el cliente no le ha compartido.
+
+## Velocidad
+
+La app debe sentirse instantánea como Pulso v1. Piezas (medición en `e2e/velocidad.spec.ts`, `PERF=1`):
+
+- **Región:** funciones de Vercel en `dub1` (Dublín, `vercel.json`), junto a Supabase eu-west-1.
+- **Pantallas en caché privada:** cada pestaña (Hoy, Entrenar, Actividad, Comida, Cuerpo, Informes) y la sesión de entreno renderizan su contenido en un componente `"use cache: private"` (`src/lib/cache.ts`, 5 min). Ese resultado vive **solo en la memoria del navegador del propio usuario** (no se guarda en el servidor ni se comparte) y se borra al recargar. Permite que la barra de pestañas (`prefetch`) las **precargue** y que volver a una pestaña sea inmediato. Dentro de esas funciones se usa `createSessionClient()`/`requireSessionUser()` (sin `connection()`).
+- **Invalidación:** toda server action del cliente que guarda datos llama a `revalidatePath("/", "layout")`, que vacía esa caché del navegador: lo que cambia el usuario se ve al momento en todas las pestañas. Lo que cambie otra persona (p. ej. el profesional asigna una rutina) aparece como mucho en 5 min o al recargar.
+- **Catálogo base:** alimentos y ejercicios base (sin datos personales) se leen con la clave pública (migración 0009) y se cachean un día en el servidor para todos (`src/lib/catalog.ts`). Los propios de cada usuario se piden con su sesión.
+- **Actualizaciones optimistas:** en Comida (`DayProvider`, `useOptimistic`) añadir, editar, quitar y marcar se ve al instante (también los totales) y se guarda detrás; si falla, se deshace y se muestra el error.
+- **Entreno en el teléfono:** la sesión vive en un borrador local y no espera al servidor para empezar ni para añadir ejercicios; la referencia «Anterior» llega en segundo plano (`pendingLast`, `applyLastSets`). Solo «Terminar» guarda en el servidor.
+- **Esqueletos de carga** (`src/components/skeleton.tsx`) en lugar de «Cargando…».
 
 ## Entornos
 
