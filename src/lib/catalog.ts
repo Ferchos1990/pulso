@@ -21,10 +21,11 @@ export type BaseFoodRow = {
   carbs: number;
   fat: number;
   portion_g: number | null;
+  category: string;
 };
 export type BaseExerciseRow = { id: string; name: string; muscle_group: string };
 
-const FOOD_COLS = "id, name, kcal, protein, carbs, fat, portion_g";
+const FOOD_COLS = "id, name, kcal, protein, carbs, fat, portion_g, category";
 const EXERCISE_COLS = "id, name, muscle_group";
 
 async function cachedBaseFoods(): Promise<BaseFoodRow[]> {

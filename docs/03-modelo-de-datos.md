@@ -23,7 +23,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 
 | Tabla | Para qué |
 |---|---|
-| `exercises` | Ejercicios base (`owner_id` nulo, con `slug`) y personalizados |
+| `exercises` | Ejercicios base (`owner_id` nulo, con `slug`) y personalizados. Los base se pueden leer sin sesión (rol `anon`, solo `id, name, muscle_group, owner_id`; migración 0009) para cachearlos en el servidor |
 | `routines` | Rutinas. `owner_id` = quién la creó; `client_id` = para quién (nulo = plantilla del profesional) |
 | `routine_items` | Ejercicios de la rutina en orden: series, reps (texto "8-12"), descanso, superserie, nota, alternativa. La clave a `exercises` se comprueba al final de la transacción (`deferrable initially deferred`, migración 0008) para que el borrado de cuenta en cascada no falle |
 | `workouts` | Cada entreno realizado (fecha de inicio, duración, rutina de origen) |
@@ -47,7 +47,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 
 | Tabla | Para qué |
 |---|---|
-| `foods` | Alimentos base y propios, valores por 100 g |
+| `foods` | Alimentos base y propios, valores por 100 g. `category` (0010): `protein`, `carbs_legumes`, `vegetables`, `fruits`, `dairy`, `fats`, `other` (por defecto). 95 base (45 iniciales + 50 de USDA FoodData Central, con «crudo/cocido» en el nombre). Los base se pueden leer sin sesión (rol `anon`, sin `source` ni `created_at`; migración 0009) para cachearlos en el servidor |
 | `food_entries` | Lo que se come cada día en cada toma (`breakfast`, `lunch`, `dinner`; `snack` solo para datos antiguos) |
 | `meal_marks` | Marca manual de una toma: `ok`, `no`, `free` (comida libre), `fast` (ayuno). Manda sobre el cálculo automático |
 | `nutrition_goals` | Objetivo diario de kcal y macros |

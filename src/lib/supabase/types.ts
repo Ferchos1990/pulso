@@ -465,6 +465,7 @@ export type Database = {
       foods: {
         Row: {
           carbs: number
+          category: string
           created_at: string
           fat: number
           id: string
@@ -478,6 +479,7 @@ export type Database = {
         }
         Insert: {
           carbs?: number
+          category?: string
           created_at?: string
           fat?: number
           id?: string
@@ -491,6 +493,7 @@ export type Database = {
         }
         Update: {
           carbs?: number
+          category?: string
           created_at?: string
           fat?: number
           id?: string

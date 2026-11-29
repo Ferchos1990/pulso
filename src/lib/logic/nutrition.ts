@@ -449,3 +449,34 @@ function round(n: number, d: number): number {
 function round1(n: number): number {
   return round(n, 1);
 }
+
+// ─────────────────────────────────────────────
+// Categorías de alimentos (filtro del buscador, migración 0010)
+// ─────────────────────────────────────────────
+
+export const FOOD_CATEGORIES = ["protein", "carbs_legumes", "vegetables", "fruits", "dairy", "fats", "other"] as const;
+export type FoodCategory = (typeof FOOD_CATEGORIES)[number];
+
+export const FOOD_CATEGORY_LABEL: Record<FoodCategory, string> = {
+  protein: "Proteínas",
+  carbs_legumes: "Carbohidratos y legumbres",
+  vegetables: "Vegetales",
+  fruits: "Frutas",
+  dairy: "Lácteos",
+  fats: "Grasas",
+  other: "Otros",
+};
+
+export function isFoodCategory(v: unknown): v is FoodCategory {
+  return typeof v === "string" && (FOOD_CATEGORIES as readonly string[]).includes(v);
+}
+
+/** Filtra por texto (sin tildes ni mayúsculas) y, si se indica, por categoría. */
+export function filterFoods<F extends { name: string; category: FoodCategory }>(
+  foods: F[],
+  query: string,
+  category: FoodCategory | null,
+): F[] {
+  const q = normalizeName(query);
+  return foods.filter((f) => (!category || f.category === category) && normalizeName(f.name).includes(q));
+}
