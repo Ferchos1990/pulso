@@ -1,0 +1,140 @@
+# PRUEBAS · Lista de comprobación
+
+Lista sencilla para probar Pulso a mano. Marca cada casilla cuando funcione (`[ ]` → `[x]`).
+Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a Claude Code.
+
+**Antes de empezar**
+- Usa la URL publicada de Vercel (hoy conectada a **pulso-dev**: solo datos de prueba o tuyos).
+- Necesitas **dos cuentas**: la tuya como **cliente** (en el iPhone) y otra como **entrenador** (en el ordenador), con otro email.
+- En el ordenador, una app de autenticación en el móvil (Google Authenticator, 1Password…) para la MFA del entrenador.
+- Prueba en **modo claro y oscuro** (Ajustes del iPhone › Pantalla) al menos Hoy, Comida y Cuerpo.
+
+---
+
+## A. iPhone · como cliente
+
+### Instalación y acceso
+- [ ] Abro la web en Safari › Compartir › **Añadir a pantalla de inicio**: aparece el icono de Pulso.
+- [ ] Al abrirla desde el icono se ve a pantalla completa, con pantalla de arranque.
+- [ ] *Ajustes › Instalar en tu iPhone* dice que ya está instalada.
+- [ ] Registro: las casillas de mayor de 18 y de condiciones salen **desmarcadas**; sin marcarlas no deja registrarse.
+- [ ] Tras registrarme entro directamente en **Hoy**.
+- [ ] Cierro sesión y vuelvo a entrar con email y contraseña.
+- [ ] Con el modo avión activado aparece la página «Sin conexión».
+
+### Hoy
+- [ ] Veo kcal restantes y macros del día.
+- [ ] Los accesos rápidos llevan a cada sección.
+- [ ] La semana muestra entrenos, km y minutos.
+- [ ] El calendario marca un punto **azul** los días de gimnasio y **turquesa** los de actividad.
+- [ ] Al tocar un día veo lo que hice y puedo añadir un entreno o actividad con esa fecha.
+- [ ] Si el entrenador me ha escrito, veo su comentario.
+- [ ] Si me toca pesarme, aparece el aviso; desaparece al registrar el peso.
+
+### Entrenar
+- [ ] Creo una rutina con varios ejercicios (series, reps, descanso, superserie, nota).
+- [ ] Creo un ejercicio propio desde el selector.
+- [ ] Empiezo la rutina: veo «Anterior» con lo de la última vez.
+- [ ] Al marcar una serie arranca el **descanso**; al terminar **suena la campana** y la barra se pone verde.
+- [ ] La pantalla no se apaga durante el entreno.
+- [ ] Cierro la app a mitad y al volver el entreno sigue ahí.
+- [ ] Termino y aparece en el **historial**; puedo abrirlo, editarlo y borrarlo.
+- [ ] Registro un entreno de **ayer** con hora y duración.
+- [ ] Una rutina asignada por el entrenador lleva su etiqueta y no puedo cambiar su estructura (sí el descanso).
+- [ ] **Informes** (pestaña interna): sesiones, volumen, progreso por ejercicio y grupos musculares, por semana y por mes.
+- [ ] **Descargar en Excel** abre la hoja de compartir y el archivo se abre bien.
+
+### Actividad
+- [ ] «Comprobar el GPS» da una posición.
+- [ ] Grabo una salida real al aire libre (correr o caminar), con una **pausa** en medio.
+- [ ] Al guardar veo el mapa con el recorrido, distancia, tiempo y ritmo.
+- [ ] El mapa se ve bien en claro y en oscuro.
+- [ ] Registro una actividad manual (p. ej. pádel) y otra de un día pasado.
+- [ ] Edito y borro una actividad; al editar se conserva el recorrido.
+- [ ] **Informes**: por deporte (sesiones, horas, km, kcal) y Excel.
+
+### Comida
+- [ ] Solo hay **tres tomas**: desayuno, comida y cena (sin merienda).
+- [ ] El buscador encuentra alimentos y el **filtro por categoría** funciona.
+- [ ] Al poner gramos veo las kcal en vivo; al añadir se ve **al instante**.
+- [ ] Añadido rápido (solo kcal y macros) y crear un alimento propio con categoría.
+- [ ] Cada toma muestra su veredicto con motivo («Te pasaste…», «Falta proteína»…).
+- [ ] Marcas manuales: Cumplida, Ayuno, No, Libre; quitar la marca vuelve al cálculo automático.
+- [ ] Un día completo dentro del objetivo convierte en **compensada** una toma que no cumplía.
+- [ ] La etiqueta del **tipo de objetivo** (mantenimiento, déficit o superávit) sale en Comida y «Ver plan» explica la regla.
+- [ ] Cambio el tipo en *Ajustes › Objetivos diarios* y los veredictos cambian.
+- [ ] Resumen semana / mes / año y kcal que quedan para cerrar la semana.
+- [ ] **Informes**: cumplimiento, días en objetivo, calorías, macros, balance y Excel.
+
+### Cuerpo
+- [ ] Registro peso: aparece la variación a 7 y 30 días.
+- [ ] Registro medidas con los **8 pliegues ISAK**: se guarda el sumatorio.
+- [ ] La **tabla** se ve por registro y por mes; la fecha queda fija al desplazar a la derecha.
+- [ ] Las diferencias salen en color (verde si baja peso/grasa/cintura, rojo si sube).
+- [ ] Tocar una fila abre el registro para editarlo o borrarlo.
+- [ ] Gráficos: al tocar veo el valor; la línea de tendencia y comparar dos medidas funcionan.
+- [ ] **Descargar en Excel** funciona.
+- [ ] Cambio la frecuencia de aviso de peso y de medidas.
+
+### Informes (consolidado)
+- [ ] Veo «Qué dicen tus datos» con frases, por semana y por mes.
+- [ ] Balance energético (consumidas y quemadas) con su explicación.
+- [ ] Peso frente a balance y cumplimiento; volumen frente a proteína.
+- [ ] Excel del consolidado.
+
+### Ajustes
+- [ ] Cambio mi nombre.
+- [ ] Objetivos diarios y plan por comidas («Repartir mi objetivo 20/40/40»).
+- [ ] Campana y descanso por defecto.
+- [ ] Importar desde Pulso v1 con un archivo de prueba: resumen, importación y, al repetir, **no duplica**.
+- [ ] Las páginas legales se abren y el aviso de bienestar está visible.
+- [ ] Borrar cuenta (**solo con una cuenta de prueba**): hay que escribir BORRAR y después no se puede entrar.
+
+### Profesionales (como cliente)
+- [ ] En *Mis profesionales* meto el código del entrenador: el vínculo aparece **con todos los permisos apagados**.
+- [ ] Activo solo **Cuerpo**: el entrenador ve Cuerpo y nada más.
+- [ ] *Accesos a mis datos* muestra cuándo entró el entrenador.
+- [ ] *Historial de consentimiento* muestra cada cambio de permisos.
+- [ ] Respondo a un comentario del entrenador.
+- [ ] Termino el vínculo: el entrenador deja de ver mis datos y yo conservo sus rutinas.
+
+---
+
+## B. Ordenador · como entrenador
+
+### Alta
+- [ ] *Ajustes › Modo profesional*: las casillas de cualificación y contrato salen **desmarcadas**.
+- [ ] Doy de alta la app de autenticación con el QR y el código de 6 dígitos.
+- [ ] Cierro sesión y al volver a `/pro` me pide el código.
+- [ ] Sin el código no puedo ver nada de clientes.
+
+### Invitar
+- [ ] Genero un código, lo copio y lo veo en la lista con su estado.
+- [ ] Borro una invitación sin usar.
+
+### Clientes (panel)
+- [ ] El cliente aparece en la lista con su **semáforo** (cumplimiento, entrenos, último registro, peso).
+- [ ] Solo veo los datos de los bloques que el cliente ha activado; en el resto pone «El cliente no comparte este bloque».
+- [ ] La lista y la ficha se ven bien en el ordenador y en un móvil.
+
+### Ficha del cliente
+- [ ] **Entrenamiento:** veo sus entrenos; creo y asigno una rutina (si me lo permite).
+- [ ] **Nutrición:** veo comidas y cumplimiento; cambio objetivos, **tipo de objetivo** y plan (si me lo permite).
+- [ ] **Cuerpo:** veo su evolución y registro una **medición en consulta** con pliegues.
+- [ ] **Actividad:** veo sus salidas con mapa.
+- [ ] **Notas privadas:** escribo una; el cliente no la ve.
+- [ ] **Comentarios:** escribo uno y el cliente lo ve en Hoy.
+
+### Plantillas
+- [ ] Creo una plantilla de rutina y la asigno a uno o varios clientes; solo se asigna a quien lo permite.
+- [ ] Edito una rutina asignada; el cliente ve el cambio (puede tardar hasta 5 min o recargar).
+
+### Archivo
+- [ ] Si un cliente de prueba borra su cuenta, sus notas y mediciones en consulta aparecen en *Archivo* (solo lectura) y puedo descargarlas en CSV y eliminarlas.
+
+---
+
+## C. Cuando exista producción (8B)
+- [ ] Al registrarme llega el email de confirmación desde el dominio propio y el enlace funciona.
+- [ ] «¿Has olvidado tu contraseña?» envía el email y puedo cambiarla.
+- [ ] Mis datos del Pulso v1 están importados y completos.

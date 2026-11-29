@@ -1,5 +1,7 @@
 # Guía paso a paso · Pulso v2 con Claude Code, GitHub, Supabase y Vercel
 
+> **Actualizado el 29-11-2026.** Pasos 1 a 5 ya hechos (con un solo proyecto, `pulso-dev`); el 6 (importar tus datos) se hará en `pulso-prod`. Lo que falta (crear `pulso-prod`, dominio, SMTP…) está en [`docs/ROADMAP.md`](docs/ROADMAP.md), entrega 8B. Correcciones sobre el texto original: la región de Supabase es **Irlanda (eu-west-1)**, no Fráncfort; la CLI se usa con `--remote` (ver CLAUDE.md); `main` la fusiona Claude Code mediante pull request; la confirmación de email está **desactivada** hasta tener SMTP.
+
 Esta guía te lleva de cero a tener Pulso v2 publicado con tu entrenador como piloto. Está pensada para hacerla en un ordenador. Ya conoces estas herramientas por Liviô, así que algunos pasos te sonarán; las diferencias importantes están marcadas con ⚠️. Los nombres de menús de Supabase y Vercel cambian a veces: si no encuentras uno, búscalo por su nombre en la documentación de cada servicio.
 
 **Tiempo orientativo:** preparación, 1–2 tardes. Construcción (hitos H0–H11), 2–4 meses a tiempo parcial.
@@ -52,8 +54,8 @@ No hace falta Docker: trabajaremos con un proyecto de Supabase en la nube para d
 
 ### 3.1 Crear los proyectos
 1. En https://supabase.com crea una **organización nueva** para Pulso (no reutilices la de Liviô ni ninguna del trabajo).
-2. Crea el proyecto **`pulso-dev`** → región **Central EU (Frankfurt)** → guarda la contraseña de la base de datos en tu gestor de contraseñas.
-3. Crea **`pulso-prod`** igual, también en Fráncfort. Para producción pasa la organización a **plan Pro** (copias de seguridad diarias y sin pausas por inactividad).
+2. Crea el proyecto **`pulso-dev`** → región **West EU (Ireland)** ~~Central EU (Frankfurt)~~ → guarda la contraseña de la base de datos en tu gestor de contraseñas.
+3. Crea **`pulso-prod`** igual, también en Irlanda (eu-west-1). *(Pendiente, entrega 8B.)* Para producción pasa la organización a **plan Pro** (copias de seguridad diarias y sin pausas por inactividad).
 4. ⚠️ Consigue el **DPA** (contrato de encargo) de Supabase: búscalo en la sección legal de la web de Supabase o en los ajustes de la organización, y guárdalo firmado o aceptado. Lo necesitarás para tu registro de tratamientos.
 
 ### 3.2 Configurar la autenticación (en los dos proyectos)
@@ -71,7 +73,7 @@ Desde la carpeta del repositorio:
 npx supabase login
 npx supabase init                     # crea supabase/config.toml (si pregunta, no sobrescribas migrations)
 npx supabase link --project-ref <ref-de-pulso-dev>   # el ref está en la URL del proyecto
-npx supabase db push                  # aplica las 3 migraciones
+npx supabase db push --remote         # aplica todas las migraciones (hoy 11)
 ```
 Comprueba en *Table Editor* que aparecen las tablas, y en *exercises* y *foods* los datos base.
 
@@ -183,7 +185,7 @@ Precios orientativos: compruébalos en cada web antes de contratar.
 
 - [ ] Cuentas a nombre del titular de Pulso, separadas del trabajo y de Liviô
 - [ ] Repositorio privado con `main` protegida
-- [ ] `pulso-dev` y `pulso-prod` en Fráncfort; DPA de Supabase aceptado
+- [ ] `pulso-dev` (✅) y `pulso-prod` (pendiente) en Irlanda; DPA de Supabase aceptado
 - [ ] Migraciones aplicadas en dev y `rls_checks.sql` en verde
 - [ ] Vercel con variables por entorno y región `dub1`
 - [ ] Hitos H0–H11 completados

@@ -1,5 +1,26 @@
 # 07 · Hitos y prompts para Claude Code
 
+> **Documento histórico (actualizado el 29-11-2026).** Es el plan original. H0–H9 están hechos; H10 casi entero (entrega 8A); H11 pendiente (pasa a la entrega 8B y a la auditoría). El estado vivo y los pendientes están en [`ROADMAP.md`](ROADMAP.md) y lo hecho en [`CHANGELOG.md`](../CHANGELOG.md).
+>
+> **Ya no aplica:** "deja que primero proponga un plan" y "haz merge tú": desde el 28-11-2026 Claude Code trabaja de forma autónoma y fusiona él mismo cuando todo está en verde (ver CLAUDE.md). Las entregas no coincidieron 1:1 con los hitos; la correspondencia está en cada uno.
+
+| Hito | Estado | Entrega |
+|---|---|---|
+| H0 · Esqueleto | ✅ Hecho | 0 |
+| H1 · Cuentas y perfil | ✅ Hecho, simplificado (sin confirmación de email ni recuperar contraseña visibles hasta 8B) | 1 |
+| H2 · Lógica portada | ✅ Hecho (repartido entre las entregas 2, 3 y 4) | 2–4 |
+| H3 · Entrenar | ✅ Hecho | 2 |
+| H4 · Comida y adherencia | ✅ Hecho (+ tipo de objetivo en tanda 2, categorías en correcciones) | 3 |
+| H5 · Cuerpo | ✅ Hecho (+ tabla y Excel en tanda 3) | 4 |
+| H6 · Actividad, Hoy, Calendario e Informes | ✅ Hecho (Actividad rediseñada en tanda 2; Informes rehechos en tanda 3) | 4 |
+| H7 · Importar el Pulso v1 | ✅ Hecho | 5 |
+| H8 · Modo profesional y vinculación | ✅ Hecho | 6 |
+| H9 · Panel del profesional | ✅ Hecho | 7 |
+| H10 · PWA, legal y pulido | 🟡 Casi: falta Sentry y la revisión completa de accesibilidad | 8A |
+| H11 · Preparar el piloto | ⏳ Pendiente | 8B |
+
+Texto original:
+
 Cada hito es una rama y un pull request. Pega el prompt en Claude Code, deja que **primero proponga un plan**, revísalo y dile "adelante". Al terminar: pruébalo en la URL de preview de Vercel desde el móvil y, si todo va bien, haz merge.
 
 > Consejo: empieza cada hito en una sesión nueva de Claude Code (`/clear`) para que lea `CLAUDE.md` y los documentos sin arrastrar contexto viejo.
@@ -192,13 +213,15 @@ políticas RLS de cada tabla, validación con zod en todas las server actions, d
 secretos en el repositorio. Ejecuta rls_checks.sql y los tests. Prepara un documento docs/AUDITORIA.md
 con lo revisado y lo pendiente para que lo revise un desarrollador externo.
 ```
-**Pendiente de acceso para el lanzamiento** (decidido en H1): configurar SMTP propio (Resend o Brevo), volver a activar *Confirm email* en Supabase y las plantillas de `token_hash`, mostrar el enlace "¿Has olvidado tu contraseña?" en `/login` (el flujo ya está programado) y valorar el enlace mágico.
+**Pendiente de acceso para el lanzamiento** (decidido en H1; ahora en la entrega 8B del ROADMAP): configurar SMTP propio (Resend o Brevo), volver a activar *Confirm email* en Supabase y las plantillas de `token_hash`, mostrar el enlace "¿Has olvidado tu contraseña?" en `/login` (el flujo ya está programado) y valorar el enlace mágico.
 
 Después: aplicar migraciones en **pulso-prod**, configurar el dominio, crear tu cuenta real, importar tus datos e invitar a tu entrenador.
 
 ---
 
 ## Fase 2 (después del piloto)
+
+> Lista actualizada en [`ROADMAP.md`](ROADMAP.md). La importación del Pulso v1 y los informes ya están hechos.
 
 - **Pagos:** Stripe Billing para profesionales por tramos de clientes, portal de cliente, webhook en `src/app/api/stripe/webhook` (único sitio con service role), tabla `subscriptions`, límites de clientes por plan.
 - Notificaciones web push (recordatorios de registro, comentario nuevo).

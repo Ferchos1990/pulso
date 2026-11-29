@@ -1,5 +1,7 @@
 # 01 · Producto
 
+> Actualizado el 29-11-2026 para reflejar la app tal como está (entregas 0–8A, correcciones y tandas 2 y 3). Lo que ya no aplica está marcado como ~~tachado~~ o con **(no aplica)**. Estado y pendientes: [`ROADMAP.md`](ROADMAP.md).
+
 ## Visión
 
 Pulso une en una sola app el entrenamiento, la nutrición y la composición corporal, y permite que el cliente trabaje solo o con su entrenador y su dietista-nutricionista, compartiendo con cada uno solo lo que decida.
@@ -12,9 +14,9 @@ Pulso une en una sola app el entrenamiento, la nutrición y la composición corp
 |---|---|
 | **Cliente** | Todo lo del Pulso actual. Vincularse con profesionales, elegir qué comparte con cada uno y retirarlo cuando quiera. Ver quién ha accedido a sus datos. |
 | **Profesional** | Panel con sus clientes, crear plantillas de rutinas y planes, asignarlos, ver los datos compartidos, comentar, tomar notas privadas, registrar medidas ISAK en consulta. |
-| **Administrador** (Fernando) | Soporte técnico. Sin acceso a datos de salud por defecto. |
+| **Administrador** (Fernando) | Soporte técnico. Sin acceso a datos de salud por defecto. No hay panel de administración: se trabaja desde Supabase. |
 
-Una misma cuenta puede ser cliente y profesional a la vez (un entrenador que registra sus propios entrenos).
+Una misma cuenta puede ser cliente y profesional a la vez (un entrenador que registra sus propios entrenos). El modo profesional se activa en *Ajustes › Modo profesional* y da acceso a `/pro`.
 
 ## Bloques de datos y permisos
 
@@ -39,26 +41,46 @@ El cliente decide por cada profesional, con interruptores **apagados por defecto
 5. El cliente o el profesional pueden terminar el vínculo. Al terminar, el profesional pierde el acceso al momento; el cliente conserva sus datos y las rutinas asignadas.
 
 ### Asignar rutina
-El profesional crea una rutina (o parte de una plantilla) y la asigna. El cliente la ve en *Entrenar* con la etiqueta del profesional. El cliente puede usarla pero no editar su estructura (sí el descanso de cada ejercicio, como ahora).
+El profesional crea una rutina (o parte de una plantilla) y la asigna. El cliente la ve en *Entrenar* con la etiqueta del profesional. El cliente puede usarla pero no editar su estructura (sí el descanso de cada ejercicio). El profesional también puede crear plantillas y asignarlas a varios clientes a la vez (solo a quien le permite asignar rutinas).
 
 ### Seguimiento
-El panel `/pro` muestra cada cliente con un semáforo: adherencia nutricional de la semana frente a su objetivo (80 % por defecto), entrenos hechos frente a planificados, último registro, tendencia de peso. Alertas: 4 días sin registrar, adherencia < objetivo dos semanas seguidas, bajada de peso > 1 % semanal.
+El panel `/pro` muestra cada cliente con un semáforo: cumplimiento del plan de comidas de la semana frente a su objetivo (80 % por defecto), entrenos de esta semana y la pasada, último registro y tendencia de peso. Alertas: 4 días sin registrar, cumplimiento por debajo del objetivo dos semanas seguidas, bajada de peso > 1 % semanal. Solo se calcula con los bloques que el cliente comparte.
 
-## Pantallas del MVP
+### Objetivo nutricional (tanda 2)
+El objetivo diario tiene un **tipo**: mantenimiento (por defecto), déficit o superávit. El tipo cambia los márgenes de kcal con los que una toma o el día cumplen (docs/05). Lo fija el cliente en *Ajustes › Objetivos diarios* o el profesional con permiso de asignar nutrición.
 
-**Cliente** (mobile-first, pestañas inferiores): Hoy · Entrenar · Actividad · Comida · Cuerpo · Informes. Ajustes (perfil, objetivos, plan por comidas, mis profesionales, permisos, registro de accesos, exportar datos, borrar cuenta).
+## Pantallas (como están hoy)
 
-**Profesional** (`/pro`, escritorio y móvil): Clientes (lista con semáforo) · Ficha de cliente (pestañas Entrenamiento, Nutrición, Cuerpo, Actividad, Notas privadas, Comentarios) · Plantillas (rutinas y planes) · Invitar · Ajustes pro (datos profesionales, nº de colegiado, aceptación del contrato de encargo).
+**Cliente** (mobile-first, pestañas inferiores; botón de Ajustes arriba en Hoy):
+
+| Pestaña | Qué hay |
+|---|---|
+| **Hoy** | Kcal restantes y macros, accesos rápidos, semana (entrenos, km, minutos), cumplimiento del plan, aviso de seguimiento de peso/medidas, comentarios recientes de profesionales, calendario mensual con detalle del día, últimos registros |
+| **Entrenar** | Rutinas propias y asignadas (con etiqueta del profesional), editor, sesión con descanso y campana, historial, entreno pasado. Pestaña interna **Informes** |
+| **Actividad** | Tarjeta «Nueva actividad» (GPS o manual), historial en lista, detalle con mapa (colores de la app, claro/oscuro). Pestaña interna **Informes** |
+| **Comida** | Día con tres tomas (**desayuno, comida y cena**; ~~merienda~~ ya no existe), veredictos, marcas, buscador de alimentos con **categorías**, resumen semana/mes/año, etiqueta del tipo de objetivo. Pestaña interna **Informes** |
+| **Cuerpo** | Último peso y variación, registrar peso/medidas/pliegues ISAK, **tabla** del histórico (por registro o por mes, diferencias en color), gráficos con tendencia y comparación de dos medidas, **Descargar en Excel**. Pestaña interna **Informes** |
+| **Informes** | **Consolidado**: qué dicen tus datos (frases), balance energético, peso frente a balance y cumplimiento, volumen frente a proteína. Excel |
+| **Ajustes** | Perfil, objetivos diarios (con tipo), plan por comidas, entrenamiento (campana y descanso), mis profesionales (permisos, accesos, historial de consentimiento), modo profesional, importar desde Pulso v1, instalar en tu iPhone, información legal, sesión, borrar mi cuenta |
+
+**Profesional** (`/pro`, escritorio y móvil): Clientes (lista con semáforo) · Ficha de cliente (pestañas Entrenamiento, Nutrición, Cuerpo, Actividad, Notas privadas, Comentarios; rutinas asignadas, objetivos y plan, mediciones en consulta) · Plantillas de rutinas · Invitar · Archivo (lo conservado de clientes que borraron su cuenta) · Seguridad (MFA).
+
+- ~~Ajustes pro (datos profesionales, nº de colegiado)~~: los datos se dan al activar el modo profesional; no hay pantalla para editarlos después (pendiente menor, ver ROADMAP).
+- ~~Plantillas de planes de comidas~~: solo hay plantillas de rutinas; el plan por comidas se edita por cliente.
+- ~~Exportar datos~~ en Ajustes: hay Excel por sección e informes, pero **no** una exportación completa de todos los datos (pendiente, ver ROADMAP y docs/06).
+- ~~Bloqueo local con PIN~~: no implementado (opcional, sin prioridad).
 
 ## Alcance
 
-**MVP (fase 1):** todo el Pulso actual portado + cuentas reales + vinculación y permisos + panel pro + asignación de rutinas y planes + comentarios + notas privadas + registro de accesos + PWA + textos legales. Sin pagos.
+**MVP (fase 1) — hecho salvo lo marcado:** Pulso v1 portado + cuentas reales + vinculación y permisos + panel pro + asignación de rutinas y planes + comentarios + notas privadas + registro de accesos + PWA + textos legales en borrador. Sin pagos. Pendiente: puesta en producción (8B), Sentry, auditoría y revisión legal.
 
-**Fase 2:** Stripe (suscripción del profesional por tramos de clientes), notificaciones push web, informes PDF, chat, plantillas compartidas, importación del Pulso v1.
+**Hecho por adelantado (estaba en fase 2):** importación del Pulso v1; informes por sección y consolidado; exportación a Excel.
 
-**Fase 3:** app nativa con Expo (GPS en segundo plano, HealthKit / Health Connect), catalán e inglés, plan Equipo/Centro, marca blanca.
+**Fase 2:** Stripe (suscripción del profesional por tramos de clientes), notificaciones push web, informes PDF, chat, plantillas compartidas, importar archivos de relojes (FIT/GPX/TCX).
 
-**Fuera de alcance:** funciones médicas o terapéuticas, menores de 18 años, venta de datos, publicidad.
+**Fase 3:** app nativa (Expo) con GPS en segundo plano, Apple Salud / Health Connect y relojes de cualquier marca (ver ROADMAP), catalán e inglés, plan Equipo/Centro, marca blanca.
+
+**Fuera de alcance:** funciones médicas o terapéuticas, menores de 18 años, venta de datos, publicidad. Integración con Strava (sus condiciones no permiten mostrar los datos a terceros como el entrenador).
 
 ## Métricas de éxito del piloto
 

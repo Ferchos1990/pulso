@@ -1,6 +1,8 @@
 # 05 · Lógica de negocio
 
-Estas reglas ya funcionan en `legacy/pulso-v1.html` y Fernando las ha validado usándolas. Pórtalas a funciones puras en `src/lib/logic/` con tests en Vitest. Si una regla parece mejorable, propónlo antes de cambiarla.
+> Actualizado el 29-11-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (270 en total). Las añadidas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo) están marcadas con su tanda.
+
+Las reglas de origen están en `legacy/pulso-v1.html` y Fernando las ha validado usándolas. Si una regla parece mejorable, propónla antes de cambiarla y actualiza este documento.
 
 Convenciones: la semana empieza en **lunes**; zona horaria `Europe/Madrid`.
 
@@ -36,11 +38,13 @@ Con las series de la última sesión del ejercicio y el rango objetivo `lo-hi`:
 
 ## Nutrición y adherencia
 
+Hay **tres tomas**: desayuno, comida y cena. ~~Merienda~~: eliminada; los registros antiguos de merienda (importados del v1) suman kcal en el día pero no se evalúan como toma. Los alimentos tienen **categoría** (proteínas, carbohidratos y legumbres, vegetales, frutas, lácteos, grasas, otros) para filtrar el buscador; no afecta a los cálculos.
+
 ### Objetivo de cada toma (`mealTarget`)
 - Si el usuario (o su profesional) tiene un plan por comidas activo, se usan sus valores.
 - Si no: reparto del objetivo diario 20 % desayuno · 40 % comida · 40 % cena; mínimo de proteína = 70 % de la proteína de la toma.
 
-### Tipo de objetivo (`nutrition_goals.goal_type`, `KCAL_RANGES`)
+### Tipo de objetivo (tanda 2; `nutrition_goals.goal_type`, `KCAL_RANGES`)
 El objetivo diario tiene un tipo: **Mantenimiento** (por defecto), **Déficit** o **Superávit**. Lo cambia el cliente en Ajustes o el profesional con permiso `assign_nutrition`. El tipo fija los márgenes de kcal (fracción del objetivo) dentro de los que una toma o el día cumplen:
 
 | Tipo | Toma cumple | Día cumple | Por debajo del mínimo |
@@ -84,14 +88,24 @@ Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre
 ## Cuerpo
 - Recordatorios independientes para peso y medidas: semanal (toca si el último registro es anterior al lunes de esta semana) o mensual (anterior al día 1 del mes).
 - Variación de peso a 7 y 30 días; gráfico por registro, por semanas o por meses (media del periodo).
-- Pliegues ISAK: 8 sitios; se guarda el sumatorio. (Fase 2: % graso por fórmulas a elegir por el profesional y somatotipo.)
+- Pliegues ISAK: 8 sitios; se guarda el sumatorio. (Pendiente, fase 2: % graso por fórmulas a elegir por el profesional y somatotipo.)
+- Gráficos (tanda 3): valor al tocar, línea de tendencia y comparación de dos medidas en dos gráficos sincronizados.
 
 ## Calendario
 Cada día muestra un punto azul si hubo gimnasio y uno turquesa si hubo otra actividad. Tocar un día lista lo hecho y permite añadir un entreno o actividad con esa fecha.
 
 ## Informes (tanda 3)
 
-Cada sección tiene su pestaña interna «Informes» (`/entrenar/informes`, `/comida/informes`, `/cuerpo/informes`, `/actividad/informes`), por semana o mes (últimos 12 periodos). La pestaña Informes es un **consolidado** (`src/lib/logic/consolidated.ts`):
+Cada sección tiene su pestaña interna «Informes», por semana o mes (últimos 12 periodos), con resumen del periodo actual y Excel:
+
+- **Entrenar** (`/entrenar/informes`): sesiones y volumen por periodo, progreso por ejercicio (1RM estimado y peso máximo) y frecuencia por grupo muscular (una sesión cuenta una vez por grupo).
+- **Comida** (`/comida/informes`): cumplimiento del plan (% de comidas), días en objetivo (solo días completos), kcal media diaria y macros frente al objetivo, balance.
+- **Cuerpo** (`/cuerpo/informes`): evolución de peso, medidas y pliegues; tabla (ver abajo).
+- **Actividad** (`/actividad/informes`): por deporte (los que más sesiones tienen y el resto en «Otros»): sesiones, horas, km y kcal estimadas.
+
+~~Informes único semanal/mensual de H6~~: sustituido en la tanda 3 por los informes de cada sección más el consolidado.
+
+La pestaña Informes es un **consolidado** (`src/lib/logic/consolidated.ts`):
 
 - **Balance energético** (media diaria): kcal consumidas (días con comidas) frente a kcal quemadas con ejercicio (MET × peso × horas, gimnasio MET 5) repartidas entre los días transcurridos del periodo, y su diferencia. No incluye el gasto en reposo: sirve para comparar periodos, no como balance real (se explica en pantalla).
 - **Balance acumulado**: suma de los balances frente al objetivo (`periodSum`, solo días completos).
