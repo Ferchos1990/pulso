@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { GPS_ON_WEB, SPORTS, sportOf, type SportId } from "@/lib/logic/activity";
+import { SPORTS, sportOf, type SportId } from "@/lib/logic/activity";
+import { Sheet } from "@/components/sheet";
 import { cn } from "@/lib/utils";
 import { GpsCheck } from "./gps-check";
 import { ManualActivitySheet } from "./manual-activity";
@@ -35,6 +36,8 @@ export function ActivityHome({
     if (registerDate) setManual({ date: registerDate });
   }
   const live = useTrackInProgress(userId);
+  /** Aviso breve antes de empezar a grabar con GPS. */
+  const [notice, setNotice] = useState(false);
 
   // Desde el calendario de Hoy: /actividad?registrar=2026-11-20
   useEffect(() => {
@@ -72,44 +75,51 @@ export function ActivityHome({
             </button>
           ))}
         </div>
-        {GPS_ON_WEB ? (
-          <>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={cn(primaryBtn, "grow")}
-                onClick={() => {
-                  // Si ya hay una grabación en curso, se vuelve a ella.
-                  if (!loadTrack(userId)) saveTrack(userId, newTrackDraft(sport));
-                  router.push("/actividad/grabar");
-                }}
-              >
-                {live ? "Volver a la grabación" : "Empezar con GPS"}
-              </button>
-              <button type="button" className={ghostBtn} onClick={() => setManual({})}>
-                Sin GPS
-              </button>
-            </div>
-            <div className="border-t border-line pt-2">
-              <GpsCheck />
-              <p className="text-sm text-muted-foreground">
-                Mantén la app abierta con la pantalla encendida mientras grabas: el
-                iPhone pausa el GPS de las webs con la pantalla bloqueada.
-              </p>
-            </div>
-          </>
-        ) : (
-          <>
-            <button type="button" className={primaryBtn} onClick={() => setManual({})}>
-              Registrar {sportOf(sport).name.toLowerCase()}
-            </button>
-            <p className="text-sm text-muted-foreground">
-              Anota la duración y, si quieres, la distancia. La grabación del recorrido con GPS llegará con la app
-              para iPhone.
-            </p>
-          </>
-        )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className={cn(primaryBtn, "grow")}
+            onClick={() => {
+              // Si ya hay una grabación en curso, se vuelve a ella sin repetir el aviso.
+              if (live) router.push("/actividad/grabar");
+              else setNotice(true);
+            }}
+          >
+            {live ? "Volver a la grabación" : "Empezar con GPS"}
+          </button>
+          <button type="button" className={ghostBtn} onClick={() => setManual({})}>
+            Sin GPS
+          </button>
+        </div>
+        <div className="border-t border-line pt-2">
+          <GpsCheck />
+          <p className="text-sm text-muted-foreground">
+            ¿Sin recorrido? Pulsa «Sin GPS» para anotar la duración y, si quieres, la distancia.
+          </p>
+        </div>
       </section>
+      <Sheet open={notice} onClose={() => setNotice(false)} title="Antes de empezar">
+        <p className="mb-4 text-[17px]">
+          Mantén Pulso abierto y la pantalla encendida mientras grabas; si bloqueas el iPhone se
+          pausa el GPS.
+        </p>
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            className={primaryBtn}
+            onClick={() => {
+              setNotice(false);
+              if (!loadTrack(userId)) saveTrack(userId, newTrackDraft(sport));
+              router.push("/actividad/grabar");
+            }}
+          >
+            Empezar a grabar
+          </button>
+          <button type="button" className={ghostBtn} onClick={() => setNotice(false)}>
+            Cancelar
+          </button>
+        </div>
+      </Sheet>
       <ManualActivitySheet
         open={manual !== null}
         onClose={() => setManual(null)}

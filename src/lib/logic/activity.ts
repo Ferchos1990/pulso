@@ -8,13 +8,6 @@ import { formatDuration, formatFixed } from "./training";
 // Deportes
 // ─────────────────────────────────────────────
 
-/**
- * Grabación con GPS en la versión web (tanda 4): apagada. En el iPhone, Safari pausa el GPS de
- * las webs con la pantalla bloqueada, así que llegará con la app para iPhone. El código de la
- * grabación se conserva (actividad/grabar, Recorder) para reactivarlo poniendo `true`.
- */
-export const GPS_ON_WEB = false;
-
 export const SPORT_IDS = ["run", "row", "bike", "walk", "sail", "padel", "swim", "other"] as const;
 export type SportId = (typeof SPORT_IDS)[number];
 
@@ -166,6 +159,31 @@ export function trackDistance(points: readonly TrackPoint[]): number {
     d += haversine(points[i - 1]!, points[i]!);
   }
   return d;
+}
+
+/**
+ * Huecos por bloqueo: si el iPhone se bloquea o Pulso pasa a segundo plano, el navegador deja de
+ * dar lecturas del GPS (y de ejecutar la página). Si al volver han pasado más de 20 s sin que la
+ * página estuviera viva, hay un hueco en el recorrido.
+ */
+export const GPS_GAP_MS = 20_000;
+
+/**
+ * Milisegundos del hueco si, grabando sin pausa, la página no ha estado viva desde `lastAliveMs`
+ * durante más de `GPS_GAP_MS`; si no, 0. En pausa no hay hueco: al reanudar ya empieza tramo nuevo.
+ */
+export function detectGap(lastAliveMs: number, nowMs: number, paused: boolean): number {
+  if (paused) return 0;
+  const gap = nowMs - lastAliveMs;
+  return gap > GPS_GAP_MS ? gap : 0;
+}
+
+/**
+ * Marca un hueco en la grabación: el siguiente punto empieza tramo nuevo y la distancia entre el
+ * último punto antes del hueco y el primero después **no se suma** (como tras una pausa).
+ */
+export function markGap(rec: Recording): Recording {
+  return rec.points.length ? { ...rec, gapNext: true } : rec;
 }
 
 /** Tiempo en movimiento (s): acumulado + lo que lleva desde la última reanudación. */

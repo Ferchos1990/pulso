@@ -3,6 +3,13 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## GPS de vuelta en Actividad — 29-11-2026
+- **La grabación con GPS vuelve a ser la opción principal** en Actividad («Empezar con GPS»); el registro manual queda como alternativa («Sin GPS»). Sustituye al punto «GPS oculto en la web» de la tanda 4 (se elimina `GPS_ON_WEB`).
+- **Aviso antes de grabar:** «Mantén Pulso abierto y la pantalla encendida mientras grabas; si bloqueas el iPhone se pausa el GPS». Hay que pulsar «Empezar a grabar».
+- **Huecos por bloqueo:** si el iPhone se bloquea o se sale de la pantalla de grabación más de 20 s, al volver aparece «GPS cortado durante X» y **no se suma la distancia de ese hueco** (el recorrido sigue en un tramo nuevo; el tiempo sí cuenta). También se detecta si Safari recarga la página tras el bloqueo. El servidor recalcula la distancia por tramos, así que tampoco la suma.
+- **Pantalla encendida** (Wake Lock) durante toda la grabación, también en pausa.
+- Tests: `detectGap` y `markGap` en Vitest; el test de GPS de Playwright vuelve a funcionar y simula un bloqueo de 21 s. Lint, typecheck y 296 tests en verde.
+
 ## Tanda 4 · Comida rápida, entreno sin cobertura, descargas y resumen semanal — 29-11-2026
 - **Comida rápida:** el plan por comidas admite **opciones** con alimentos y cantidades (editor en Ajustes y en el panel del profesional); en Comida, un botón por opción la anota entera («Desayuno · Opción 2»). **Repetir lo de ayer** en cada toma. **Escáner de código de barras** con la cámara (ZXing, funciona en Safari de iPhone): busca primero en tus alimentos y si no en **Open Food Facts** (la consulta la hace el servidor) y precarga los valores por 100 g para revisarlos antes de guardar.
 - **Cuerpo:** línea de **media de 7 días** sobre el peso diario; la variación a 7 y 30 días se calcula sobre esa media. La cabecera muestra también **cintura** y **suma de pliegues**.

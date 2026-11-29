@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectGap,
+  markGap,
+  GPS_GAP_MS,
   activityKcal,
   applyFix,
   elapsedSeconds,
@@ -127,5 +130,35 @@ describe("utilidades del recorrido", () => {
   it("tiempo en movimiento con pausa", () => {
     expect(elapsedSeconds(60000, 1000, false, 31000)).toBe(90);
     expect(elapsedSeconds(60000, 1000, true, 31000)).toBe(60);
+  });
+});
+
+describe("huecos por bloqueo (detectGap, markGap)", () => {
+  it("detecta un hueco solo si pasan más de 20 s sin la página viva y no está en pausa", () => {
+    expect(detectGap(0, GPS_GAP_MS, false)).toBe(0);
+    expect(detectGap(0, 90_000, false)).toBe(90_000);
+    expect(detectGap(0, 90_000, true)).toBe(0);
+  });
+
+  it("no suma la distancia del hueco y empieza un tramo nuevo", () => {
+    let rec: Recording = { points: [], distance: 0, gapNext: false };
+    rec = applyFix(rec, fix(41.38, 0), false).recording;
+    rec = applyFix(rec, fix(41.3801, 5000), false).recording;
+    const before = rec.distance;
+    expect(before).toBeGreaterThan(10);
+    rec = markGap(rec);
+    // Tras el bloqueo aparece ~1,1 km más al norte: no se suma.
+    rec = applyFix(rec, fix(41.3901, 300_000), false).recording;
+    expect(rec.distance).toBe(before);
+    expect(rec.points.at(-1)?.[3]).toBe(1);
+    expect(trackDistance(rec.points)).toBeCloseTo(before, 6);
+    // Después sigue sumando con normalidad.
+    rec = applyFix(rec, fix(41.3902, 305_000), false).recording;
+    expect(rec.distance).toBeGreaterThan(before + 10);
+  });
+
+  it("sin puntos no marca nada", () => {
+    const rec: Recording = { points: [], distance: 0, gapNext: false };
+    expect(markGap(rec)).toBe(rec);
   });
 });

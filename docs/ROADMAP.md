@@ -66,7 +66,8 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 
 ### 4b. Pendientes de la tanda 4
 
-- [ ] **GPS** en la app para iPhone (en la web está oculto con `GPS_ON_WEB = false`; el test de GPS de Playwright está en `skip`).
+- [x] ~~GPS oculto en la web~~: revertido el 29-11-2026. El GPS vuelve a ser la opción principal en Actividad, con aviso previo, pantalla encendida y detección de huecos por bloqueo.
+- [ ] **GPS en segundo plano** (seguir grabando con el iPhone bloqueado): solo con la app nativa (fase 3). En la web, el hueco se avisa y no suma distancia.
 - [ ] Sin cobertura solo funcionan **Entrenar y la sesión** (rutinas ya guardadas). Crear o editar rutinas, Comida o Cuerpo sin red: no.
 - [ ] Copia sin conexión: se renueva al abrir la app; si se crea una rutina y se pierde la red sin volver a abrir la app, puede no estar en la copia.
 - [ ] Las opciones del plan solo se crean desde el buscador de alimentos (no hay plantillas de opciones ni copiar entre tomas).

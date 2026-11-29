@@ -23,6 +23,11 @@ export type TrackDraft = {
   since: number;
   paused: boolean;
   rec: Recording;
+  /** Última vez (ms) que la página estaba viva grabando; sirve para detectar huecos al recargar. */
+  alive: number;
+  /** Huecos por bloqueo detectados y duración del último (ms). */
+  gaps: number;
+  lastGapMs: number;
 };
 
 const key = (userId: string) => `pulso:actividad-en-curso:${userId}`;
@@ -55,6 +60,9 @@ function parse(raw: string | null): TrackDraft | null {
       acc: d.acc,
       since: d.since,
       paused: !!d.paused,
+      alive: typeof d.alive === "number" ? d.alive : d.since,
+      gaps: Number(d.gaps) || 0,
+      lastGapMs: Number(d.lastGapMs) || 0,
       rec: {
         points: parseTrack(rec?.points),
         distance: Number(rec?.distance) || 0,
@@ -76,6 +84,9 @@ export function newTrackDraft(sport: SportId): TrackDraft {
     since: start,
     paused: false,
     rec: { points: [], distance: 0, gapNext: false },
+    alive: start,
+    gaps: 0,
+    lastGapMs: 0,
   };
 }
 
