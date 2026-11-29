@@ -97,7 +97,7 @@ Crea `.env.local` copiando `.env.example` y rellénalo con las claves de **dev**
    - Entorno **Preview** y **Development** → claves de `pulso-dev`.
    - Entorno **Production** → claves de `pulso-prod`, y `NEXT_PUBLIC_SITE_URL=https://tudominio`.
    - `SUPABASE_SERVICE_ROLE_KEY` solo donde haga falta (borrado de cuenta y, en fase 2, webhooks).
-3. *Settings › Functions* → región **Frankfurt (fra1)**, junto a la base de datos.
+3. *Settings › Functions* → región **Dublin (dub1)**, junto a la base de datos (eu-west-1). Ya viene fijada en `vercel.json`.
 4. ⚠️ Plan: para uso comercial, Vercel exige **Pro**. Puedes empezar en Hobby mientras desarrollas y pasar a Pro antes del piloto con usuarios reales. Revisa y acepta su DPA.
 5. El primer despliegue fallará hasta que exista la app (H0). Es normal.
 6. Dominio (cuando lo tengas): *Settings › Domains* → añade `tudominio` y sigue las instrucciones de DNS.
@@ -185,7 +185,7 @@ Precios orientativos: compruébalos en cada web antes de contratar.
 - [ ] Repositorio privado con `main` protegida
 - [ ] `pulso-dev` y `pulso-prod` en Fráncfort; DPA de Supabase aceptado
 - [ ] Migraciones aplicadas en dev y `rls_checks.sql` en verde
-- [ ] Vercel con variables por entorno y región `fra1`
+- [ ] Vercel con variables por entorno y región `dub1`
 - [ ] Hitos H0–H11 completados
 - [ ] Datos del Pulso v1 importados
 - [ ] Lista legal bloqueante de docs/06 completada

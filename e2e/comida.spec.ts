@@ -139,3 +139,30 @@ test("objetivos diarios y plan por comidas en Ajustes", async ({ page }) => {
   await page.goto("/comida");
   await expect(page.getByRole("region", { name: "Desayuno" }).getByText("Objetivo: 500 kcal")).toBeVisible();
 });
+
+test("filtra el buscador por categoría y encuentra los alimentos nuevos", async ({ page }) => {
+  await page.goto("/comida");
+  const lunch = page.getByRole("region", { name: "Comida", exact: true });
+  await lunch.getByRole("button", { name: "Añadir a comida" }).click();
+  const sheet = page.getByRole("dialog", { name: "Añadir a comida" });
+  const filters = sheet.getByRole("group", { name: "Filtrar por categoría" });
+
+  await filters.getByRole("button", { name: "Vegetales" }).click();
+  await expect(filters.getByRole("button", { name: "Vegetales" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("button", { name: /^Cebolla \(cruda\)/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Pechuga de pollo/ })).toHaveCount(0);
+
+  // Texto + categoría: "garbanzos" en Carbohidratos y legumbres → crudos y cocidos
+  await filters.getByRole("button", { name: "Carbohidratos y legumbres" }).click();
+  await sheet.getByLabel("Buscar alimento").fill("garbanzos");
+  await expect(sheet.getByRole("button", { name: /^Garbanzos \(crudos\)/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Garbanzos cocidos/ })).toBeVisible();
+
+  // Añadir uno nuevo con sus valores USDA por 100 g
+  await sheet.getByRole("button", { name: /^Garbanzos \(crudos\)/ }).click();
+  await sheet.getByLabel("Cantidad (g o ml)").fill("100");
+  await sheet.getByRole("button", { name: "Añadir a comida" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(lunch.getByText("Garbanzos (crudos)")).toBeVisible();
+  await expect(lunch.getByText("378 kcal")).toBeVisible();
+});

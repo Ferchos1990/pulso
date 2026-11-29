@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { Suspense } from "react";
-import { requireUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
+import { PRIVATE_SCREEN } from "@/lib/cache";
 import { Loading } from "../_components/loading";
 import { Session } from "../_components/session";
 import { getExerciseCatalog, getTrainingSettings } from "../data";
@@ -18,8 +20,15 @@ export default function SesionPage() {
   );
 }
 
+/**
+ * Catálogo y ajustes de la sesión en `"use cache: private"` (solo en la memoria del navegador del
+ * usuario): Entrenar precarga esta pantalla y «Empezar» la abre al instante. Desde ahí la sesión
+ * funciona entera en el teléfono (borrador local) hasta pulsar «Terminar».
+ */
 async function SessionLoader() {
-  const { supabase, userId } = await requireUser();
+  "use cache: private";
+  cacheLife(PRIVATE_SCREEN);
+  const { supabase, userId } = await requireSessionUser();
   const [catalog, settings] = await Promise.all([
     getExerciseCatalog(supabase, userId),
     getTrainingSettings(supabase, userId),

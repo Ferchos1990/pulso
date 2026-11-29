@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { requireProSession } from "@/lib/auth/pro";
 import { formatDate } from "./format";
 import { ArchiveDownload, type ArchiveRow } from "./download";
+import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Archivo" };
 
@@ -14,7 +15,7 @@ export default function ArchivePage() {
   return (
     <>
       <PageHeader title="Archivo" subtitle="Historia de clientes que han borrado su cuenta en Pulso." />
-      <Suspense fallback={<p className="text-muted-foreground" role="status">Cargando…</p>}>
+      <Suspense fallback={<ListSkeleton />}>
         <Content />
       </Suspense>
     </>

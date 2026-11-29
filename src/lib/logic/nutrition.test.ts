@@ -16,6 +16,8 @@ import {
   macrosForGrams,
   mealTarget,
   normalizeName,
+  filterFoods,
+  isFoodCategory,
   per100FromBase,
   per100FromEntry,
   periodRange,
@@ -352,5 +354,24 @@ describe("alimentos", () => {
   });
   it("búsqueda sin tildes", () => {
     expect(normalizeName("  Plátano ")).toBe("platano");
+  });
+});
+
+describe("filtro de alimentos por categoría", () => {
+  const foods = [
+    { name: "Judías verdes cocidas", category: "vegetables" as const },
+    { name: "Garbanzos (crudos)", category: "carbs_legumes" as const },
+    { name: "Garbanzos cocidos", category: "carbs_legumes" as const },
+    { name: "Pechuga de pollo", category: "protein" as const },
+  ];
+  it("combina texto sin tildes y categoría", () => {
+    expect(filterFoods(foods, "judias", null).map((f) => f.name)).toEqual(["Judías verdes cocidas"]);
+    expect(filterFoods(foods, "", "carbs_legumes")).toHaveLength(2);
+    expect(filterFoods(foods, "crudos", "carbs_legumes").map((f) => f.name)).toEqual(["Garbanzos (crudos)"]);
+    expect(filterFoods(foods, "pollo", "vegetables")).toEqual([]);
+  });
+  it("valida las categorías", () => {
+    expect(isFoodCategory("fats")).toBe(true);
+    expect(isFoodCategory("snacks")).toBe(false);
   });
 });

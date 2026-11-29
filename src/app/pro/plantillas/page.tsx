@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { requireProSession } from "@/lib/auth/pro";
 import { getAssignedCounts, getTemplates } from "../_lib/routines";
+import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Plantillas" };
 
@@ -12,7 +13,7 @@ export default function TemplatesPage() {
   return (
     <>
       <PageHeader title="Plantillas" subtitle="Rutinas base que puedes asignar a tus clientes." color="var(--gym)" />
-      <Suspense fallback={<p className="text-muted-foreground" role="status">Cargando…</p>}>
+      <Suspense fallback={<ListSkeleton />}>
         <List />
       </Suspense>
     </>

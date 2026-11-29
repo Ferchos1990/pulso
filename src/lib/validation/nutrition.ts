@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isDayKey } from "@/lib/logic/dates";
-import { MARKS, MEALS } from "@/lib/logic/nutrition";
+import { FOOD_CATEGORIES, MARKS, MEALS } from "@/lib/logic/nutrition";
 
 export { firstError } from "./training";
 
@@ -72,6 +72,7 @@ export const foodSchema = z.object({
   portion: amount("La ración", 5000),
   ...macros,
   kcal: macros.kcal.refine((k) => k >= 0, "Indica las calorías."),
+  category: z.enum(FOOD_CATEGORIES, { error: "Elige una categoría." }).default("other"),
 });
 
 export const goalsSchema = z.object({

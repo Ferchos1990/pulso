@@ -101,7 +101,7 @@ export async function saveRoutine(input: unknown): Promise<ActionResult<{ id: st
   }
   if (oldItemIds.length) await supabase.from("routine_items").delete().in("id", oldItemIds);
 
-  revalidatePath("/entrenar");
+  revalidatePath("/", "layout");
   return { ok: true, id: routineId };
 }
 
@@ -116,7 +116,7 @@ export async function deleteRoutine(id: string): Promise<ActionResult> {
     .eq("owner_id", userId)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "No hemos podido borrar la rutina." };
-  revalidatePath("/entrenar");
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -134,7 +134,7 @@ export async function updateRoutineRest(routineId: string, exerciseId: string, r
     .eq("routine_id", parsed.data.routineId)
     .eq("exercise_id", parsed.data.exerciseId);
   if (error) return { ok: false, error: "No hemos podido guardar el descanso en la rutina." };
-  revalidatePath("/entrenar");
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -211,8 +211,7 @@ export async function saveWorkout(input: unknown): Promise<ActionResult<{ id: st
   }
   if (oldSetIds.length) await supabase.from("workout_sets").delete().in("id", oldSetIds);
 
-  revalidatePath("/entrenar");
-  revalidatePath(`/entrenar/historial/${workoutId}`);
+  revalidatePath("/", "layout");
   return { ok: true, id: workoutId };
 }
 
@@ -226,6 +225,6 @@ export async function deleteWorkout(id: string): Promise<ActionResult> {
     .eq("user_id", userId)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "No hemos podido borrar el entreno." };
-  revalidatePath("/entrenar");
+  revalidatePath("/", "layout");
   return { ok: true };
 }

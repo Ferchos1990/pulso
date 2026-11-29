@@ -2,13 +2,26 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
-import { macrosForGrams, MEAL_LABEL, MEALS, normalizeName, type Meal } from "@/lib/logic/nutrition";
+import {
+  filterFoods,
+  FOOD_CATEGORIES,
+  FOOD_CATEGORY_LABEL,
+  isFoodCategory,
+  macrosForGrams,
+  MEAL_LABEL,
+  MEALS,
+  normalizeName,
+  type FoodCategory,
+  type Meal,
+} from "@/lib/logic/nutrition";
+import { tempId } from "@/lib/logic/optimistic";
+import type { EntryChange } from "./day-state";
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { addFoodEntry, createFood, deleteFood, quickAdd, updateFood } from "../actions";
 import type { FoodView } from "../data";
 import { NumField, numText, TextField } from "./fields";
-import { chipClass, dangerBtn, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { chipClass, dangerBtn, ghostBtn, inputClass, labelClass, primaryBtn } from "./ui";
 
 type Tab = "buscar" | "rapido" | "nuevo";
 type Step = { kind: "list" } | { kind: "amount"; food: FoodView } | { kind: "edit"; food: FoodView };
@@ -24,8 +37,11 @@ export function FoodPicker({
   recentIds,
   onDone,
   onMealChange,
+  onOptimistic,
 }: {
   day: string;
+  /** Guardado optimista (DayProvider): la entrada aparece al instante y se guarda detrás. */
+  onOptimistic: (change: EntryChange, save: () => Promise<{ ok: true } | { ok: false; error: string }>) => void;
   initialMeal: Meal;
   initialFoods: FoodView[];
   recentIds: string[];
@@ -62,13 +78,15 @@ export function FoodPicker({
           setError(undefined);
           setStep({ kind: "list" });
         }}
-        onAdd={(grams) =>
-          run(async () => {
-            const r = await addFoodEntry({ day, meal, foodId: step.food.id, grams });
-            if (!r.ok) setError(r.error);
-            else onDone();
-          })
-        }
+        onAdd={(grams) => {
+          const food = step.food;
+          const m = macrosForGrams(food, grams);
+          onOptimistic(
+            { t: "add", entry: { id: tempId(), meal, name: food.name, foodId: food.id, grams, ...m } },
+            () => addFoodEntry({ day, meal, foodId: food.id, grams }),
+          );
+          onDone();
+        }}
       />
     );
   }
@@ -172,13 +190,13 @@ export function FoodPicker({
           meal={meal}
           pending={pending}
           error={error}
-          onSubmit={(values) =>
-            run(async () => {
-              const r = await quickAdd({ day, meal, ...values });
-              if (!r.ok) setError(r.error);
-              else onDone();
-            })
-          }
+          onSubmit={(values) => {
+            onOptimistic(
+              { t: "add", entry: { id: tempId(), meal, foodId: null, grams: 0, ...values } },
+              () => quickAdd({ day, meal, ...values }),
+            );
+            onDone();
+          }}
         />
       ) : (
         <FoodForm
@@ -216,13 +234,14 @@ function FoodSearch({
   onEdit: (f: FoodView) => void;
 }) {
   const nq = normalizeName(q);
+  const [category, setCategory] = useState<FoodCategory | null>(null);
   const { recent, list } = useMemo(() => {
     const byId = new Map(foods.map((f) => [f.id, f]));
-    const recent = nq ? [] : recentIds.map((id) => byId.get(id)).filter((f): f is FoodView => !!f);
+    const recent = nq || category ? [] : recentIds.map((id) => byId.get(id)).filter((f): f is FoodView => !!f);
     const recentSet = new Set(recent.map((f) => f.id));
-    const list = foods.filter((f) => normalizeName(f.name).includes(nq) && !recentSet.has(f.id)).slice(0, 80);
+    const list = filterFoods(foods, nq, category).filter((f) => !recentSet.has(f.id)).slice(0, 80);
     return { recent, list };
-  }, [foods, recentIds, nq]);
+  }, [foods, recentIds, nq, category]);
 
   return (
     <div>
@@ -238,13 +257,26 @@ function FoodSearch({
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
+      <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Filtrar por categoría">
+        {([null, ...FOOD_CATEGORIES] as const).map((c) => (
+          <button
+            key={c ?? "all"}
+            type="button"
+            aria-pressed={category === c}
+            onClick={() => setCategory(c)}
+            className={cn(chipClass, "shrink-0", category === c && "border-food bg-food text-on-accent hover:bg-food")}
+          >
+            {c ? FOOD_CATEGORY_LABEL[c] : "Todas"}
+          </button>
+        ))}
+      </div>
       {recent.length ? (
         <>
           <h3 className="mt-4 mb-2 font-semibold">Recientes</h3>
           <FoodList foods={recent} onPick={onPick} onEdit={onEdit} />
         </>
       ) : null}
-      <h3 className="mt-4 mb-2 font-semibold">{nq ? "Resultados" : "Alimentos"}</h3>
+      <h3 className="mt-4 mb-2 font-semibold">{nq ? "Resultados" : category ? FOOD_CATEGORY_LABEL[category] : "Alimentos"}</h3>
       {list.length ? (
         <FoodList foods={list} onPick={onPick} onEdit={onEdit} />
       ) : (
@@ -380,7 +412,16 @@ function QuickAdd({
   );
 }
 
-type FoodValues = { name: string; base: number; portion: number; kcal: number; protein: number; carbs: number; fat: number };
+type FoodValues = {
+  name: string;
+  base: number;
+  portion: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  category: FoodCategory;
+};
 
 /** Crear o editar un alimento propio. */
 function FoodForm({
@@ -407,6 +448,7 @@ function FoodForm({
   const [p, setP] = useState(numText(food?.protein));
   const [c, setC] = useState(numText(food?.carbs));
   const [f, setF] = useState(numText(food?.fat));
+  const [category, setCategory] = useState<FoodCategory>(food?.category ?? "other");
   const [updateEntries, setUpdateEntries] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -425,6 +467,7 @@ function FoodForm({
             protein: parseDecimal(p),
             carbs: parseDecimal(c),
             fat: parseDecimal(f),
+            category,
           },
           updateEntries,
         );
@@ -436,6 +479,21 @@ function FoodForm({
         ejemplo, 250 para una taza).
       </p>
       <TextField label="Nombre" value={name} onChange={setName} />
+      <div className={labelClass}>
+        <label htmlFor="food-category">Categoría</label>
+        <select
+          id="food-category"
+          className={inputClass}
+          value={category}
+          onChange={(e) => setCategory(isFoodCategory(e.target.value) ? e.target.value : "other")}
+        >
+          {FOOD_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {FOOD_CATEGORY_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <NumField label="Valores para (g o ml)" value={base} onChange={setBase} />
         <NumField label="Calorías (kcal)" value={k} onChange={setK} />

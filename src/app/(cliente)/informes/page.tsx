@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { BarChart, LineChart } from "@/components/charts";
 import { PageHeader } from "@/components/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
+import { PRIVATE_SCREEN } from "@/lib/cache";
 import { sportOf } from "@/lib/logic/activity";
 import { periodAverages } from "@/lib/logic/body";
 import { madridToday } from "@/lib/logic/dates";
@@ -18,6 +19,7 @@ import { getBodyEntries } from "../cuerpo/data";
 import { getActivitiesLite, getWorkoutsLite } from "../hoy/data";
 import { StrengthCard } from "./_components/strength-card";
 import { getStrength } from "./data";
+import { ScreenSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Informes" };
 
@@ -31,9 +33,7 @@ export default function InformesPage({ searchParams }: PageProps<"/informes">) {
       fallback={
         <>
           <PageHeader title="Informes" subtitle="Tu evolución." />
-          <p className="text-muted-foreground" role="status">
-            Cargando…
-          </p>
+          <ScreenSkeleton cards={3} />
         </>
       }
     >
@@ -44,7 +44,17 @@ export default function InformesPage({ searchParams }: PageProps<"/informes">) {
 
 async function Informes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  await connection();
+  return <InformesScreen sp={{ ...sp }} />;
+}
+
+/**
+ * Pantalla completa (datos + render) en `"use cache: private"`: vive solo en la memoria del
+ * navegador de este usuario (5 min), así la pestaña se precarga y volver a ella es inmediato.
+ * Guardar cualquier cambio (server actions con revalidatePath) invalida esta caché.
+ */
+async function InformesScreen({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  "use cache: private";
+  cacheLife(PRIVATE_SCREEN);
   const vista = typeof sp.vista === "string" && sp.vista in VIEWS ? sp.vista : "semanal";
   const kind = VIEWS[vista]!;
   const wk = kind === "week";
@@ -54,7 +64,7 @@ async function Informes({ searchParams }: { searchParams: Promise<Record<string,
   const to = periods[periods.length - 1]!.to;
   const labels = periods.map((p) => p.label);
 
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await requireSessionUser();
   const [workouts, activities, ctx, food, body, strength] = await Promise.all([
     getWorkoutsLite(supabase, userId, from, to),
     getActivitiesLite(supabase, userId, from, to),

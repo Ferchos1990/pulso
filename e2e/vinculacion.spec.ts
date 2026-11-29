@@ -9,6 +9,7 @@ import {
   makeProWithInvitation,
   type TestUser,
 } from "./helpers/users";
+import { totp } from "./helpers/totp";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.skip(!hasSupabase, "Necesita las claves de Supabase en .env.local");
@@ -92,4 +93,19 @@ test("el modo profesional pide las dos casillas y después la app de autenticaci
   // Sin MFA verificada no se entra en el panel ni en las invitaciones.
   await page.goto("/pro/invitar");
   await expect(page).toHaveURL(/\/pro\/seguridad$/);
+
+  // Recargar no deja altas a medias que bloqueen (antes: "No hemos podido preparar…").
+  await page.reload();
+  await expect(page.getByRole("img", { name: /Código QR/ })).toBeVisible();
+
+  // Código incorrecto: error junto al campo.
+  await page.getByLabel("Código de 6 números").fill("000000");
+  await page.getByRole("button", { name: "Activar" }).click();
+  await expect(page.getByText(/no es correcto o ha caducado/)).toBeVisible();
+
+  // Código bueno, calculado con la clave como lo haría la app del móvil.
+  const secret = (await page.locator("code").first().innerText()).trim();
+  await page.getByLabel("Código de 6 números").fill(totp(secret));
+  await page.getByRole("button", { name: "Activar" }).click();
+  await expect(page).toHaveURL(/\/pro$/);
 });

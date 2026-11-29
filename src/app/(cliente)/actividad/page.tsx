@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { requireSessionUser } from "@/lib/auth/session";
+import { PRIVATE_SCREEN } from "@/lib/cache";
 import { formatKm, paceText, sportOf } from "@/lib/logic/activity";
 import { formatDayShort, isDayKey, madridToday } from "@/lib/logic/dates";
 import { formatDuration } from "@/lib/logic/training";
@@ -11,6 +12,7 @@ import { ActivityHome } from "./_components/activity-home";
 import { RouteThumb } from "./_components/route-thumb";
 import { panelClass } from "./_components/ui";
 import { getActivities } from "./data";
+import { ListSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Actividad" };
 
@@ -22,9 +24,7 @@ export default function ActividadPage({ searchParams }: PageProps<"/actividad">)
       <PageHeader title="Actividad" subtitle="GPS para correr, remar, pedalear…" color="var(--move)" />
       <Suspense
         fallback={
-          <p className="text-muted-foreground" role="status">
-            Cargando…
-          </p>
+          <ListSkeleton />
         }
       >
         <Home searchParams={searchParams} />
@@ -35,12 +35,22 @@ export default function ActividadPage({ searchParams }: PageProps<"/actividad">)
 
 async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  await connection();
+  return <HomeScreen sp={{ ...sp }} />;
+}
+
+/**
+ * Pantalla completa (datos + render) en `"use cache: private"`: vive solo en la memoria del
+ * navegador de este usuario (5 min), así la pestaña se precarga y volver a ella es inmediato.
+ * Guardar cualquier cambio (server actions con revalidatePath) invalida esta caché.
+ */
+async function HomeScreen({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+  "use cache: private";
+  cacheLife(PRIVATE_SCREEN);
   const today = madridToday();
   const requested = Number(typeof sp.ver === "string" ? sp.ver : PAGE);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(PAGE, Math.round(requested)), 1000) : PAGE;
   const reg = typeof sp.registrar === "string" && isDayKey(sp.registrar) && sp.registrar <= today ? sp.registrar : null;
-  const { supabase, userId } = await requireUser();
+  const { supabase, userId } = await requireSessionUser();
   const { items, total } = await getActivities(supabase, userId, limit);
 
   return (

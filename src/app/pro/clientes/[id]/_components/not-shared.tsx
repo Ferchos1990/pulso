@@ -1,3 +1,5 @@
+import { ScreenSkeleton } from "@/components/skeleton";
+
 /** Bloque que el cliente no comparte: no se piden datos ni se registra acceso. */
 export function NotShared({ extra }: { extra?: React.ReactNode }) {
   return (
@@ -20,9 +22,5 @@ export function AccessError() {
 }
 
 export function TabLoading() {
-  return (
-    <p className="text-muted-foreground" role="status">
-      Cargando…
-    </p>
-  );
+  return <ScreenSkeleton cards={2} />;
 }

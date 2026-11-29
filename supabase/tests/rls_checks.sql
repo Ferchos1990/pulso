@@ -660,5 +660,41 @@ do $$ begin
   assert (select count(*) from public.pro_archived_measurements) = 0, 'FALLO 12o: Q no puede eliminar lo archivado';
 end $$;
 
+-- 13. Catálogo base legible sin sesión (0009) y categorías (0010)
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.foods (owner_id, name, kcal, category) values
+  ('44444444-4444-4444-4444-444444444444', 'Alimento privado de D', 100, 'other');
+reset role;
+
+set local role anon;
+do $$ begin
+  assert (select count(*) from public.foods) > 0, 'FALLO 13a: anon no ve el catálogo base';
+  assert (select count(*) from public.foods where owner_id is not null) = 0, 'FALLO 13b: anon ve alimentos propios';
+  assert (select count(*) from public.exercises where owner_id is not null) = 0, 'FALLO 13c: anon ve ejercicios propios';
+  begin
+    perform source from public.foods limit 1;
+    raise exception 'FALLO 13d: anon lee columnas no concedidas de foods';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.foods (name, kcal) values ('Intruso', 1);
+    raise exception 'FALLO 13e: anon crea alimentos';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform count(*) from public.food_entries;
+    raise exception 'FALLO 13f: anon lee registros de comida';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+do $$ begin
+  assert (select count(*) from public.foods where owner_id is null and category = 'vegetables') >= 25,
+    'FALLO 13g: faltan los vegetales base de 0010';
+  assert (select count(*) from (select lower(name) from public.foods where owner_id is null group by 1 having count(*) > 1) d) = 0,
+    'FALLO 13h: alimentos base duplicados';
+end $$;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

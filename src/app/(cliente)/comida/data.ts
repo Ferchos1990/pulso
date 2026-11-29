@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/logic/dates";
+import { isFoodCategory, type FoodCategory } from "@/lib/logic/nutrition";
 import type { DayData, EntryMeal, Goals, Mark, Meal, MealPlan, MealPlanTarget } from "@/lib/logic/nutrition";
+import { getBaseFoods, type BaseFoodRow } from "@/lib/catalog";
 import type { Database } from "@/lib/supabase/types";
 
 type DB = SupabaseClient<Database>;
@@ -98,6 +100,8 @@ export type EntryView = {
   protein: number;
   carbs: number;
   fat: number;
+  /** true mientras se guarda (cambio optimista en el navegador). */
+  pending?: boolean;
 };
 
 /** Lo anotado en un día, en orden de registro. */
@@ -180,6 +184,7 @@ export type FoodView = {
   carbs: number;
   fat: number;
   portion: number | null;
+  category: FoodCategory;
   mine: boolean;
   /** Veces que se ha usado en registros (solo alimentos propios, para «actualizar también»). */
   uses?: number;
@@ -191,12 +196,10 @@ export async function getFoodCatalog(
   userId: string,
   today: string,
 ): Promise<{ foods: FoodView[]; recentIds: string[] }> {
-  const [{ data: foods }, { data: recent }] = await Promise.all([
-    supabase
-      .from("foods")
-      .select("id, name, kcal, protein, carbs, fat, portion_g, owner_id")
-      .or(`owner_id.is.null,owner_id.eq.${userId}`)
-      .order("name"),
+  // Base: caché compartida del servidor (lib/catalog). Propios: con la sesión del usuario.
+  const [base, { data: own }, { data: recent }] = await Promise.all([
+    getBaseFoods(supabase),
+    supabase.from("foods").select("id, name, kcal, protein, carbs, fat, portion_g, category").eq("owner_id", userId).order("name"),
     supabase
       .from("food_entries")
       .select("food_id")
@@ -214,7 +217,7 @@ export async function getFoodCatalog(
     if (recentIds.length >= 8) break;
   }
 
-  const list: FoodView[] = (foods ?? []).map((f) => ({
+  const toView = (f: BaseFoodRow, mine: boolean): FoodView => ({
     id: f.id,
     name: f.name,
     kcal: Number(f.kcal),
@@ -222,8 +225,10 @@ export async function getFoodCatalog(
     carbs: Number(f.carbs),
     fat: Number(f.fat),
     portion: f.portion_g == null ? null : Number(f.portion_g),
-    mine: f.owner_id === userId,
-  }));
+    category: isFoodCategory(f.category) ? f.category : "other",
+    mine,
+  });
+  const list: FoodView[] = [...(own ?? []).map((f) => toView(f, true)), ...base.map((f) => toView(f, false))];
   // Propios primero, como en v1.
   list.sort((a, b) => Number(b.mine) - Number(a.mine) || a.name.localeCompare(b.name, "es"));
   return { foods: list, recentIds };

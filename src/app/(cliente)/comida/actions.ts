@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { madridToday } from "@/lib/logic/dates";
-import { macrosForGrams, MEALS, per100FromBase } from "@/lib/logic/nutrition";
+import { isFoodCategory, macrosForGrams, MEALS, per100FromBase } from "@/lib/logic/nutrition";
 import {
   addFoodEntrySchema,
   firstError,
@@ -25,7 +25,7 @@ const FUTURE = "No puedes anotar comidas de días que aún no han llegado.";
 const uuid = z.uuid();
 
 function done<T extends object>(extra?: T): ActionResult<T> {
-  revalidatePath("/comida");
+  revalidatePath("/", "layout");
   return { ok: true, ...(extra as T) };
 }
 
@@ -146,6 +146,7 @@ function foodRow(d: z.output<typeof foodSchema>) {
     fat: per.fat,
     // Sin ración indicada: si los valores eran para otra cantidad (p. ej. una taza), esa es la ración.
     portion_g: d.portion || (d.base !== 100 ? d.base : null),
+    category: d.category,
   };
 }
 
@@ -157,6 +158,7 @@ function toFoodView(f: {
   carbs: number;
   fat: number;
   portion_g: number | null;
+  category: string;
 }): FoodView {
   return {
     id: f.id,
@@ -166,6 +168,7 @@ function toFoodView(f: {
     carbs: Number(f.carbs),
     fat: Number(f.fat),
     portion: f.portion_g == null ? null : Number(f.portion_g),
+    category: isFoodCategory(f.category) ? f.category : "other",
     mine: true,
   };
 }
@@ -177,7 +180,7 @@ export async function createFood(input: unknown): Promise<ActionResult<{ food: F
   const { data, error } = await supabase
     .from("foods")
     .insert({ ...foodRow(parsed.data), owner_id: userId, source: "user" })
-    .select("id, name, kcal, protein, carbs, fat, portion_g")
+    .select("id, name, kcal, protein, carbs, fat, portion_g, category")
     .single();
   if (error || !data) return { ok: false, error: "No hemos podido crear el alimento. Inténtalo de nuevo." };
   return { ok: true, food: toFoodView(data) };
@@ -197,7 +200,7 @@ export async function updateFood(
     .update(foodRow(parsed.data))
     .eq("id", id)
     .eq("owner_id", userId)
-    .select("id, name, kcal, protein, carbs, fat, portion_g")
+    .select("id, name, kcal, protein, carbs, fat, portion_g, category")
     .maybeSingle();
   if (error || !data) return { ok: false, error: "No hemos podido guardar el alimento." };
   const food = toFoodView(data);
@@ -222,7 +225,7 @@ export async function updateFood(
       if (!upErr) updated++;
     }
   }
-  revalidatePath("/comida");
+  revalidatePath("/", "layout");
   return { ok: true, food, updated };
 }
 
@@ -247,7 +250,7 @@ export async function saveGoals(input: unknown): Promise<ActionResult> {
     .from("nutrition_goals")
     .upsert({ user_id: userId, ...parsed.data, updated_by: userId, updated_at: new Date().toISOString() });
   if (error) return { ok: false, error: GENERIC };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return done();
 }
 
@@ -293,7 +296,7 @@ export async function saveMealPlan(input: unknown): Promise<ActionResult> {
     { onConflict: "plan_id,meal" },
   );
   if (error) return { ok: false, error: GENERIC };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return done();
 }
 
@@ -306,6 +309,6 @@ export async function clearMealPlan(): Promise<ActionResult> {
     .eq("client_id", userId)
     .eq("active", true);
   if (error) return { ok: false, error: GENERIC };
-  revalidatePath("/ajustes");
+  revalidatePath("/", "layout");
   return done();
 }

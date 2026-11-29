@@ -16,6 +16,7 @@ import { ProModeSummary } from "./profesional/summary";
 import { MyProfessionals } from "./profesionales/my-professionals";
 import { GoalsForm, MealPlanEditor } from "./nutrition-settings";
 import { TrainingSettingsForm } from "./training-settings";
+import { BlockSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -25,37 +26,37 @@ export default function AjustesPage() {
       <PageHeader title="Ajustes" />
       <div className="flex flex-col gap-4">
         <Section title="Perfil">
-          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <Profile />
           </Suspense>
         </Section>
 
         <Section title="Objetivos diarios" id="objetivos">
-          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <Goals />
           </Suspense>
         </Section>
 
         <Section title="Plan por comidas" id="plan">
-          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <Plan />
           </Suspense>
         </Section>
 
         <Section title="Entrenamiento" id="entrenamiento">
-          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <Training />
           </Suspense>
         </Section>
 
         <Section title="Mis profesionales" id="profesionales">
-          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <MyProfessionals />
           </Suspense>
         </Section>
 
         <Section title="Modo profesional" id="modo-profesional">
-          <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+          <Suspense fallback={<BlockSkeleton />}>
             <ProModeSummary />
           </Suspense>
         </Section>
