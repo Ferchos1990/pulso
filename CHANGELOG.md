@@ -3,6 +3,12 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Usuarios de prueba reales en pulso-dev — 29-11-2026
+- Revisadas la **tanda 4** y el **GPS**: todos los puntos pedidos ya estaban hechos y fusionados (PR #17 y #18); no faltaba nada.
+- **CLAUDE.md:** nueva sección «Datos de prueba en pulso-dev». pulso-dev tiene usuarios de prueba reales: nunca `supabase db reset`, nunca borrar usuarios ni datos ajenos, tests solo con emails que empiezan por `test+` y borrados al terminar.
+- **Tests:** los usuarios de Playwright se crean con `test+e2e-…@example.com` (helper `testEmail()`), y `deleteTestUser` se niega a borrar cualquier usuario cuyo email no empiece por `test+`. `rls_checks.sql` usa `test+…@test.local` (dentro de una transacción que se deshace).
+- Docs: ROADMAP y arquitectura actualizados. Sin cambios de esquema (12 migraciones, todas aplicadas).
+
 ## GPS de vuelta en Actividad — 29-11-2026
 - **La grabación con GPS vuelve a ser la opción principal** en Actividad («Empezar con GPS»); el registro manual queda como alternativa («Sin GPS»). Sustituye al punto «GPS oculto en la web» de la tanda 4 (se elimina `GPS_ON_WEB`).
 - **Aviso antes de grabar:** «Mantén Pulso abierto y la pantalla encendida mientras grabas; si bloqueas el iPhone se pausa el GPS». Hay que pulsar «Empezar a grabar».

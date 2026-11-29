@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { randomUUID } from "node:crypto";
 import { LEGAL_VERSION } from "../src/lib/legal";
 import {
   createTestUser,
@@ -10,6 +9,7 @@ import {
   getTermsAcceptance,
   hasSupabase,
   logIn,
+  testEmail,
   type TestUser,
 } from "./helpers/users";
 
@@ -31,7 +31,7 @@ test("el registro valida contraseña de 10 caracteres y la casilla de mayor de e
   await expect(adult).not.toBeChecked();
 
   await page.getByLabel("Nombre").fill("Ana");
-  await page.getByLabel("Email").fill("ana@example.com");
+  await page.getByLabel("Email").fill("test+ana@example.com");
   await page.getByLabel("Contraseña").fill("corta");
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
@@ -40,12 +40,12 @@ test("el registro valida contraseña de 10 caracteres y la casilla de mayor de e
   await expect(page.getByText("Debes aceptar las condiciones de uso y la política de privacidad.")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /acepto las Condiciones de uso/ })).not.toBeChecked();
   // Conserva el email escrito tras el error.
-  await expect(page.getByLabel("Email")).toHaveValue("ana@example.com");
+  await expect(page.getByLabel("Email")).toHaveValue("test+ana@example.com");
   await expect(page).toHaveURL(/\/registro$/);
 });
 
 test("el registro entra directamente en /hoy y guarda nombre y mayoría de edad", async ({ page }) => {
-  const email = `e2e-${randomUUID().slice(0, 8)}@example.com`;
+  const email = testEmail();
   try {
     await page.goto("/registro");
     await page.getByLabel("Nombre").fill("Registro E2E");

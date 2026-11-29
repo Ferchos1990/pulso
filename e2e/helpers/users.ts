@@ -5,6 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 /**
  * Usuarios de prueba en pulso-dev (datos ficticios). Usa la clave secreta:
  * esto es un script de administración que solo corre en tu ordenador o en CI.
+ *
+ * pulso-dev tiene usuarios reales de prueba (conocidos de Fernando): los tests solo crean y
+ * borran usuarios cuyo email empieza por "test+", y deleteTestUser se niega a borrar cualquier otro.
  */
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -17,11 +20,18 @@ export const hasSupabase = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
 );
 
+export const TEST_EMAIL_PREFIX = "test+";
+
+/** Email único para un usuario de prueba: siempre empieza por "test+". */
+export function testEmail(): string {
+  return `${TEST_EMAIL_PREFIX}e2e-${randomUUID().slice(0, 8)}@example.com`;
+}
+
 export type TestUser = { id: string; email: string; password: string; name: string };
 
 /** Crea un usuario ya confirmado (sin enviar emails). */
 export async function createTestUser(name = "Prueba E2E"): Promise<TestUser> {
-  const email = `e2e-${randomUUID().slice(0, 8)}@example.com`;
+  const email = testEmail();
   const password = randomBytes(12).toString("base64url");
   const { data, error } = await admin().auth.admin.createUser({
     email,
@@ -33,8 +43,16 @@ export async function createTestUser(name = "Prueba E2E"): Promise<TestUser> {
   return { id: data.user.id, email, password, name };
 }
 
+/** Borra un usuario de prueba. Solo si su email empieza por "test+": nunca toca usuarios reales. */
 export async function deleteTestUser(id: string) {
-  await admin().auth.admin.deleteUser(id);
+  const db = admin();
+  const { data } = await db.auth.admin.getUserById(id);
+  const email = data.user?.email ?? "";
+  if (!data.user) return;
+  if (!email.startsWith(TEST_EMAIL_PREFIX)) {
+    throw new Error(`Me niego a borrar un usuario que no es de prueba (${id})`);
+  }
+  await db.auth.admin.deleteUser(id);
 }
 
 export async function findUserIdByEmail(email: string): Promise<string | null> {

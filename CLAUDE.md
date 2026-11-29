@@ -123,7 +123,20 @@ Rendimiento: `PERF=1 npx playwright test e2e/velocidad.spec.ts --project=iphone`
 - Al terminar: resume cambios, cómo probarlos y qué debe hacer Fernando (por ejemplo, aplicar una migración).
 - Si cambias el esquema, regenera los tipos y actualiza `docs/03-modelo-de-datos.md`.
 - Mantén al día `CHANGELOG.md` (qué se hizo), `docs/ROADMAP.md` (estado y pendientes; apunta ahí lo que quede pendiente) y `docs/PRUEBAS.md` si cambia lo que hay que probar.
-- Mientras no exista `pulso-prod`, `main` se publica conectado a pulso-dev: no metas datos de terceros.
+- Mientras no exista `pulso-prod`, `main` se publica conectado a pulso-dev (ver «Datos de prueba en pulso-dev»).
+
+## Datos de prueba en pulso-dev (no negociable)
+
+pulso-dev tiene ahora **usuarios de prueba reales** (conocidos de Fernando) con sus propios datos.
+Trátalos como datos de producción:
+
+- **Nunca** reinicies la base de datos (`supabase db reset`, ni `--linked` ni `--remote`), ni la vacíes con `truncate` o `delete` masivos.
+- **Nunca** borres usuarios ni datos que no hayas creado tú en esa misma tarea.
+- En los tests (Playwright, scripts, SQL) usa **siempre emails que empiecen por `test+`**
+  (helper `testEmail()` de `e2e/helpers/users.ts`) y **bórralos al terminar**. `deleteTestUser`
+  se niega a borrar un usuario cuyo email no empiece por `test+`.
+- `supabase/tests/rls_checks.sql` crea sus usuarios `test+…@test.local` dentro de una transacción que se deshace.
+- No consultes ni copies los datos de esos usuarios salvo que Fernando lo pida para resolver un problema concreto.
 
 ## Definición de "hecho"
 
