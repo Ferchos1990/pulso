@@ -17,6 +17,9 @@ import {
   mealTarget,
   normalizeName,
   filterFoods,
+  DEFICIT_TOO_LOW,
+  goalRuleText,
+  isGoalType,
   isFoodCategory,
   per100FromBase,
   per100FromEntry,
@@ -373,5 +376,92 @@ describe("filtro de alimentos por categoría", () => {
   it("valida las categorías", () => {
     expect(isFoodCategory("fats")).toBe(true);
     expect(isFoodCategory("snacks")).toBe(false);
+  });
+});
+
+describe("tipo de objetivo: déficit, mantenimiento y superávit", () => {
+  const deficit: Goals = { ...goals, goalType: "deficit" };
+  const surplus: Goals = { ...goals, goalType: "surplus" };
+  const maintenance: Goals = { ...goals, goalType: "maintenance" };
+  const tg = mealTarget("lunch", goals); // 800 kcal, mín. 42 g
+  /** Día con kcal repartidas 20/40/40 y proteína suficiente. */
+  const dayOf = (kcal: number): DayData => ({
+    entries: [e("breakfast", kcal * 0.2, 30), e("lunch", kcal * 0.4, 60), e("dinner", kcal * 0.4, 60)],
+    marks: {},
+  });
+
+  it("sin tipo se evalúa como mantenimiento", () => {
+    expect(evaluateDay(dayOf(1700), goals).status).toBe(evaluateDay(dayOf(1700), maintenance).status);
+    expect(evaluateDay(dayOf(1500), goals).status).toBe("no");
+    expect(evaluateDay(dayOf(2200), maintenance).status).toBe("ok");
+  });
+
+  it("déficit · toma: cumple hasta +5 % y comer menos hasta el 60 %", () => {
+    expect(evaluateMeal([e("lunch", 840, 50)], tg, null, "deficit").status).toBe("ok"); // 105 %
+    expect(evaluateMeal([e("lunch", 850, 50)], tg, null, "deficit")).toMatchObject({ status: "no", why: "Te pasaste 50 kcal" });
+    expect(evaluateMeal([e("lunch", 480, 50)], tg, null, "deficit").status).toBe("ok"); // 60 %
+    expect(evaluateMeal([e("lunch", 470, 50)], tg, null, "deficit")).toMatchObject({ status: "no", why: DEFICIT_TOO_LOW });
+  });
+  it("déficit · día: cumple hasta +5 % y hasta el 75 %; por debajo, motivo de recuperación", () => {
+    expect(evaluateDay(dayOf(2100), deficit).status).toBe("ok");
+    expect(evaluateDay(dayOf(2150), deficit)).toMatchObject({ status: "no", why: "+150 kcal sobre el objetivo diario" });
+    expect(evaluateDay(dayOf(1500), deficit).status).toBe("ok"); // 75 %
+    const low = evaluateDay(dayOf(1400), deficit);
+    expect(low.status).toBe("no");
+    expect(low.why).toContain(DEFICIT_TOO_LOW);
+  });
+
+  it("superávit · toma: cumple del 95 % al 120 %; quedarse corto no cumple", () => {
+    expect(evaluateMeal([e("lunch", 760, 50)], tg, null, "surplus").status).toBe("ok"); // 95 %
+    expect(evaluateMeal([e("lunch", 960, 50)], tg, null, "surplus").status).toBe("ok"); // 120 %
+    expect(evaluateMeal([e("lunch", 970, 50)], tg, null, "surplus").status).toBe("no");
+    expect(evaluateMeal([e("lunch", 750, 50)], tg, null, "surplus")).toMatchObject({
+      status: "no",
+      why: "Te quedaste corto: 750 de 800 kcal",
+    });
+  });
+  it("superávit · día: cumple del 95 % al 120 %", () => {
+    expect(evaluateDay(dayOf(1900), surplus).status).toBe("ok");
+    expect(evaluateDay(dayOf(2400), surplus).status).toBe("ok");
+    expect(evaluateDay(dayOf(1850), surplus)).toMatchObject({ status: "no", why: "150 kcal por debajo del objetivo diario" });
+    expect(evaluateDay(dayOf(2500), surplus).status).toBe("no");
+  });
+
+  it("la proteína mínima sigue siendo obligatoria en todos los tipos", () => {
+    for (const t of ["deficit", "maintenance", "surplus"] as const) {
+      expect(evaluateMeal([e("lunch", 800, 10)], tg, null, t).why).toBe("Falta proteína: 10 g de 42 g mínimo");
+      const d = evaluateDay(
+        { entries: [e("breakfast", 400, 20), e("lunch", 800, 50), e("dinner", 800, 50)], marks: {} },
+        { ...goals, goalType: t },
+      );
+      expect(d).toMatchObject({ status: "no", why: "Proteína del día: 120 de 150 g" });
+    }
+  });
+
+  it("la compensación entre tomas del mismo día se mantiene", () => {
+    // Superávit: desayuno corto (300 de 400) compensado por una cena alta dentro del 120 % del día.
+    const d = evaluateDay(
+      { entries: [e("breakfast", 300, 30), e("lunch", 800, 60), e("dinner", 1000, 60)], marks: {} },
+      surplus,
+    );
+    expect(d.status).toBe("ok");
+    expect(d.meals.breakfast.status).toBe("comp");
+    expect(d.meals.dinner.status).toBe("comp");
+    // Déficit: comida muy corta compensada en el día (1650 kcal ≥ 75 %).
+    const df = evaluateDay(
+      { entries: [e("breakfast", 400, 30), e("lunch", 400, 60), e("dinner", 850, 60)], marks: {} },
+      deficit,
+    );
+    expect(df.status).toBe("ok");
+    expect(df.meals.lunch.status).toBe("comp");
+    expect(df.meals.lunch.why).toBe(`${DEFICIT_TOO_LOW}, compensado en el día`);
+  });
+
+  it("validación y textos de la regla", () => {
+    expect(isGoalType("deficit")).toBe(true);
+    expect(isGoalType("bulk")).toBe(false);
+    expect(goalRuleText("deficit").day).toContain("75 %");
+    expect(goalRuleText("surplus").meal).toContain("120 %");
+    expect(goalRuleText("maintenance").day).toContain("80 %");
   });
 });

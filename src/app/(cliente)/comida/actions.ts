@@ -10,6 +10,7 @@ import {
   addFoodEntrySchema,
   firstError,
   foodSchema,
+  goalsRow,
   goalsSchema,
   markSchema,
   mealPlanSchema,
@@ -248,7 +249,7 @@ export async function saveGoals(input: unknown): Promise<ActionResult> {
   const { supabase, userId } = await requireUser();
   const { error } = await supabase
     .from("nutrition_goals")
-    .upsert({ user_id: userId, ...parsed.data, updated_by: userId, updated_at: new Date().toISOString() });
+    .upsert({ user_id: userId, ...goalsRow(parsed.data), updated_by: userId, updated_at: new Date().toISOString() });
   if (error) return { ok: false, error: GENERIC };
   revalidatePath("/", "layout");
   return done();

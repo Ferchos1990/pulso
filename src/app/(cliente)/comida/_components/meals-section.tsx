@@ -6,15 +6,18 @@ import { FormMessage } from "@/components/form/form-message";
 import { Sheet } from "@/components/sheet";
 import {
   MARK_LABEL,
+  GOAL_TYPE_LABEL,
+  goalRuleText,
+  goalTypeOf,
+  KCAL_RANGES,
   MARKS,
-  MEAL_KCAL_MAX,
-  MEAL_KCAL_MIN,
   MEAL_LABEL,
   MEALS,
   macrosForGrams,
   per100FromEntry,
   type DayEval,
   type EntryMeal,
+  type GoalType,
   type Mark,
   type Meal,
 } from "@/lib/logic/nutrition";
@@ -56,7 +59,7 @@ export function MealsSection({
 }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [pickerMeal, setPickerMeal] = useState<Meal>(defaultMeal);
-  const { entries, evalDay, error, run } = useDay();
+  const { entries, evalDay, goals, error, run } = useDay();
 
   const hasSnack = entries.some((e) => e.meal === "snack");
   const cards: EntryMeal[] = hasSnack ? [...MEALS, "snack"] : [...MEALS];
@@ -171,7 +174,7 @@ export function MealsSection({
         onClose={() => setSheet(null)}
         title={sheet?.kind === "plan" ? `${MEAL_LABEL[sheet.meal]} · ${plan?.name ?? "tu plan"}` : "Plan"}
       >
-        {sheet?.kind === "plan" ? <PlanInfo ev={evalDay.meals[sheet.meal]} plan={plan} meal={sheet.meal} /> : null}
+        {sheet?.kind === "plan" ? <PlanInfo ev={evalDay.meals[sheet.meal]} plan={plan} meal={sheet.meal} goalType={goalTypeOf(goals)} /> : null}
       </Sheet>
     </>
   );
@@ -194,7 +197,8 @@ function MealVerdict({
   const color = mealStatusColor(ev.status);
   const label = ev.status ? MEAL_STATUS_LABEL[ev.status] : "Sin registrar";
   const detail = ev.mark ? "marcado a mano" : ev.auto ? ev.why : "Anota lo que comes y se calcula solo";
-  const max = tg.kcal * MEAL_KCAL_MAX;
+  // Escala de la barra: hasta el 120 % del objetivo (el máximo de cualquier tipo de objetivo).
+  const max = tg.kcal * KCAL_RANGES.surplus.meal.max;
   return (
     <>
       <p className="mt-0.5 text-sm text-muted-foreground">
@@ -242,8 +246,20 @@ function MealVerdict({
   );
 }
 
-function PlanInfo({ ev, plan, meal }: { ev: DayEval["meals"][Meal]; plan: PlanView | null; meal: Meal }) {
+function PlanInfo({
+  ev,
+  plan,
+  meal,
+  goalType,
+}: {
+  ev: DayEval["meals"][Meal];
+  plan: PlanView | null;
+  meal: Meal;
+  goalType: GoalType;
+}) {
   const tg = ev.target;
+  const range = KCAL_RANGES[goalType].meal;
+  const rule = goalRuleText(goalType);
   const p = plan?.meals[meal];
   return (
     <div className="flex flex-col gap-3">
@@ -258,8 +274,16 @@ function PlanInfo({ ev, plan, meal }: { ev: DayEval["meals"][Meal]; plan: PlanVi
           {tg.kcal} kcal · P {tg.protein} · H {tg.carbs} · G {tg.fat} g
         </div>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Cuenta como cumplida entre {Math.round(tg.kcal * MEAL_KCAL_MIN)} y {Math.round(tg.kcal * MEAL_KCAL_MAX)} kcal y
+          Cuenta como cumplida entre {Math.round(tg.kcal * range.min)} y {Math.round(tg.kcal * range.max)} kcal y
           con al menos {tg.proteinMin} g de proteína.{tg.auto ? " Calculado repartiendo tu objetivo diario." : ""}
+        </p>
+      </div>
+      <div className="rounded-xl border border-food/30 bg-food/10 p-3">
+        <b>Tipo de objetivo: {GOAL_TYPE_LABEL[goalType]}</b>
+        <p className="mt-1 text-sm text-muted-foreground">{rule.meal}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{rule.day}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Si una toma no cumple sola pero el día sí, cuenta como compensada.
         </p>
       </div>
       {p?.items.length ? (

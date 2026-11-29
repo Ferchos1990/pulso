@@ -50,7 +50,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | `foods` | Alimentos base y propios, valores por 100 g. `category` (0010): `protein`, `carbs_legumes`, `vegetables`, `fruits`, `dairy`, `fats`, `other` (por defecto). 95 base (45 iniciales + 50 de USDA FoodData Central, con «crudo/cocido» en el nombre). Los base se pueden leer sin sesión (rol `anon`, sin `source` ni `created_at`; migración 0009) para cachearlos en el servidor |
 | `food_entries` | Lo que se come cada día en cada toma (`breakfast`, `lunch`, `dinner`; `snack` solo para datos antiguos) |
 | `meal_marks` | Marca manual de una toma: `ok`, `no`, `free` (comida libre), `fast` (ayuno). Manda sobre el cálculo automático |
-| `nutrition_goals` | Objetivo diario de kcal y macros |
+| `nutrition_goals` | Objetivo diario de kcal y macros y tipo de objetivo `goal_type` (`deficit`, `maintenance` por defecto, `surplus`; migración 0011) |
 | `meal_plans` + `meal_plan_items` | Plan por comidas: objetivo de cada toma, mínimo de proteína, opciones y notas. Un plan activo por cliente |
 
 **Notas de uso (H4 · Comida):**

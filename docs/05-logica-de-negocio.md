@@ -40,19 +40,30 @@ Con las series de la última sesión del ejercicio y el rango objetivo `lo-hi`:
 - Si el usuario (o su profesional) tiene un plan por comidas activo, se usan sus valores.
 - Si no: reparto del objetivo diario 20 % desayuno · 40 % comida · 40 % cena; mínimo de proteína = 70 % de la proteína de la toma.
 
+### Tipo de objetivo (`nutrition_goals.goal_type`, `KCAL_RANGES`)
+El objetivo diario tiene un tipo: **Mantenimiento** (por defecto), **Déficit** o **Superávit**. Lo cambia el cliente en Ajustes o el profesional con permiso `assign_nutrition`. El tipo fija los márgenes de kcal (fracción del objetivo) dentro de los que una toma o el día cumplen:
+
+| Tipo | Toma cumple | Día cumple | Por debajo del mínimo |
+|---|---|---|---|
+| Mantenimiento | 70 %–115 % | 80 %–110 % | "Te quedaste corto" / "X kcal por debajo" |
+| Déficit | 60 %–105 % | 75 %–105 % | "Demasiado por debajo del objetivo: comer muy poco frena la recuperación" |
+| Superávit | 95 %–120 % | 95 %–120 % | "Te quedaste corto" / "X kcal por debajo" (quedarse corto no cumple) |
+
+En todos los tipos la proteína mínima sigue siendo obligatoria y la compensación entre tomas del mismo día se mantiene. Sin tipo (datos antiguos) se evalúa como mantenimiento. La regla se explica al usuario en «Ver plan» (`goalRuleText`).
+
 ### Evaluación automática de una toma (`mealRaw`)
-Con las kcal y la proteína anotadas en la toma:
-- kcal > 115 % del objetivo → **no cumple** ("Te pasaste X kcal").
+Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre paréntesis, mantenimiento):
+- kcal > máximo (115 %) del objetivo → **no cumple** ("Te pasaste X kcal").
 - proteína < mínimo → **no cumple** ("Falta proteína").
-- kcal < 70 % del objetivo → **no cumple** ("Te quedaste corto").
+- kcal < mínimo (70 %) del objetivo → **no cumple** ("Te quedaste corto"; en déficit, "Demasiado por debajo del objetivo…").
 - En otro caso → **cumple**.
 - La marca manual (`ok`, `no`, `free`, `fast`) manda sobre el cálculo.
 
 ### Objetivo diario y compensación (`dayEval`)
 - El día está **completo** cuando las tres tomas tienen alimentos o marca manual. Si no, está "en curso".
 - Si alguna toma es libre → día "con comida libre".
-- kcal > 110 % del objetivo diario → fuera.
-- kcal < 80 % → fuera, salvo que haya algún ayuno.
+- kcal > máximo del día (110 % en mantenimiento) → fuera.
+- kcal < mínimo del día (80 % en mantenimiento) → fuera, salvo que haya algún ayuno.
 - proteína < 85 % del objetivo → fuera.
 - En otro caso → dentro.
 - **Compensación:** si el día está dentro, toda toma que no cumplía por sí sola (sin marca manual) pasa a **compensada** y cuenta como cumplida.
@@ -68,7 +79,7 @@ Con las kcal y la proteína anotadas en la toma:
 - Balance de kcal = Σ (kcal del día − objetivo) solo en días completos.
 - Media diaria de kcal y macros de los días con registros.
 - Gráfico: kcal por día (semana, mes) o media mensual (año) con línea del objetivo y colores dentro / fuera / libre / incompleto.
-- **Semana actual:** kcal que quedan para cerrar la semana en objetivo = objetivo × (días completos pasados + días restantes) − kcal de días completos − kcal de hoy si aún no está completo; dividido entre los días restantes (hoy incluido si no está completo). Si la media resultante < 80 % del objetivo, avisar "compensa poco a poco".
+- **Semana actual:** kcal que quedan para cerrar la semana en objetivo = objetivo × (días completos pasados + días restantes) − kcal de días completos − kcal de hoy si aún no está completo; dividido entre los días restantes (hoy incluido si no está completo). Si la media resultante < mínimo diario del tipo de objetivo (80 % en mantenimiento), avisar "compensa poco a poco". En el gráfico del año, un mes está fuera si su media supera el máximo diario del tipo.
 
 ## Cuerpo
 - Recordatorios independientes para peso y medidas: semanal (toca si el último registro es anterior al lunes de esta semana) o mensual (anterior al día 1 del mes).
