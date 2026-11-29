@@ -103,7 +103,7 @@ test.describe("con un usuario de prueba", () => {
     user = await createTestUser();
   });
   test.afterEach(async () => {
-    await deleteTestUser(user.id);
+    await deleteTestUser(user?.id);
   });
 
   test("registrarse con un email ya usado muestra un error en español", async ({ page }) => {

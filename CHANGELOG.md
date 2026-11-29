@@ -3,6 +3,11 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Limpieza de usuarios de los tests — 29-11-2026
+- **Borrados 15 usuarios** que habían dejado los tests de Entrenar en pulso-dev («Entrenar E2E», `e2e-…@example.com`), con todos sus datos (15 rutinas y 2 entrenos, en cascada). Solo emails `@example.com`; ningún otro usuario tocado. No tenían vínculos, notas ni invitaciones con otros usuarios.
+- **Tests:** todos los usuarios de prueba son `test+…@example.com` y llevan la marca de su ejecución. Limpieza en tres capas: `afterEach` en cada spec (sin fallar si el usuario no llegó a crearse), `e2e/global-teardown.ts` al terminar (borra todos los de la ejecución aunque fallen tests) y `e2e/global-setup.ts` al empezar (borra los de ejecuciones cortadas hace más de 2 h). `deleteTestUser` se niega a borrar cualquier email que no sea `test+…@example.com`. Comprobado con un test que falla a propósito.
+- **CLAUDE.md:** regla de borrar siempre los usuarios de prueba, también si el test falla.
+
 ## Usuarios de prueba reales en pulso-dev — 29-11-2026
 - Revisadas la **tanda 4** y el **GPS**: todos los puntos pedidos ya estaban hechos y fusionados (PR #17 y #18); no faltaba nada.
 - **CLAUDE.md:** nueva sección «Datos de prueba en pulso-dev». pulso-dev tiene usuarios de prueba reales: nunca `supabase db reset`, nunca borrar usuarios ni datos ajenos, tests solo con emails que empiezan por `test+` y borrados al terminar.

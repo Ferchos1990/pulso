@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await logIn(page, user);
 });
 test.afterEach(async () => {
-  await deleteTestUser(user.id);
+  await deleteTestUser(user?.id);
 });
 
 test("Hoy muestra kcal, accesos, semana y calendario; el día abre «entreno pasado» en Entrenar", async ({ page }) => {

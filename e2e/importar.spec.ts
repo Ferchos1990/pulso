@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/ajustes#importar");
 });
 test.afterEach(async () => {
-  await deleteTestUser(user.id);
+  await deleteTestUser(user?.id);
 });
 
 test("muestra el resumen del archivo sin importar nada", async ({ page }) => {

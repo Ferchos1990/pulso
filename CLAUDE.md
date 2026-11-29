@@ -132,9 +132,13 @@ Trátalos como datos de producción:
 
 - **Nunca** reinicies la base de datos (`supabase db reset`, ni `--linked` ni `--remote`), ni la vacíes con `truncate` o `delete` masivos.
 - **Nunca** borres usuarios ni datos que no hayas creado tú en esa misma tarea.
-- En los tests (Playwright, scripts, SQL) usa **siempre emails que empiecen por `test+`**
-  (helper `testEmail()` de `e2e/helpers/users.ts`) y **bórralos al terminar**. `deleteTestUser`
-  se niega a borrar un usuario cuyo email no empiece por `test+`.
+- En los tests (Playwright, scripts, SQL) usa **siempre emails `test+…@example.com`**
+  (`createTestUser()` / `testEmail()` de `e2e/helpers/users.ts`) y **borra siempre sus usuarios al
+  terminar, también si el test falla**: nunca crees un usuario fuera de esos helpers, y bórralo en
+  `afterEach` o en un `finally`. Además `e2e/global-teardown.ts` borra al final todos los usuarios de
+  la ejecución y `e2e/global-setup.ts` los que dejaran ejecuciones cortadas. `deleteTestUser` se
+  niega a borrar un usuario cuyo email no sea `test+…@example.com`.
+- Después de lanzar tests e2e, comprueba que no queda ningún usuario `test+…@example.com` en pulso-dev.
 - `supabase/tests/rls_checks.sql` crea sus usuarios `test+…@test.local` dentro de una transacción que se deshace.
 - No consultes ni copies los datos de esos usuarios salvo que Fernando lo pida para resolver un problema concreto.
 

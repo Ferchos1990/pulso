@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await logIn(page, user);
 });
 test.afterEach(async () => {
-  await deleteTestUser(user.id);
+  await deleteTestUser(user?.id);
 });
 
 test("registra peso y medidas con pliegues, el aviso desaparece, edita y borra", async ({ page }) => {
