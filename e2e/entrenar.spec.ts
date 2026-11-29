@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await logIn(page, user);
 });
 test.afterEach(async () => {
-  await deleteTestUser(user.id);
+  await deleteTestUser(user?.id);
 });
 
 async function pickExercise(page: Page, search: string, name: string) {

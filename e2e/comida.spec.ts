@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await logIn(page, user);
 });
 test.afterEach(async () => {
-  await deleteTestUser(user.id);
+  await deleteTestUser(user?.id);
 });
 
 test("anota un día: buscador, añadido rápido, alimento propio, marcas, editar y quitar", async ({ page }) => {

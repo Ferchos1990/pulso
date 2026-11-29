@@ -7,7 +7,11 @@ import { createClient } from "@supabase/supabase-js";
  * esto es un script de administración que solo corre en tu ordenador o en CI.
  *
  * pulso-dev tiene usuarios reales de prueba (conocidos de Fernando): los tests solo crean y
- * borran usuarios cuyo email empieza por "test+", y deleteTestUser se niega a borrar cualquier otro.
+ * borran usuarios con email "test+…@example.com", y el borrado se niega a tocar cualquier otro.
+ *
+ * Limpieza en tres capas: cada spec borra su usuario en afterEach; global-teardown.ts borra al
+ * final todos los usuarios de esta ejecución (aunque fallen tests); global-setup.ts borra al
+ * empezar los que dejaran ejecuciones cortadas (Ctrl+C, cuelgues) hace más de 2 horas.
  */
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -21,15 +25,27 @@ export const hasSupabase = Boolean(
 );
 
 export const TEST_EMAIL_PREFIX = "test+";
+export const TEST_EMAIL_DOMAIN = "@example.com";
 
-/** Email único para un usuario de prueba: siempre empieza por "test+". */
+/** true solo para emails de usuarios de prueba: "test+…@example.com". */
+export function isTestEmail(email: string | null | undefined): boolean {
+  const e = (email ?? "").toLowerCase();
+  return e.startsWith(TEST_EMAIL_PREFIX) && e.endsWith(TEST_EMAIL_DOMAIN);
+}
+
+/** Email único para un usuario de prueba: siempre "test+…@example.com". */
 export function testEmail(): string {
-  return `${TEST_EMAIL_PREFIX}e2e-${randomUUID().slice(0, 8)}@example.com`;
+  return `${TEST_EMAIL_PREFIX}e2e-${randomUUID().slice(0, 8)}${TEST_EMAIL_DOMAIN}`;
+}
+
+/** Identificador de esta ejecución de Playwright (lo fija playwright.config.ts). */
+function runId(): string {
+  return process.env.PULSO_E2E_RUN ?? "sin-ejecucion";
 }
 
 export type TestUser = { id: string; email: string; password: string; name: string };
 
-/** Crea un usuario ya confirmado (sin enviar emails). */
+/** Crea un usuario ya confirmado (sin enviar emails), marcado con la ejecución actual. */
 export async function createTestUser(name = "Prueba E2E"): Promise<TestUser> {
   const email = testEmail();
   const password = randomBytes(12).toString("base64url");
@@ -37,22 +53,55 @@ export async function createTestUser(name = "Prueba E2E"): Promise<TestUser> {
     email,
     password,
     email_confirm: true,
-    user_metadata: { display_name: name, adult_confirmed: true },
+    user_metadata: { display_name: name, adult_confirmed: true, e2e_run: runId() },
   });
   if (error || !data.user) throw new Error(`No se pudo crear el usuario de prueba: ${error?.message}`);
   return { id: data.user.id, email, password, name };
 }
 
-/** Borra un usuario de prueba. Solo si su email empieza por "test+": nunca toca usuarios reales. */
-export async function deleteTestUser(id: string) {
+/** Borra un usuario de prueba y, en cascada, todos sus datos. Nunca toca usuarios reales. */
+export async function deleteTestUser(id: string | null | undefined) {
+  if (!id) return;
   const db = admin();
   const { data } = await db.auth.admin.getUserById(id);
-  const email = data.user?.email ?? "";
   if (!data.user) return;
-  if (!email.startsWith(TEST_EMAIL_PREFIX)) {
+  if (!isTestEmail(data.user.email)) {
     throw new Error(`Me niego a borrar un usuario que no es de prueba (${id})`);
   }
-  await db.auth.admin.deleteUser(id);
+  const { error } = await db.auth.admin.deleteUser(id);
+  if (error) throw new Error(`No se pudo borrar el usuario de prueba ${id}: ${error.message}`);
+}
+
+/** Todos los usuarios de prueba ("test+…@example.com") del proyecto. */
+async function listTestUsers() {
+  const db = admin();
+  const found: { id: string; created_at: string; run: string | null }[] = [];
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    for (const u of data.users) {
+      if (isTestEmail(u.email)) {
+        found.push({ id: u.id, created_at: u.created_at, run: (u.user_metadata?.e2e_run as string) ?? null });
+      }
+    }
+    if (data.users.length < 1000) break;
+  }
+  return found;
+}
+
+/**
+ * Borra usuarios de prueba: los de esta ejecución (`thisRun`) o los creados hace más de
+ * `olderThanMs` (ejecuciones cortadas). Devuelve cuántos ha borrado.
+ */
+export async function sweepTestUsers(opts: { thisRun?: boolean; olderThanMs?: number }): Promise<number> {
+  const now = Date.now();
+  const targets = (await listTestUsers()).filter(
+    (u) =>
+      (opts.thisRun && u.run === runId()) ||
+      (opts.olderThanMs !== undefined && now - new Date(u.created_at).getTime() > opts.olderThanMs),
+  );
+  for (const u of targets) await deleteTestUser(u.id);
+  return targets.length;
 }
 
 export async function findUserIdByEmail(email: string): Promise<string | null> {

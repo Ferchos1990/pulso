@@ -22,6 +22,7 @@
 | Tanda 4 | Comida rápida (opciones, repetir, escáner), media de 7 días, entreno sin cobertura, descargas, resumen semanal, sin pestaña Informes | ✅ Hecha | #17 |
 | GPS | GPS de vuelta como opción principal en Actividad, aviso previo, huecos por bloqueo, pantalla encendida | ✅ Hecha | #18 |
 | Datos de prueba | Reglas para los usuarios de prueba reales de pulso-dev; tests solo con emails `test+` | ✅ Hecha | #19 |
+| Limpieza e2e | Borrados 15 usuarios huérfanos de los tests; limpieza garantizada aunque fallen | ✅ Hecha | #20 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
 Comprobado el 29-11-2026 (tanda 4): las 12 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,

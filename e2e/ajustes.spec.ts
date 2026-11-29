@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/ajustes");
 });
 test.afterEach(async () => {
-  if (await userExists(user.id)) await deleteTestUser(user.id);
+  await deleteTestUser(user?.id);
 });
 
 test("cambia el nombre y se guarda en profiles", async ({ page }) => {
