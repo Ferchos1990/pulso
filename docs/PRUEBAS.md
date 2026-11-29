@@ -51,8 +51,12 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] **Descargar en Excel** abre la hoja de compartir y el archivo se abre bien.
 
 ### Actividad
-- [ ] **No** aparece «Empezar con GPS»: el botón principal es «Registrar …» y un texto dice que el GPS llegará con la app para iPhone.
-- [ ] Registro una actividad manual (p. ej. pádel) y otra de un día pasado.
+- [ ] El botón principal es **«Empezar con GPS»**; al lado, «Sin GPS» abre el registro manual.
+- [ ] Al pulsar «Empezar con GPS» sale el aviso «Mantén Pulso abierto y la pantalla encendida mientras grabas; si bloqueas el iPhone se pausa el GPS». «Cancelar» no empieza nada; «Empezar a grabar» abre la grabación.
+- [ ] Grabo un paseo corto en la calle: el mapa dibuja el recorrido, suben los km y la pantalla **no se apaga sola** (tampoco en pausa).
+- [ ] **Bloqueo:** a mitad de la grabación bloqueo el iPhone, camino 1–2 minutos y vuelvo a la app: aparece «GPS cortado durante …», el recorrido sigue en un tramo nuevo y los km **no** suben por lo andado con la pantalla bloqueada. «Entendido» cierra el aviso.
+- [ ] Pausar y reanudar: lo andado en pausa no suma distancia. «Terminar» guarda la actividad con su mapa.
+- [ ] Registro una actividad manual (p. ej. pádel) con «Sin GPS» y otra de un día pasado.
 - [ ] Las actividades antiguas con recorrido siguen mostrando su mapa.
 - [ ] Edito y borro una actividad; al editar se conserva el recorrido.
 - [ ] **Informes**: por deporte (sesiones, horas, km, kcal) y Excel.

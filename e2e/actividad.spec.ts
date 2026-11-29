@@ -23,10 +23,9 @@ function madridDay(offset = 0): string {
 test("registra una actividad de ayer a mano, aparece en Hoy, se edita y se borra", async ({ page }) => {
   await page.goto("/actividad");
   await page.getByRole("button", { name: "Bici" }).click();
-  // Tanda 4: en la web el registro manual es la opción principal (el GPS llegará con la app).
-  await expect(page.getByText(/La grabación del recorrido con GPS llegará con la app para iPhone/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Empezar con GPS" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Registrar bici" }).click();
+  // El GPS es la opción principal; el registro manual, la alternativa («Sin GPS»).
+  await expect(page.getByRole("button", { name: "Empezar con GPS" })).toBeVisible();
+  await page.getByRole("button", { name: "Sin GPS" }).click();
   const sheet = page.getByRole("dialog", { name: "Registrar actividad" });
   await expect(sheet.getByLabel("Deporte")).toHaveValue("bike");
   await sheet.getByLabel("Fecha").fill(madridDay(-1));
@@ -78,12 +77,11 @@ test("registra una actividad de ayer a mano, aparece en Hoy, se edita y se borra
   await page.getByRole("button", { name: "Borrar actividad" }).click();
   await page.getByRole("dialog", { name: "¿Borrar esta actividad?" }).getByRole("button", { name: "Borrar actividad" }).click();
   await expect(page).toHaveURL(/\/actividad$/);
-  await expect(page.getByText("Elige un deporte y pulsa «Registrar» para anotar tu primera actividad.")).toBeVisible();
+  await expect(page.getByText("Elige un deporte y pulsa «Empezar con GPS» (o «Sin GPS») para anotar tu primera actividad.")).toBeVisible();
 });
 
-// Tanda 4: la grabación con GPS está oculta en la web (GPS_ON_WEB = false). El código se conserva
-// y este test vuelve a servir cuando se active.
-test.skip("graba una salida con GPS, con pausa, y la guarda con su recorrido", async ({ page, context }) => {
+test("graba una salida con GPS, con pausa y un bloqueo, y la guarda con su recorrido", async ({ page, context }) => {
+  test.setTimeout(90_000);
   // Las cabeceras de seguridad (CSP) no deben bloquear nada: ni Supabase, ni el mapa, ni su worker.
   const cspViolations: string[] = [];
   page.on("console", (msg) => {
@@ -94,6 +92,10 @@ test.skip("graba una salida con GPS, con pausa, y la guarda con su recorrido", a
   await page.goto("/actividad");
   await page.getByRole("button", { name: "Correr" }).click();
   await page.getByRole("button", { name: "Empezar con GPS" }).click();
+  // Aviso breve antes de grabar
+  const notice = page.getByRole("dialog", { name: "Antes de empezar" });
+  await expect(notice.getByText(/Mantén Pulso abierto y la pantalla encendida mientras grabas/)).toBeVisible();
+  await notice.getByRole("button", { name: "Empezar a grabar" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Correr" })).toBeVisible();
   await expect(page.getByText(/GPS ±5 m/)).toBeVisible();
 
@@ -114,13 +116,31 @@ test.skip("graba una salida con GPS, con pausa, y la guarda con su recorrido", a
   await context.setGeolocation({ latitude: 41.3902, longitude: 2.17, accuracy: 5 });
   await page.waitForTimeout(1000);
 
+  // Bloqueo del iPhone (simulado ocultando la página 21 s): el salto de ~1 km no suma distancia.
+  const setVisibility = (state: "hidden" | "visible") =>
+    page.evaluate((st) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => st });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await setVisibility("hidden");
+  await context.setGeolocation({ latitude: 41.4, longitude: 2.17, accuracy: 5 });
+  await page.waitForTimeout(21_500);
+  await setVisibility("visible");
+  await expect(page.getByText(/GPS cortado durante/)).toBeVisible();
+  await context.setGeolocation({ latitude: 41.4001, longitude: 2.17, accuracy: 5 });
+  await page.waitForTimeout(1500);
+  await context.setGeolocation({ latitude: 41.4002, longitude: 2.17, accuracy: 5 });
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: "Entendido" }).click();
+  await expect(page.getByText(/GPS cortado durante/)).toHaveCount(0);
+
   await page.getByRole("button", { name: "Terminar" }).click();
   await expect(page).toHaveURL(/\/actividad\/[0-9a-f-]{36}\?nueva=1$/);
   await expect(page.getByText("Actividad guardada.")).toBeVisible();
   await expect(page.getByRole("group", { name: "Mapa del recorrido" })).toBeVisible();
   await expect(page.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
-  // 5 × ~11 m + ~11 m tras reanudar ≈ 0,07 km (sin el kilómetro del hueco)
-  await expect(page.getByText(/^0,0[6-7]$/)).toBeVisible();
+  // 5 × ~11 m + ~11 m tras reanudar + ~11 m tras el bloqueo ≈ 0,08 km (sin la pausa ni el hueco)
+  await expect(page.getByText(/^0,0[7-8]$/)).toBeVisible();
   // Espera a que el mapa haya pintado las teselas antes de revisar la consola.
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   await page.waitForTimeout(1500);

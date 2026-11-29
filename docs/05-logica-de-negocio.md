@@ -40,6 +40,7 @@ Con las series de la última sesión del ejercicio y el rango objetivo `lo-hi`:
 - Kcal estimadas = MET × peso corporal (último registro o 75 kg) × horas. MET: correr 9,8 · remo 7 · bici 7,5 · caminar 3,8 · vela 3 · pádel 6 · natación 7 · otro 5. Gimnasio: MET 5.
 - Ritmo: correr y caminar en min/km; remo en min/500 m; natación en min/100 m; bici, vela y otros en km/h.
 - GPS: descartar lecturas con precisión > 40 m, desplazamientos < 4 m y velocidades > 25 m/s. Al reanudar tras una pausa se empieza un segmento nuevo (no se suma la distancia del hueco).
+- **Huecos por bloqueo (nuevo, `detectGap` / `markGap`):** si, grabando sin pausa, la página no ha estado visible y en marcha durante más de 20 s (iPhone bloqueado, otra app o recarga de Safari), el siguiente punto empieza un segmento nuevo y **no se suma la distancia entre el último punto antes del hueco y el primero después**. El tiempo sigue contando. Se avisa al usuario («GPS cortado durante X»).
 - Recorrido dibujado como polilínea proyectada (equirectangular con corrección por coseno de la latitud). En v2 puede usarse un mapa (MapLibre + teselas con atribución) porque ya no hay restricciones de iframe.
 
 ## Nutrición y adherencia

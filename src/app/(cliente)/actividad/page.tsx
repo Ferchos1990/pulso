@@ -84,7 +84,7 @@ async function HomeScreen({
       </h2>
       {items.length === 0 ? (
         <p className={`${panelClass} text-muted-foreground`}>
-          Elige un deporte y pulsa «Registrar» para anotar tu primera actividad.
+          Elige un deporte y pulsa «Empezar con GPS» (o «Sin GPS») para anotar tu primera actividad.
         </p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
