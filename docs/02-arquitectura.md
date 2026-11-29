@@ -44,7 +44,7 @@ La app debe sentirse instantánea como Pulso v1. Piezas (medición en `e2e/veloc
 | Preview | `pulso-dev` | Despliegue de cada rama / pull request | Probar en el móvil antes de fusionar |
 | Producción (URL de Vercel) | `pulso-dev` | Rama `main` | Fernando y cuentas de prueba |
 
-Solo existe un proyecto de Supabase: `pulso-dev` (ref `kwcddvmgkjobkehcizug`, Irlanda eu-west-1). La CLI lo etiqueta "Pulso · production", pero es el de desarrollo. **No hay que meter datos de terceros** hasta tener `pulso-prod`.
+Solo existe un proyecto de Supabase: `pulso-dev` (ref `kwcddvmgkjobkehcizug`, Irlanda eu-west-1). La CLI lo etiqueta "Pulso · production", pero es el de desarrollo. Desde el 29-11-2026 tiene **usuarios de prueba reales** (conocidos de Fernando): se trata como producción. Nunca `supabase db reset`, nunca borrar usuarios ni datos que no haya creado la propia tarea, y los tests usan solo emails que empiezan por `test+` y los borran al terminar (ver `CLAUDE.md`).
 
 **Objetivo (entrega 8B, pendiente):**
 

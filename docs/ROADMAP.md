@@ -20,6 +20,8 @@
 | Tanda 2 | Tipo de objetivo (déficit/mantenimiento/superávit) y rediseño de Actividad | ✅ Hecha | #14 |
 | Tanda 3 | Tabla de Cuerpo, Excel, informes por sección y consolidado | ✅ Hecha | #15 |
 | Tanda 4 | Comida rápida (opciones, repetir, escáner), media de 7 días, entreno sin cobertura, descargas, resumen semanal, sin pestaña Informes | ✅ Hecha | #17 |
+| GPS | GPS de vuelta como opción principal en Actividad, aviso previo, huecos por bloqueo, pantalla encendida | ✅ Hecha | #18 |
+| Datos de prueba | Reglas para los usuarios de prueba reales de pulso-dev; tests solo con emails `test+` | ✅ Hecha | #19 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
 Comprobado el 29-11-2026 (tanda 4): las 12 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
@@ -27,7 +29,12 @@ lint, typecheck, 293 tests y build en verde.
 
 ## Pendientes
 
-### 1. Puesta en producción (entrega 8B) — antes de cualquier usuario real
+### 1. Puesta en producción (entrega 8B)
+
+> ⚠️ Desde el 29-11-2026 **pulso-dev ya tiene usuarios de prueba reales** (conocidos de Fernando).
+> Mientras no exista `pulso-prod`, pulso-dev se trata como producción: nunca `db reset`, nunca borrar
+> usuarios o datos ajenos, tests solo con emails `test+` (reglas en `CLAUDE.md`). Conviene adelantar
+> la creación de `pulso-prod`, la rotación de la clave secreta y la revisión legal (puntos 1 y 3).
 
 Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pasos exactos).
 
