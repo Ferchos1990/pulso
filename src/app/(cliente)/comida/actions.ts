@@ -4,16 +4,21 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
-import { madridToday } from "@/lib/logic/dates";
-import { isFoodCategory, macrosForGrams, MEALS, per100FromBase } from "@/lib/logic/nutrition";
+import { resolvePlanOptions } from "@/lib/meal-options-server";
+import { addDays, madridToday } from "@/lib/logic/dates";
+import { parseOptions } from "@/lib/logic/meal-options";
+import { isFoodCategory, macrosForGrams, MEAL_LABEL, MEALS, parseOffProduct, per100FromBase } from "@/lib/logic/nutrition";
 import {
   addFoodEntrySchema,
   firstError,
   foodSchema,
   goalsRow,
   goalsSchema,
+  barcodeSchema,
   markSchema,
   mealPlanSchema,
+  planOptionLogSchema,
+  repeatMealSchema,
   quickAddSchema,
   updateEntrySchema,
 } from "@/lib/validation/nutrition";
@@ -119,6 +124,156 @@ export async function deleteEntry(id: string): Promise<ActionResult> {
   return done();
 }
 
+// ─────────────────────────────────────────────
+// Comida rápida (tanda 4)
+// ─────────────────────────────────────────────
+
+type NewEntry = { name: string; food_id: string | null; grams: number; kcal: number; protein: number; carbs: number; fat: number };
+
+/** Inserta varias entradas en una toma. food_id solo si el usuario puede ver ese alimento. */
+async function insertEntries(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  userId: string,
+  day: string,
+  meal: string,
+  rows: NewEntry[],
+): Promise<boolean> {
+  const ids = [...new Set(rows.map((r) => r.food_id).filter((x): x is string => !!x))];
+  let visible = new Set<string>();
+  if (ids.length) {
+    const { data } = await supabase.from("foods").select("id").in("id", ids);
+    visible = new Set((data ?? []).map((f) => f.id));
+  }
+  const { error } = await supabase.from("food_entries").insert(
+    rows.map((r) => ({
+      user_id: userId,
+      day,
+      meal,
+      name: r.name,
+      food_id: r.food_id && visible.has(r.food_id) ? r.food_id : null,
+      grams: r.grams,
+      kcal: Math.round(r.kcal),
+      protein: r.protein,
+      carbs: r.carbs,
+      fat: r.fat,
+    })),
+  );
+  return !error;
+}
+
+/** Anota con un toque una opción entera del plan activo («Desayuno · Opción 2»). */
+export async function logPlanOption(input: unknown): Promise<ActionResult<{ count: number }>> {
+  const parsed = planOptionLogSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const { day, meal, index } = parsed.data;
+  if (day > madridToday()) return { ok: false, error: FUTURE };
+  const { supabase, userId } = await requireUser();
+  // Los alimentos salen del plan guardado, no de lo que envíe el navegador.
+  const { data: plan } = await supabase
+    .from("meal_plans")
+    .select("id, meal_plan_items(meal, options)")
+    .eq("client_id", userId)
+    .eq("active", true)
+    .maybeSingle();
+  const item = plan?.meal_plan_items.find((i) => i.meal === meal);
+  const option = parseOptions(item?.options)[index];
+  if (!option) return { ok: false, error: "Esa opción ya no está en tu plan. Recarga la pantalla." };
+  const ok = await insertEntries(
+    supabase,
+    userId,
+    day,
+    meal,
+    option.foods.map((f) => ({ name: f.name, food_id: f.foodId, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat })),
+  );
+  if (!ok) return { ok: false, error: GENERIC };
+  return done({ count: option.foods.length });
+}
+
+/** Copia en una toma lo que se anotó en esa misma toma el día anterior. */
+export async function repeatYesterday(input: unknown): Promise<ActionResult<{ count: number }>> {
+  const parsed = repeatMealSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const { day, meal } = parsed.data;
+  if (day > madridToday()) return { ok: false, error: FUTURE };
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase
+    .from("food_entries")
+    .select("name, food_id, grams, kcal, protein, carbs, fat")
+    .eq("user_id", userId)
+    .eq("day", addDays(day, -1))
+    .eq("meal", meal)
+    .order("created_at")
+    .limit(50);
+  if (!data?.length) return { ok: false, error: `El día anterior no anotaste nada en ${MEAL_LABEL[meal].toLowerCase()}.` };
+  const ok = await insertEntries(
+    supabase,
+    userId,
+    day,
+    meal,
+    data.map((e) => ({
+      name: e.name,
+      food_id: e.food_id,
+      grams: Number(e.grams),
+      kcal: Number(e.kcal),
+      protein: Number(e.protein),
+      carbs: Number(e.carbs),
+      fat: Number(e.fat),
+    })),
+  );
+  if (!ok) return { ok: false, error: GENERIC };
+  return done({ count: data.length });
+}
+
+export type BarcodeResult =
+  | { ok: true; source: "mine"; food: FoodView }
+  | {
+      ok: true;
+      source: "openfoodfacts";
+      product: { barcode: string; name: string; kcal: number; protein: number; carbs: number; fat: number; portion: number | null };
+    }
+  | { ok: false; error: string };
+
+const OFF_TIMEOUT_MS = 7000;
+
+/**
+ * Busca un código de barras: primero en tus alimentos y, si no está, en Open Food Facts.
+ * La consulta a Open Food Facts la hace el servidor (no tu teléfono) y solo envía el código:
+ * ni tu cuenta ni tu IP llegan a Open Food Facts. Devuelve los valores por 100 g para revisarlos.
+ */
+export async function lookupBarcode(code: string): Promise<BarcodeResult> {
+  const parsed = barcodeSchema.safeParse(typeof code === "string" ? code.trim() : code);
+  if (!parsed.success) return { ok: false, error: "No es un código de barras válido." };
+  const barcode = parsed.data;
+  const { supabase, userId } = await requireUser();
+
+  const { data: mine } = await supabase
+    .from("foods")
+    .select("id, name, kcal, protein, carbs, fat, portion_g, category")
+    .eq("owner_id", userId)
+    .eq("barcode", barcode)
+    .limit(1)
+    .maybeSingle();
+  if (mine) return { ok: true, source: "mine", food: toFoodView(mine) };
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), OFF_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=product_name,product_name_es,brands,nutriments,serving_quantity`,
+      { headers: { "User-Agent": "Pulso/1.0 (app de bienestar)", Accept: "application/json" }, signal: ctrl.signal, cache: "no-store" },
+    );
+    if (res.status === 404) return { ok: false, error: "No encontramos ese producto en Open Food Facts. Puedes crearlo a mano." };
+    if (!res.ok) return { ok: false, error: "Open Food Facts no responde ahora mismo. Inténtalo de nuevo o créalo a mano." };
+    const product = parseOffProduct(await res.json());
+    if (!product) return { ok: false, error: "Ese producto no tiene valores nutricionales en Open Food Facts. Puedes crearlo a mano." };
+    return { ok: true, source: "openfoodfacts", product: { barcode, ...product } };
+  } catch {
+    return { ok: false, error: "No hemos podido consultar Open Food Facts. Revisa tu conexión o créalo a mano." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Marca manual de una toma; `status: null` la quita y vuelve el cálculo automático. */
 export async function setMealMark(input: unknown): Promise<ActionResult> {
   const parsed = markSchema.safeParse(input);
@@ -180,7 +335,12 @@ export async function createFood(input: unknown): Promise<ActionResult<{ food: F
   const { supabase, userId } = await requireUser();
   const { data, error } = await supabase
     .from("foods")
-    .insert({ ...foodRow(parsed.data), owner_id: userId, source: "user" })
+    .insert({
+      ...foodRow(parsed.data),
+      owner_id: userId,
+      source: parsed.data.barcode ? "openfoodfacts" : "user",
+      barcode: parsed.data.barcode ?? null,
+    })
     .select("id, name, kcal, protein, carbs, fat, portion_g, category")
     .single();
   if (error || !data) return { ok: false, error: "No hemos podido crear el alimento. Inténtalo de nuevo." };
@@ -282,6 +442,7 @@ export async function saveMealPlan(input: unknown): Promise<ActionResult> {
     if (error) return { ok: false, error: GENERIC };
   }
 
+  const options = await resolvePlanOptions(supabase, meals);
   const { error } = await supabase.from("meal_plan_items").upsert(
     MEALS.map((m) => ({
       plan_id: planId!,
@@ -293,6 +454,7 @@ export async function saveMealPlan(input: unknown): Promise<ActionResult> {
       protein_min: meals[m].proteinMin,
       items: meals[m].items.filter(Boolean),
       note: meals[m].note || null,
+      options: options[m],
     })),
     { onConflict: "plan_id,meal" },
   );

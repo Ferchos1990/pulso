@@ -176,20 +176,38 @@ export function strengthSeries(sessions: LoggedSet[][]): {
 // ─────────────────────────────────────────────
 
 export type Suggestion = {
-  kind: "no-rpe" | "lower" | "repeat" | "increase" | "top" | "add-reps";
+  kind: "no-rpe" | "lower" | "repeat" | "increase" | "top" | "add-reps" | "deload";
   message: string;
 };
 
 /**
  * Sugerencia para la próxima sesión a partir de las series de la última vez y el rango objetivo.
  * Devuelve null si no hay series previas o el objetivo no es un rango "lo-hi".
+ *
+ * Semana de descarga (tanda 4): nunca propone subir. Si la última vez hubo fallo real se sigue
+ * diciendo que baje; en otro caso, mantener o bajar la carga y dejar repeticiones en reserva.
  */
-export function suggestProgression(lastSets: LoggedSet[], target: string | null | undefined): Suggestion | null {
+export function suggestProgression(
+  lastSets: LoggedSet[],
+  target: string | null | undefined,
+  opts: { deload?: boolean } = {},
+): Suggestion | null {
   const range = parseRepRange(target);
   if (!lastSets.length || !range) return null;
   const { lo, hi } = range;
   const kg = Math.max(...lastSets.map((s) => s.kg));
   const kgText = kg ? `${formatKg(kg)} kg` : "la misma carga";
+  if (opts.deload) {
+    const rpes = lastSets.map((s) => s.rpe ?? 0).filter((x) => x > 0);
+    const avg = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : 0;
+    if (avg >= 9.5 && lastSets.some((s) => s.reps < lo)) {
+      return { kind: "lower", message: "Semana de descarga: baja la carga, la última vez hubo fallo real." };
+    }
+    return {
+      kind: "deload",
+      message: `Semana de descarga: no subas peso. Mantén o baja ${kg ? `de ${formatKg(kg)} kg` : "la carga"} y deja 2–3 repeticiones en reserva.`,
+    };
+  }
   const rpes = lastSets.map((s) => s.rpe ?? 0).filter((x) => x > 0);
   if (!rpes.length) {
     return {

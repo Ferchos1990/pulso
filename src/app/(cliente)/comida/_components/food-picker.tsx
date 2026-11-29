@@ -18,13 +18,20 @@ import { tempId } from "@/lib/logic/optimistic";
 import type { EntryChange } from "./day-state";
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
-import { addFoodEntry, createFood, deleteFood, quickAdd, updateFood } from "../actions";
+import { addFoodEntry, createFood, deleteFood, lookupBarcode, quickAdd, updateFood } from "../actions";
+import { BarcodeScanner } from "./barcode-scanner";
 import type { FoodView } from "../data";
 import { NumField, numText, TextField } from "./fields";
 import { chipClass, dangerBtn, ghostBtn, inputClass, labelClass, primaryBtn } from "./ui";
 
 type Tab = "buscar" | "rapido" | "nuevo";
-type Step = { kind: "list" } | { kind: "amount"; food: FoodView } | { kind: "edit"; food: FoodView };
+type Scanned = { barcode: string; name: string; kcal: number; protein: number; carbs: number; fat: number; portion: number | null };
+type Step =
+  | { kind: "list" }
+  | { kind: "amount"; food: FoodView }
+  | { kind: "edit"; food: FoodView }
+  | { kind: "scan" }
+  | { kind: "scanned"; product: Scanned };
 
 const GRAM_CHIPS = [30, 50, 100, 150, 200, 250];
 const lower = (m: Meal) => MEAL_LABEL[m].toLowerCase();
@@ -128,6 +135,71 @@ export function FoodPicker({
     );
   }
 
+  if (step.kind === "scan") {
+    return (
+      <>
+        <BarcodeScanner
+          busy={pending}
+          onCancel={() => setStep({ kind: "list" })}
+          onCode={(code) =>
+            run(async () => {
+              let r: Awaited<ReturnType<typeof lookupBarcode>>;
+              try {
+                r = await lookupBarcode(code);
+              } catch {
+                r = { ok: false, error: "Sin conexión: no podemos buscar el producto ahora." };
+              }
+              if (!r.ok) {
+                setNotice(undefined);
+                setTab("nuevo");
+                setStep({ kind: "list" });
+                return setError(`${r.error} (código ${code})`);
+              }
+              if (r.source === "mine") {
+                setNotice(undefined);
+                return setStep({ kind: "amount", food: r.food });
+              }
+              setStep({ kind: "scanned", product: r.product });
+            })
+          }
+        />
+        <FormMessage message={error} />
+      </>
+    );
+  }
+
+  if (step.kind === "scanned") {
+    const pr = step.product;
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="rounded-xl bg-food/10 p-3 text-[15px]">
+          Hemos encontrado <b>{pr.name}</b>. Revisa los valores por 100 g antes de guardarlo como alimento tuyo.
+          <span className="mt-1 block text-sm text-muted-foreground">
+            Datos de Open Food Facts (base de datos abierta, licencia ODbL): pueden tener errores; compáralos con la etiqueta.
+          </span>
+        </p>
+        <FoodForm
+          key={pr.barcode}
+          preset={{ ...pr, category: "other" }}
+          pending={pending}
+          error={error}
+          onBack={() => {
+            setError(undefined);
+            setStep({ kind: "scan" });
+          }}
+          onSave={(values) =>
+            run(async () => {
+              const r = await createFood({ ...values, barcode: pr.barcode });
+              if (!r.ok) return setError(r.error);
+              setFoods((list) => [r.food, ...list]);
+              setStep({ kind: "amount", food: r.food });
+            })
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Toma">
@@ -169,6 +241,23 @@ export function FoodPicker({
       </div>
 
       <FormMessage message={notice} ok />
+
+      {tab === "buscar" ? (
+        <button
+          type="button"
+          className={cn(ghostBtn, "gap-2")}
+          onClick={() => {
+            setError(undefined);
+            setNotice(undefined);
+            setStep({ kind: "scan" });
+          }}
+        >
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" />
+          </svg>
+          Escanear código de barras
+        </button>
+      ) : null}
 
       {tab === "buscar" ? (
         <FoodSearch
@@ -426,6 +515,7 @@ type FoodValues = {
 /** Crear o editar un alimento propio. */
 function FoodForm({
   food,
+  preset,
   initialName = "",
   pending,
   error,
@@ -434,6 +524,8 @@ function FoodForm({
   onDelete,
 }: {
   food?: FoodView;
+  /** Valores por 100 g para revisar (producto escaneado). */
+  preset?: { name: string; kcal: number; protein: number; carbs: number; fat: number; portion: number | null; category: FoodCategory };
   initialName?: string;
   pending: boolean;
   error?: string;
@@ -441,14 +533,15 @@ function FoodForm({
   onBack?: () => void;
   onDelete?: () => void;
 }) {
-  const [name, setName] = useState(food?.name ?? initialName);
+  const src = food ?? preset;
+  const [name, setName] = useState(src?.name ?? initialName);
   const [base, setBase] = useState("100");
-  const [k, setK] = useState(numText(food?.kcal));
-  const [portion, setPortion] = useState(food?.portion ? numText(food.portion) : "");
-  const [p, setP] = useState(numText(food?.protein));
-  const [c, setC] = useState(numText(food?.carbs));
-  const [f, setF] = useState(numText(food?.fat));
-  const [category, setCategory] = useState<FoodCategory>(food?.category ?? "other");
+  const [k, setK] = useState(numText(src?.kcal));
+  const [portion, setPortion] = useState(src?.portion ? numText(src.portion) : "");
+  const [p, setP] = useState(numText(src?.protein));
+  const [c, setC] = useState(numText(src?.carbs));
+  const [f, setF] = useState(numText(src?.fat));
+  const [category, setCategory] = useState<FoodCategory>(src?.category ?? "other");
   const [updateEntries, setUpdateEntries] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
 

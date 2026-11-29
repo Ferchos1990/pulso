@@ -48,6 +48,10 @@ export type WorkoutDraft = {
    * momento y la referencia se rellena en segundo plano (applyLastSets).
    */
   pendingLast?: string[];
+  /** Semana de descarga: la sugerencia de progresión no propone subir peso (tanda 4). */
+  deload?: boolean;
+  /** Identificador del entreno generado en el teléfono (evita duplicados al sincronizar). */
+  ref?: string;
 };
 
 /** Elemento de rutina (o ejercicio suelto) con el que se arranca un ejercicio de la sesión. */
@@ -69,9 +73,9 @@ export function newKey(): string {
 }
 
 /** Ejercicio de la sesión con sus series vacías, la referencia "Anterior" y la sugerencia. */
-export function buildSessionExercise(item: SessionItem, lastSets: LoggedSet[]): DraftExercise {
+export function buildSessionExercise(item: SessionItem, lastSets: LoggedSet[], deload = false): DraftExercise {
   const count = Math.max(1, item.sets || 3);
-  const tip = suggestProgression(lastSets, item.reps);
+  const tip = suggestProgression(lastSets, item.reps, { deload });
   return {
     key: newKey(),
     exerciseId: item.exerciseId,
@@ -99,16 +103,19 @@ export function buildDraft(opts: {
   lastSets: Record<string, LoggedSet[]>;
   past?: DraftPast;
   now?: number;
+  deload?: boolean;
 }): WorkoutDraft {
-  return {
+  const draft: WorkoutDraft = {
     v: 1,
     sid: newKey(),
     name: opts.name,
     routineId: opts.routineId,
     startedAt: opts.now ?? Date.now(),
     past: opts.past,
-    exercises: opts.items.map((it) => buildSessionExercise(it, opts.lastSets[it.exerciseId] ?? [])),
+    exercises: opts.items.map((it) => buildSessionExercise(it, opts.lastSets[it.exerciseId] ?? [], !!opts.deload)),
   };
+  if (opts.deload) draft.deload = true;
+  return draft;
 }
 
 /** Marca o desmarca una serie. Al marcarla rellena kg y reps vacíos (docs/05). */
@@ -133,6 +140,8 @@ export function addSet(ex: DraftExercise): DraftExercise {
 
 export type WorkoutPayload = {
   editId?: string;
+  /** Referencia del teléfono (solo entrenos nuevos): el servidor no guarda dos con la misma. */
+  clientRef?: string;
   routineId: string | null;
   name: string;
   startedAt: string;
@@ -185,7 +194,7 @@ export function draftToPayload(draft: WorkoutDraft, now: number = Date.now()): P
   return {
     ok: true,
     payload: {
-      ...(draft.editId ? { editId: draft.editId } : {}),
+      ...(draft.editId ? { editId: draft.editId } : draft.ref ? { clientRef: draft.ref } : {}),
       routineId: draft.routineId,
       name: draft.name,
       startedAt,
@@ -226,7 +235,7 @@ export function applyLastSets(
     if (!sets?.length) return ex;
     return {
       ...ex,
-      tip: ex.tip ?? suggestProgression(sets, ex.target)?.message ?? null,
+      tip: ex.tip ?? suggestProgression(sets, ex.target, { deload: !!draft.deload })?.message ?? null,
       sets: ex.sets.map((s, n) => (s.prev ? s : { ...s, prev: sets[n] ?? null })),
     };
   });

@@ -8,6 +8,13 @@ import { formatDuration, formatFixed } from "./training";
 // Deportes
 // ─────────────────────────────────────────────
 
+/**
+ * Grabación con GPS en la versión web (tanda 4): apagada. En el iPhone, Safari pausa el GPS de
+ * las webs con la pantalla bloqueada, así que llegará con la app para iPhone. El código de la
+ * grabación se conserva (actividad/grabar, Recorder) para reactivarlo poniendo `true`.
+ */
+export const GPS_ON_WEB = false;
+
 export const SPORT_IDS = ["run", "row", "bike", "walk", "sail", "padel", "swim", "other"] as const;
 export type SportId = (typeof SPORT_IDS)[number];
 

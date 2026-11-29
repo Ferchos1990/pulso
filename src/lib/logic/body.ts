@@ -293,3 +293,78 @@ export function alignedSeries(
     .slice(-limit);
   return { dates: rows.map((r) => r.date), values: keys.map((_, i) => rows.map((r) => r.vals[i] ?? null)) };
 }
+
+// ─────────────────────────────────────────────
+// Peso: media móvil de 7 días (tanda 4)
+// ─────────────────────────────────────────────
+
+/** Peso de cada día (media si hay varios registros ese día), ordenado por fecha. */
+export function dailyWeights(entries: readonly BodyEntry[]): { date: string; weight: number }[] {
+  const byDay = new Map<string, number[]>();
+  for (const e of entries) {
+    if (!e.weight || !(e.weight > 0)) continue;
+    const list = byDay.get(e.date) ?? [];
+    list.push(e.weight);
+    byDay.set(e.date, list);
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, ws]) => ({ date, weight: ws.reduce((a, b) => a + b, 0) / ws.length }));
+}
+
+/**
+ * Media de 7 días en `day`: media de los pesos diarios de [day − 6, day]. null si no hay ningún
+ * peso en esos 7 días. Suaviza las subidas y bajadas de un día a otro (agua, sal, digestión).
+ */
+export function movingAverage7(daily: readonly { date: string; weight: number }[], day: string): number | null {
+  const from = addDays(day, -6);
+  const vals = daily.filter((d) => d.date >= from && d.date <= day).map((d) => d.weight);
+  if (!vals.length) return null;
+  return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
+}
+
+/** Media de 7 días en cada una de las fechas pedidas (para dibujarla junto a cada registro). */
+export function movingAverageSeries(entries: readonly BodyEntry[], dates: readonly string[]): (number | null)[] {
+  const daily = dailyWeights(entries);
+  return dates.map((d) => {
+    const v = movingAverage7(daily, d);
+    return v == null ? null : Math.round(v * 10) / 10;
+  });
+}
+
+export type WeightTrend = {
+  /** Último día con peso y la media de 7 días en ese día. */
+  last: { date: string; weight: number; average: number } | null;
+  /** Variación de la media de 7 días frente a la de hace 7 y 30 días (null si entonces no había). */
+  change7: number | null;
+  change30: number | null;
+};
+
+/**
+ * Variación calculada sobre la media de 7 días (no sobre el peso de un solo día): compara la media
+ * del último día con peso con la media de 7 y 30 días antes.
+ */
+export function weightTrend(entries: readonly BodyEntry[]): WeightTrend {
+  const daily = dailyWeights(entries);
+  const lastDay = daily[daily.length - 1];
+  if (!lastDay) return { last: null, change7: null, change30: null };
+  const avg = movingAverage7(daily, lastDay.date)!;
+  const diff = (days: number) => {
+    const before = movingAverage7(daily, addDays(lastDay.date, -days));
+    return before == null ? null : Math.round((avg - before) * 10) / 10;
+  };
+  return {
+    last: { date: lastDay.date, weight: Math.round(lastDay.weight * 10) / 10, average: Math.round(avg * 10) / 10 },
+    change7: diff(7),
+    change30: diff(30),
+  };
+}
+
+/** Último valor de una medida con su fecha y el cambio frente al registro anterior que la tenga. */
+export function lastMeasure(entries: readonly BodyEntry[], key: MeasureKey): { date: string; value: number; change: number | null } | null {
+  const s = measureSeries(entries, key, Infinity);
+  const last = s[s.length - 1];
+  if (!last) return null;
+  const prev = s[s.length - 2];
+  return { date: last.date, value: last.value, change: prev ? Math.round((last.value - prev.value) * 10) / 10 : null };
+}

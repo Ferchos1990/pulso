@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { fetchLastSets, saveWorkout, updateRoutineRest } from "../actions";
 import type { CatalogExercise } from "../data";
 import { clearDraft, loadDraft, saveDraft, useDraft, useHydrated } from "./draft-store";
+import { addPending } from "./pending-store";
 import { ExercisePicker } from "./exercise-picker";
 import { restDoneAlert, unlockAudio, useAudioUnlock, useWakeLock } from "./session-effects";
 import { ghostBtn, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
@@ -210,9 +211,19 @@ function SessionView({ userId, catalog, bell, defaultRest, initial }: Props & { 
       else setToast(result.message);
       return;
     }
+    // Entreno nuevo: lleva una referencia del teléfono para poder reenviarlo sin duplicarlo.
+    const payload = draft.editId ? result.payload : { ...result.payload, clientRef: draft.ref ?? crypto.randomUUID() };
+    const keepOffline = () => {
+      if (!payload.clientRef || !addPending(userId, { ...payload, clientRef: payload.clientRef })) {
+        setToast("Sin conexión. Tu entreno sigue en este dispositivo: inténtalo de nuevo cuando tengas red.");
+        return;
+      }
+      leave("/entrenar?pendiente=1");
+    };
     startSaving(async () => {
+      if (payload.clientRef && navigator.onLine === false) return keepOffline();
       try {
-        const res = await saveWorkout(result.payload);
+        const res = await saveWorkout(payload);
         if (!res.ok) {
           setToast(res.error);
           return;
@@ -220,7 +231,9 @@ function SessionView({ userId, catalog, bell, defaultRest, initial }: Props & { 
         leave(`/entrenar/historial/${res.id}?guardado=1`);
         router.refresh();
       } catch {
-        setToast("Sin conexión. Tu entreno sigue guardado en este dispositivo: inténtalo de nuevo.");
+        // Sin red (o el servidor no responde): se guarda en el teléfono y se sube solo después.
+        if (payload.clientRef) keepOffline();
+        else setToast("Sin conexión. Tus cambios siguen en este dispositivo: inténtalo de nuevo cuando tengas red.");
       }
     });
   }

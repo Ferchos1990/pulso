@@ -20,6 +20,7 @@ export type DayState<E extends OptEntry = OptEntry> = { entries: E[]; marks: Par
 
 export type DayChange<E extends OptEntry = OptEntry> =
   | { t: "add"; entry: E }
+  | { t: "addMany"; entries: E[] }
   | { t: "update"; entry: E }
   | { t: "remove"; id: string }
   | { t: "mark"; meal: Meal; mark: Mark | null };
@@ -28,6 +29,8 @@ export function applyDayChange<E extends OptEntry>(state: DayState<E>, change: D
   switch (change.t) {
     case "add":
       return { ...state, entries: [...state.entries, { ...change.entry, pending: true }] };
+    case "addMany":
+      return { ...state, entries: [...state.entries, ...change.entries.map((e) => ({ ...e, pending: true }))] };
     case "update":
       return {
         ...state,

@@ -23,7 +23,9 @@ import {
 } from "@/lib/logic/nutrition";
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
-import { deleteEntry, setMealMark, updateEntry } from "../actions";
+import { deleteEntry, logPlanOption, repeatYesterday, setMealMark, updateEntry } from "../actions";
+import { optionLabel, optionShortName, optionTotals, type PlanOption } from "@/lib/logic/meal-options";
+import { tempId } from "@/lib/logic/optimistic";
 import { useDay } from "./day-state";
 import type { EntryView, FoodView, PlanView } from "../data";
 import { NumField, numText, TextField } from "./fields";
@@ -50,12 +52,15 @@ export function MealsSection({
   foods,
   recentIds,
   defaultMeal,
+  yesterday = [],
 }: {
   day: string;
   plan: PlanView | null;
   foods: FoodView[];
   recentIds: string[];
   defaultMeal: Meal;
+  /** Lo anotado el día anterior (para «Repetir lo de ayer»). */
+  yesterday?: EntryView[];
 }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [pickerMeal, setPickerMeal] = useState<Meal>(defaultMeal);
@@ -125,6 +130,27 @@ export function MealsSection({
             ) : null}
 
             {m !== "snack" ? (
+              <QuickRow
+                meal={m}
+                options={plan?.meals[m]?.options ?? []}
+                yesterday={yesterday.filter((e) => e.meal === m)}
+                onOption={(i) => {
+                  const o = plan!.meals[m]!.options[i]!;
+                  run(
+                    { t: "addMany", entries: o.foods.map((f) => ({ id: tempId(), meal: m, name: f.name, foodId: f.foodId, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat })) },
+                    () => logPlanOption({ day, meal: m, index: i }),
+                  );
+                }}
+                onRepeat={(list) =>
+                  run(
+                    { t: "addMany", entries: list.map((e) => ({ ...e, id: tempId(), pending: undefined })) },
+                    () => repeatYesterday({ day, meal: m }),
+                  )
+                }
+              />
+            ) : null}
+
+            {m !== "snack" ? (
               <button
                 type="button"
                 onClick={() => {
@@ -177,6 +203,53 @@ export function MealsSection({
         {sheet?.kind === "plan" ? <PlanInfo ev={evalDay.meals[sheet.meal]} plan={plan} meal={sheet.meal} goalType={goalTypeOf(goals)} /> : null}
       </Sheet>
     </>
+  );
+}
+
+/** Anotar con un toque: cada opción del plan y «Repetir lo de ayer». */
+function QuickRow({
+  meal,
+  options,
+  yesterday,
+  onOption,
+  onRepeat,
+}: {
+  meal: Meal;
+  options: PlanOption[];
+  yesterday: EntryView[];
+  onOption: (index: number) => void;
+  onRepeat: (list: EntryView[]) => void;
+}) {
+  if (!options.length && !yesterday.length) return null;
+  const yKcal = yesterday.reduce((a, e) => a + e.kcal, 0);
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`Anotar ${MEAL_LABEL[meal].toLowerCase()} con un toque`}>
+      {options.map((o, i) => (
+        <button
+          key={i}
+          type="button"
+          onClick={() => onOption(i)}
+          aria-label={`Anotar ${optionLabel(meal, i, o)}: ${o.foods.map((f) => `${f.name} ${formatFixed(f.grams)} g`).join(", ")}`}
+          className={cn(chipClass, "min-h-11 flex-col items-start gap-0 border-food/40 px-3 py-1 text-left leading-tight")}
+        >
+          <span className="font-semibold text-food">+ {optionShortName(i, o)}</span>
+          <span className="text-xs text-muted-foreground">{formatFixed(optionTotals(o).kcal)} kcal</span>
+        </button>
+      ))}
+      {yesterday.length ? (
+        <button
+          type="button"
+          onClick={() => onRepeat(yesterday)}
+          aria-label={`Repetir lo de ayer en ${MEAL_LABEL[meal].toLowerCase()}: ${yesterday.map((e) => e.name).join(", ")}`}
+          className={cn(chipClass, "min-h-11 flex-col items-start gap-0 px-3 py-1 text-left leading-tight")}
+        >
+          <span className="font-semibold">↻ Repetir lo de ayer</span>
+          <span className="text-xs text-muted-foreground">
+            {yesterday.length} {yesterday.length === 1 ? "alimento" : "alimentos"} · {formatFixed(yKcal)} kcal
+          </span>
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -294,6 +367,23 @@ function PlanInfo({
             </li>
           ))}
         </ul>
+      ) : null}
+      {p?.options.length ? (
+        <div className="flex flex-col gap-2">
+          <b>Opciones</b>
+          {p.options.map((o, i) => {
+            const t = optionTotals(o);
+            return (
+              <div key={i} className="rounded-xl border border-line p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <b>{optionLabel(meal, i, o)}</b>
+                  <span className="text-sm text-muted-foreground tabular-nums">{formatFixed(t.kcal)} kcal · P {formatFixed(t.protein)} g</span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{o.foods.map((f) => `${f.name} (${formatFixed(f.grams)} g)`).join(" · ")}</p>
+              </div>
+            );
+          })}
+        </div>
       ) : null}
       {p?.note ? <p className="text-sm text-muted-foreground">{p.note}</p> : null}
       <Link href="/ajustes#plan" className={ghostBtn}>

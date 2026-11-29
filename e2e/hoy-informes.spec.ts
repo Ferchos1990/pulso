@@ -36,27 +36,23 @@ test("Hoy muestra kcal, accesos, semana y calendario; el día abre «entreno pas
   await expect(page.getByRole("link", { name: "Mes siguiente" })).toBeVisible();
 });
 
-test("Informes: consolidado semanal y mensual, con enlaces a los informes de cada sección", async ({ page }) => {
+test("Sin pestaña Informes: 5 pestañas, /informes lleva a Hoy y las relaciones están en cada sección", async ({ page }) => {
+  await page.goto("/hoy");
+  const tabs = page.getByRole("navigation", { name: "Secciones" }).getByRole("link");
+  await expect(tabs).toHaveCount(5);
+  await expect(page.getByRole("heading", { level: 2, name: "Tu semana pasada" })).toBeVisible();
   await page.goto("/informes");
-  for (const h of ["Qué dicen tus datos", "Balance energético", "Peso, balance y cumplimiento", "Entrenamiento y proteína"]) {
-    await expect(page.getByRole("heading", { level: 2, name: h })).toBeVisible();
-  }
-  await expect(page.getByText(/Cuando lleves unas semanas registrando/)).toBeVisible();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Descargar en Excel" }).click();
-  expect((await download).suggestedFilename()).toMatch(/^pulso-consolidado-semanal-.*\.xlsx$/);
-  await page.getByRole("link", { name: "Mensual" }).click();
-  await expect(page).toHaveURL(/vista=mensual/);
-  await expect(page.getByText(/Cuando lleves unos meses registrando/)).toBeVisible();
+  await expect(page).toHaveURL(/\/hoy$/);
 
-  // Informes de cada sección
-  await page.getByRole("navigation", { name: "Informes de cada sección" }).getByRole("link", { name: "Entrenar" }).click();
-  await expect(page).toHaveURL(/\/entrenar\/informes$/);
+  await page.goto("/entrenar/informes");
   await expect(page.getByRole("heading", { name: "Frecuencia por grupo muscular" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Entrenamiento y proteína" })).toBeVisible();
   await expect(page.getByText("Registra entrenos para ver tu progreso")).toBeVisible();
   await page.goto("/comida/informes?vista=mensual");
   await expect(page.getByRole("heading", { name: "Este mes" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Calorías y macros" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Comida, ejercicio y peso" })).toBeVisible();
+  await expect(page.getByText(/Cuando lleves unos meses registrando/)).toBeVisible();
   await page.goto("/actividad/informes");
   await expect(page.getByRole("heading", { name: "Por deporte" })).toBeVisible();
   await page.getByRole("navigation", { name: "Apartados de la sección" }).getByRole("link", { name: "Actividad" }).click();

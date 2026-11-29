@@ -8,7 +8,9 @@ import { requireSessionUser } from "@/lib/auth/session";
 import { PRIVATE_SCREEN } from "@/lib/cache";
 import { activityKcal, formatKm, sportOf, workoutKcal } from "@/lib/logic/activity";
 import { checkinReminder, latestWeight } from "@/lib/logic/body";
-import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey } from "@/lib/logic/dates";
+import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey, weekdayIndex } from "@/lib/logic/dates";
+import { getWeeklyReport } from "@/lib/weekly-report";
+import { WeeklySummaryCard } from "@/components/weekly-summary-card";
 import { evaluateDay, periodSummary } from "@/lib/logic/nutrition";
 import { dayOf } from "@/lib/logic/periods";
 import { activeDays, parseMonthParam, rangeTotals } from "@/lib/logic/reports";
@@ -19,7 +21,7 @@ import { getBodyEntries, getCheckinSettings } from "../cuerpo/data";
 import { MonthCalendar } from "./_components/calendar";
 import { QuickActions } from "./_components/quick-actions";
 import { getActivitiesLite, getWorkoutsLite } from "./data";
-import { ScreenSkeleton } from "@/components/skeleton";
+import { BlockSkeleton, ScreenSkeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = { title: "Hoy" };
 
@@ -125,6 +127,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 4);
 
+  const monday = weekdayIndex(today) === 0;
   const ring = 2 * Math.PI * 54;
   const frac = ctx.goals.kcal > 0 ? Math.min(1, t.kcal / ctx.goals.kcal) : 0;
   const good = adh.pct != null && adh.pct >= ctx.adherenceTarget;
@@ -142,6 +145,15 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
       <Suspense fallback={null}>
         <ProComments supabase={supabase} userId={userId} today={today} />
       </Suspense>
+
+      {/* Los lunes, el resumen de la semana pasada va arriba; el resto de la semana, más abajo. */}
+      {monday ? (
+        <div className="mb-3">
+          <Suspense fallback={<BlockSkeleton />}>
+            <WeeklyLoader supabase={supabase} userId={userId} today={today} />
+          </Suspense>
+        </div>
+      ) : null}
 
       <section aria-label="Calorías y macros de hoy" className="flex items-center gap-4 rounded-[18px] border border-line bg-surface p-4">
         <div className="relative size-32 shrink-0">
@@ -177,12 +189,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
       <h2 className={h2}>Empezar</h2>
       <QuickActions userId={userId} lastWeight={weight} />
 
-      <div className="mt-7 mb-3 flex items-baseline justify-between">
-        <h2 className="font-heading text-2xl font-bold">Esta semana</h2>
-        <Link href="/informes" className="min-h-11 content-center font-semibold underline-offset-4 hover:underline">
-          Ver informes
-        </Link>
-      </div>
+      <h2 className={h2}>Esta semana</h2>
       <dl className="grid grid-cols-3 gap-2">
         {(
           [
@@ -213,6 +220,14 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
         </Link>
       ) : null}
 
+      {monday ? null : (
+        <div className="mt-7">
+          <Suspense fallback={<BlockSkeleton />}>
+            <WeeklyLoader supabase={supabase} userId={userId} today={today} />
+          </Suspense>
+        </div>
+      )}
+
       <h2 className={h2}>Calendario</h2>
       <MonthCalendar month={month} today={today} days={activeDays(workouts, activities)} />
 
@@ -238,6 +253,12 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
       )}
     </>
   );
+}
+
+/** Resumen de la semana pasada (tanda 4). Dentro de la caché privada de la pantalla. */
+async function WeeklyLoader({ supabase, userId, today }: { supabase: Parameters<typeof getWeeklyReport>[0]; userId: string; today: string }) {
+  const report = await getWeeklyReport(supabase, userId, today);
+  return <WeeklySummaryCard report={report} today={today} />;
 }
 
 function Macro({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {

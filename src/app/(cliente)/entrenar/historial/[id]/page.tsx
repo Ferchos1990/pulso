@@ -4,12 +4,13 @@ import { Suspense } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth/session";
-import { formatDayLong } from "@/lib/logic/dates";
+import { formatDayLong, startOfWeekKey } from "@/lib/logic/dates";
+import { dayOf } from "@/lib/logic/periods";
 import { formatDuration, formatFixed, formatSet, volume } from "@/lib/logic/training";
 import { BackLink } from "../../_components/back-link";
 import { Loading } from "../../_components/loading";
 import { WorkoutActions } from "../../_components/workout-actions";
-import { getTrainingSettings, getWorkout } from "../../data";
+import { getDeloadWeeks, getTrainingSettings, getWorkout } from "../../data";
 
 export const metadata: Metadata = { title: "Entreno" };
 
@@ -34,14 +35,18 @@ async function Detail({
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, userId } = await requireUser();
-  const settings = await getTrainingSettings(supabase, userId);
+  const [settings, deloads] = await Promise.all([getTrainingSettings(supabase, userId), getDeloadWeeks(supabase, userId)]);
   const w = await getWorkout(supabase, userId, id, settings.restDefault);
   if (!w) notFound();
+  const deload = deloads.includes(startOfWeekKey(dayOf(w.startedAt)));
 
   const allSets = w.exercises.flatMap((e) => e.sets);
   return (
     <>
       <PageHeader title={w.name} subtitle={formatDayLong(w.startedAt)} color="var(--gym)" />
+      {deload ? (
+        <p className="-mt-2 mb-4 inline-block rounded-full bg-gym/12 px-3 py-1 text-sm font-semibold text-gym">Semana de descarga</p>
+      ) : null}
       {sp.guardado ? (
         <div className="mb-4">
           <FormMessage ok message="Entreno guardado." />

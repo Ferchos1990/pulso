@@ -361,6 +361,32 @@ export type Database = {
           },
         ]
       }
+      deload_weeks: {
+        Row: {
+          created_at: string
+          user_id: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deload_weeks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exercises: {
         Row: {
           created_at: string
@@ -464,6 +490,7 @@ export type Database = {
       }
       foods: {
         Row: {
+          barcode: string | null
           carbs: number
           category: string
           created_at: string
@@ -478,6 +505,7 @@ export type Database = {
           source: string | null
         }
         Insert: {
+          barcode?: string | null
           carbs?: number
           category?: string
           created_at?: string
@@ -492,6 +520,7 @@ export type Database = {
           source?: string | null
         }
         Update: {
+          barcode?: string | null
           carbs?: number
           category?: string
           created_at?: string
@@ -600,6 +629,7 @@ export type Database = {
           kcal: number
           meal: string
           note: string | null
+          options: Json
           plan_id: string
           protein: number
           protein_min: number
@@ -611,6 +641,7 @@ export type Database = {
           kcal: number
           meal: string
           note?: string | null
+          options?: Json
           plan_id: string
           protein: number
           protein_min: number
@@ -622,6 +653,7 @@ export type Database = {
           kcal?: number
           meal?: string
           note?: string | null
+          options?: Json
           plan_id?: string
           protein?: number
           protein_min?: number
@@ -1163,6 +1195,7 @@ export type Database = {
       }
       workouts: {
         Row: {
+          client_ref: string | null
           created_at: string
           duration_seconds: number
           id: string
@@ -1173,6 +1206,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          client_ref?: string | null
           created_at?: string
           duration_seconds: number
           id?: string
@@ -1183,6 +1217,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          client_ref?: string | null
           created_at?: string
           duration_seconds?: number
           id?: string

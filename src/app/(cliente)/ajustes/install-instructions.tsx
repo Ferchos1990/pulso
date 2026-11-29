@@ -27,8 +27,8 @@ export function InstallInstructions() {
   return (
     <div className="flex flex-col gap-3 text-[15px]">
       <p className="text-muted-foreground">
-        Instala Pulso como una app: se abre a pantalla completa, con su icono, y el GPS funciona mejor al grabar
-        actividades.
+        Instala Pulso como una app: se abre a pantalla completa, con su icono, y puedes entrenar aunque no
+        tengas cobertura.
       </p>
       {mode === "ios-other" ? (
         <p className="rounded-xl bg-surface-2 p-3">

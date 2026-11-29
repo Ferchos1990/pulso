@@ -6,12 +6,13 @@ import { PageHeader } from "@/components/page-header";
 import { SECTION_TABS, SectionTabs } from "@/components/section-tabs";
 import { requireSessionUser } from "@/lib/auth/session";
 import { PRIVATE_SCREEN } from "@/lib/cache";
-import { formatDayShort, isDayKey, madridToday } from "@/lib/logic/dates";
+import { formatDayShort, isDayKey, madridToday, startOfWeekKey } from "@/lib/logic/dates";
+import { dayOf } from "@/lib/logic/periods";
 import { formatDuration, formatFixed } from "@/lib/logic/training";
 import { Loading } from "./_components/loading";
 import { TrainingHome } from "./_components/training-home";
 import { panelClass } from "./_components/ui";
-import { getHistory, getRoutines } from "./data";
+import { getDeloadWeeks, getHistory, getLastSets, getRoutines } from "./data";
 
 export const metadata: Metadata = { title: "Entrenar" };
 
@@ -48,11 +49,19 @@ async function HomeScreen({ sp }: { sp: Record<string, string | string[] | undef
   // Desde el calendario de Hoy: /entrenar?pasado=2026-11-20 abre «Registrar entreno pasado».
   // («Hoy» se calcula después de leer la sesión: la página ya es dinámica.)
   const pastDate = typeof sp.pasado === "string" && isDayKey(sp.pasado) && sp.pasado <= madridToday() ? sp.pasado : null;
-  const [routines, history] = await Promise.all([getRoutines(supabase, userId), getHistory(supabase, userId, limit)]);
+  const [routines, history, deloadWeeks] = await Promise.all([
+    getRoutines(supabase, userId),
+    getHistory(supabase, userId, limit),
+    getDeloadWeeks(supabase, userId),
+  ]);
+  // «Anterior» de los ejercicios de las rutinas viene con la página: así la sesión lo tiene
+  // también sin conexión (la copia de Entrenar que se guarda en el teléfono, tanda 4).
+  const lastSets = await getLastSets(supabase, userId, [...new Set(routines.flatMap((r) => r.items.map((i) => i.exerciseId)))]);
+  const deload = new Set(deloadWeeks);
 
   return (
     <>
-      <TrainingHome userId={userId} routines={routines} pastDate={pastDate} />
+      <TrainingHome userId={userId} routines={routines} pastDate={pastDate} deloadWeeks={deloadWeeks} lastSets={lastSets} />
 
       <h2 className="mt-8 mb-3 font-heading text-2xl font-bold">
         Historial{" "}
@@ -72,7 +81,12 @@ async function HomeScreen({ sp }: { sp: Record<string, string | string[] | undef
               >
                 <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-gym" />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-semibold">{w.name}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{w.name}</span>
+                    {deload.has(startOfWeekKey(dayOf(w.startedAt))) ? (
+                      <span className="shrink-0 rounded-full bg-gym/12 px-2 py-0.5 text-xs font-semibold text-gym">Descarga</span>
+                    ) : null}
+                  </span>
                   <span className="text-sm text-muted-foreground">
                     {formatDayShort(w.startedAt)} · {formatDuration(w.durationSeconds)} · {w.exerciseCount}{" "}
                     {w.exerciseCount === 1 ? "ejercicio" : "ejercicios"} · {formatFixed(w.volume)} kg

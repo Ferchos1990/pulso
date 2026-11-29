@@ -123,7 +123,7 @@ test("objetivos diarios y plan por comidas en Ajustes", async ({ page }) => {
   await expect(breakfast.getByLabel("kcal")).toHaveValue("500");
   await expect(breakfast.getByLabel("Mín. proteína")).toHaveValue("21");
   await breakfast.getByLabel("kcal").fill("450");
-  await breakfast.getByLabel("Qué incluye (una opción por línea)").fill("Tostada con huevo\nYogur con avena");
+  await breakfast.getByLabel("Otras indicaciones (texto libre, una por línea)").fill("Tostada con huevo\nYogur con avena");
   await plan.getByRole("button", { name: "Guardar plan" }).click();
   await expect(plan.getByText("Plan guardado.")).toBeVisible();
 
@@ -171,4 +171,41 @@ test("filtra el buscador por categoría y encuentra los alimentos nuevos", async
   await expect(sheet).toBeHidden();
   await expect(lunch.getByText("Garbanzos (crudos)")).toBeVisible();
   await expect(lunch.getByText("378 kcal")).toBeVisible();
+});
+
+test("comida rápida: opción del plan con un toque y repetir lo de ayer", async ({ page }) => {
+  // Plan con una opción de desayuno (avena + pechuga de pollo)
+  await page.goto("/ajustes");
+  const plan = page.getByRole("region", { name: "Plan por comidas" });
+  const breakfast = plan.getByRole("group", { name: "Desayuno" });
+  await breakfast.getByRole("button", { name: "+ Añadir opción a desayuno" }).click();
+  await breakfast.getByLabel("Buscar alimento").fill("pechuga de pollo");
+  await breakfast.getByRole("button", { name: /^Pechuga de pollo/ }).first().click();
+  await breakfast.getByLabel("Gramos de Pechuga de pollo").fill("150");
+  await breakfast.getByLabel("Nombre (opcional)").fill("Salada");
+  await plan.getByRole("button", { name: "Guardar plan" }).click();
+  await expect(plan.getByText("Plan guardado.")).toBeVisible();
+
+  // Ayer: anotar la opción con un toque
+  const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date(Date.now() - 86400000));
+  await page.goto(`/comida?dia=${yesterday}`);
+  const b = page.getByRole("region", { name: "Desayuno" });
+  await b.getByRole("button", { name: /Anotar Salada/ }).click();
+  await expect(b.getByText("Pechuga de pollo")).toBeVisible();
+  await expect(b.getByText("248", { exact: true })).toBeVisible();
+  // Espera a que se guarde (el cambio se ve al instante y se guarda detrás).
+  await expect(b.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText(/No hemos podido|ya no está en tu plan|Sin conexión/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Desayuno" }).getByText("Pechuga de pollo")).toBeVisible();
+
+  // Hoy: repetir lo de ayer
+  await page.goto("/comida");
+  const today = page.getByRole("region", { name: "Desayuno" });
+  await expect(today.getByText("Pechuga de pollo")).toHaveCount(0);
+  await today.getByRole("button", { name: /Repetir lo de ayer/ }).click();
+  await expect(today.getByText("Pechuga de pollo")).toBeVisible();
+  await expect(today.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Desayuno" }).getByText("Pechuga de pollo")).toBeVisible();
 });

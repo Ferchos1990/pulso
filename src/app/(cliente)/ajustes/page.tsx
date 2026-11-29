@@ -8,7 +8,8 @@ import Link from "next/link";
 import { LEGAL_DOCS, WELLNESS_NOTICE } from "@/lib/legal";
 import { DeleteAccount } from "./delete-account";
 import { InstallInstructions } from "./install-instructions";
-import { getNutritionContext } from "../comida/data";
+import { getFoodCatalog, getNutritionContext } from "../comida/data";
+import { madridToday } from "@/lib/logic/dates";
 import { getTrainingSettings } from "../entrenar/data";
 import { NameForm } from "./name-form";
 import { ImportV1 } from "./import-v1";
@@ -144,8 +145,8 @@ async function Goals() {
 
 async function Plan() {
   const { supabase, userId } = await requireUser();
-  const ctx = await getNutritionContext(supabase, userId);
-  return <MealPlanEditor goals={ctx.goals} plan={ctx.plan} />;
+  const [ctx, catalog] = await Promise.all([getNutritionContext(supabase, userId), getFoodCatalog(supabase, userId, madridToday())]);
+  return <MealPlanEditor goals={ctx.goals} plan={ctx.plan} foods={catalog.foods} />;
 }
 
 async function Training() {

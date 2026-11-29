@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { isDayKey, startOfWeekKey } from "@/lib/logic/dates";
 import type { LoggedSet } from "@/lib/logic/training";
 import {
   exerciseSchema,
@@ -163,6 +164,17 @@ export async function saveWorkout(input: unknown): Promise<ActionResult<{ id: st
   }
   const { supabase, userId } = await requireUser();
 
+  // Entreno terminado sin conexión que se reenvía: si ya llegó, no se duplica.
+  if (w.clientRef && !w.editId) {
+    const { data: existing } = await supabase
+      .from("workouts")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("client_ref", w.clientRef)
+      .maybeSingle();
+    if (existing) return { ok: true, id: existing.id };
+  }
+
   // Solo se enlaza la rutina si el usuario puede verla (RLS); si no, se guarda sin ella.
   let routineId: string | null = null;
   if (w.routineId) {
@@ -186,7 +198,16 @@ export async function saveWorkout(input: unknown): Promise<ActionResult<{ id: st
     const { data: old } = await supabase.from("workout_sets").select("id").eq("workout_id", workoutId);
     oldSetIds = (old ?? []).map((s) => s.id);
   } else {
-    const { data, error } = await supabase.from("workouts").insert({ ...row, user_id: userId }).select("id").single();
+    const { data, error } = await supabase
+      .from("workouts")
+      .insert({ ...row, user_id: userId, client_ref: w.clientRef ?? null })
+      .select("id")
+      .single();
+    if (error?.code === "23505" && w.clientRef) {
+      // Dos envíos a la vez del mismo entreno: el otro ya lo guardó.
+      const { data: other } = await supabase.from("workouts").select("id").eq("user_id", userId).eq("client_ref", w.clientRef).maybeSingle();
+      if (other) return { ok: true, id: other.id };
+    }
     if (error || !data) return { ok: false, error: GENERIC };
     workoutId = data.id;
   }
@@ -225,6 +246,29 @@ export async function deleteWorkout(id: string): Promise<ActionResult> {
     .eq("user_id", userId)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "No hemos podido borrar el entreno." };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// ─────────────────────────────────────────────
+// Semanas de descarga (tanda 4)
+// ─────────────────────────────────────────────
+
+const mondaySchema = z
+  .string()
+  .refine(isDayKey, "Fecha no válida.")
+  .refine((d) => startOfWeekKey(d) === d, "La semana debe empezar en lunes.");
+
+/** Marca o desmarca una semana (su lunes) como semana de descarga. */
+export async function setDeloadWeek(weekStart: string, on: boolean): Promise<ActionResult> {
+  const parsed = mondaySchema.safeParse(weekStart);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  if (typeof on !== "boolean") return { ok: false, error: "Valor no válido." };
+  const { supabase, userId } = await requireUser();
+  const { error } = on
+    ? await supabase.from("deload_weeks").upsert({ user_id: userId, week_start: parsed.data }, { onConflict: "user_id,week_start", ignoreDuplicates: true })
+    : await supabase.from("deload_weeks").delete().eq("user_id", userId).eq("week_start", parsed.data);
+  if (error) return { ok: false, error: GENERIC };
   revalidatePath("/", "layout");
   return { ok: true };
 }

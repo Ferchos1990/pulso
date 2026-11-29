@@ -1,6 +1,6 @@
 # 03 · Modelo de datos
 
-> Actualizado el 29-11-2026: 24 tablas, migraciones 0001–0011 aplicadas en pulso-dev. Las tandas 2 y 3 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema).
+> Actualizado el 29-11-2026: 25 tablas, migraciones 0001–0012 aplicadas en pulso-dev. Las tandas 2, 3 y 4 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`).
 
 El esquema completo está en `supabase/migrations/`. Este documento explica para qué sirve cada tabla.
 
@@ -19,6 +19,7 @@ El esquema completo está en `supabase/migrations/`. Este documento explica para
 | 0009 | `20261201000009_public_catalog.sql` | Lectura `anon` del catálogo base (alimentos y ejercicios sin dueño) | Correcciones |
 | 0010 | `20261201000010_food_categories.sql` | `foods.category` y 50 alimentos base de USDA | Correcciones |
 | 0011 | `20261201000011_goal_type.sql` | `nutrition_goals.goal_type` (déficit / mantenimiento / superávit) | Tanda 2 |
+| 0012 | `20261201000012_tanda4.sql` | `meal_plan_items.options`, `foods.barcode`, `workouts.client_ref` (índice único por usuario) y tabla `deload_weeks` con RLS | Tanda 4 |
 
 Nunca se edita una migración aplicada: cada cambio va en una nueva. La tabla `subscriptions` (Stripe) existe pero **no se usa** todavía (fase 2).
 Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, momentos en `timestamptz`.
@@ -49,12 +50,15 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | `workouts` | Cada entreno realizado (fecha de inicio, duración, rutina de origen) |
 | `workout_sets` | Series hechas: kg, reps, RPE. Guarda una copia del nombre del ejercicio |
 | `activities` | Correr, remo, bici, pádel… con distancia y recorrido `track` (jsonb) |
+| `deload_weeks` | Semanas de descarga (0012): `user_id` + `week_start` (siempre lunes). Las ve el cliente y el profesional con permiso de entrenamiento; solo el cliente las marca o desmarca |
 
 **Notas de uso (H3 · Entrenar):**
 - Rutina propia del cliente: `owner_id = client_id = usuario` e `is_template = false`.
 - Al crear una rutina el `id` se genera en el servidor y se inserta **sin** `RETURNING`: la política de lectura `can_view_routine` no ve la fila nueva dentro de la misma sentencia y Postgres rechazaría el insert.
 - Guardar rutina o editar entreno: primero se insertan los ejercicios/series nuevos y después se borran los antiguos, para no perder datos si algo falla a mitad.
 - La sesión en curso vive en `localStorage` (`pulso:entreno-en-curso:<user_id>`) solo como borrador hasta terminar o descartar; no se guarda nada en la base de datos hasta entonces.
+- **Sin cobertura (tanda 4):** un entreno terminado sin red se guarda en `localStorage` (`pulso:entrenos-pendientes:<user_id>`) hasta que el servidor confirma que lo tiene; después se borra. Cada entreno nuevo lleva `client_ref` (uuid generado en el teléfono); `saveWorkout` devuelve el existente si ya llegó, y el índice único `workouts_user_client_ref` impide duplicados aunque haya dos envíos a la vez.
+- La referencia «Anterior» de los ejercicios de las rutinas viene con la página de Entrenar (para que esté también sin red).
 
 **Notas de uso (Actividad):**
 - `track` es una lista de puntos `[lat, lng, ms]`; el punto que empieza un tramo nuevo tras una pausa lleva un cuarto valor `1` (`[lat, lng, ms, 1]`). Máximo 15 000 puntos por actividad.
@@ -67,16 +71,17 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 
 | Tabla | Para qué |
 |---|---|
-| `foods` | Alimentos base y propios, valores por 100 g. `category` (0010): `protein`, `carbs_legumes`, `vegetables`, `fruits`, `dairy`, `fats`, `other` (por defecto). 95 base (45 iniciales + 50 de USDA FoodData Central, con «crudo/cocido» en el nombre). Los base se pueden leer sin sesión (rol `anon`, sin `source` ni `created_at`; migración 0009) para cachearlos en el servidor |
+| `foods` | Alimentos base y propios, valores por 100 g. `barcode` (0012, 8–14 dígitos): código de barras de los alimentos propios creados con el escáner (`source = 'openfoodfacts'`); no se concede al rol anónimo. `category` (0010): `protein`, `carbs_legumes`, `vegetables`, `fruits`, `dairy`, `fats`, `other` (por defecto). 95 base (45 iniciales + 50 de USDA FoodData Central, con «crudo/cocido» en el nombre). Los base se pueden leer sin sesión (rol `anon`, sin `source` ni `created_at`; migración 0009) para cachearlos en el servidor |
 | `food_entries` | Lo que se come cada día en cada toma (`breakfast`, `lunch`, `dinner`). **Sin merienda:** `snack` sigue permitido en la columna solo para datos antiguos importados del v1; la app lo muestra aparte («La merienda ya no forma parte de las tomas») : sus kcal suman en el total del día, pero no se evalúa como toma |
 | `meal_marks` | Marca manual de una toma: `ok`, `no`, `free` (comida libre), `fast` (ayuno). Manda sobre el cálculo automático |
 | `nutrition_goals` | Objetivo diario de kcal y macros y tipo de objetivo `goal_type` (`deficit`, `maintenance` por defecto, `surplus`; migración 0011) |
-| `meal_plans` + `meal_plan_items` | Plan por comidas: objetivo de cada toma, mínimo de proteína, opciones y notas. Un plan activo por cliente |
+| `meal_plans` + `meal_plan_items` | Plan por comidas: objetivo de cada toma, mínimo de proteína, indicaciones de texto (`items`), notas y **opciones** (`options`, jsonb, 0012: hasta 8 por toma, cada una `{name, foods:[{food_id, name, grams, kcal, protein, carbs, fat}]}`). Un plan activo por cliente |
 
 **Notas de uso (H4 · Comida):**
 - Los valores de un registro del buscador (`food_entries` con `food_id`) se calculan en el servidor a partir del alimento y los gramos; el navegador solo envía `food_id` y gramos.
 - Añadido rápido: `food_id` nulo y `grams = 0`.
 - `meal_marks`: quitar la marca borra la fila (vuelve el cálculo automático).
+- Opciones del plan (tanda 4): al guardar, el servidor recalcula los valores de cada alimento con su `food_id` (si quien guarda puede verlo); si no, conserva los enviados. «Anotar opción» (`logPlanOption`) lee la opción del plan guardado (no del navegador) e inserta una entrada por alimento; `food_id` solo si el cliente puede ver ese alimento. «Repetir lo de ayer» (`repeatYesterday`) copia las entradas de esa toma del día anterior.
 - Plan por comidas: se edita el plan activo (`meal_plans.active`) y sus tres filas de `meal_plan_items` con upsert. Al crear el plan, el `id` se genera en el servidor y se inserta sin `RETURNING` (misma razón que en las rutinas: `can_view_plan`). «Quitar plan» lo desactiva (`active = false`), no lo borra.
 - Alimentos propios: al borrarlos, los registros que los usaban se conservan (`food_id` pasa a nulo).
 - Los resúmenes leen `food_entries` y `meal_marks` del periodo por páginas de 1000 filas (límite de la API).

@@ -18,7 +18,10 @@ import {
 } from "@/lib/logic/nutrition";
 import { parseDecimal } from "@/lib/logic/training";
 import { clearMealPlan, saveGoals, saveMealPlan, type ActionResult } from "../comida/actions";
-import type { PlanView } from "../comida/data";
+import type { FoodView, PlanView } from "../comida/data";
+import { filterFoods, macrosForGrams, normalizeName } from "@/lib/logic/nutrition";
+import { MAX_OPTION_FOODS, MAX_OPTIONS, optionShortName, optionTotals, type PlanOption } from "@/lib/logic/meal-options";
+import { formatFixed } from "@/lib/logic/training";
 import { NumField, TextField } from "../comida/_components/fields";
 import { chipClass, ghostBtn, inputClass, labelClass, primaryBtn } from "../comida/_components/ui";
 
@@ -85,7 +88,16 @@ export function GoalsForm({
   );
 }
 
-type MealForm = { kcal: string; protein: string; proteinMin: string; carbs: string; fat: string; items: string; note: string };
+type MealForm = {
+  kcal: string;
+  protein: string;
+  proteinMin: string;
+  carbs: string;
+  fat: string;
+  items: string;
+  note: string;
+  options: PlanOption[];
+};
 
 function initialMeal(m: Meal, goals: Goals, plan: PlanView | null): MealForm {
   const p = plan?.meals[m];
@@ -98,6 +110,7 @@ function initialMeal(m: Meal, goals: Goals, plan: PlanView | null): MealForm {
     fat: String(t.fat),
     items: (p?.items ?? []).join("\n"),
     note: p?.note ?? "",
+    options: p?.options ?? [],
   };
 }
 
@@ -108,9 +121,12 @@ export function MealPlanEditor({
   saveAction = saveMealPlan,
   clearAction = clearMealPlan,
   forPro = false,
+  foods = [],
 }: {
   goals: Goals;
   plan: PlanView | null;
+  /** Catálogo para las opciones de cada toma (base y alimentos propios del cliente). */
+  foods?: FoodView[];
   /** Acciones alternativas (panel profesional: plan de un cliente). */
   saveAction?: (input: unknown) => Promise<ActionResult>;
   clearAction?: () => Promise<ActionResult>;
@@ -178,6 +194,9 @@ export function MealPlanEditor({
                     fat: int(x.fat),
                     items: x.items.split("\n").map((i) => i.trim()).filter(Boolean),
                     note: x.note,
+                    options: x.options
+                      .map((o) => ({ ...o, foods: o.foods.filter((f) => f.grams > 0) }))
+                      .filter((o) => o.foods.length),
                   },
                 ];
               }),
@@ -216,8 +235,14 @@ export function MealPlanEditor({
             <NumField label="Hidratos (g)" value={meals[m].carbs} onChange={set(m, "carbs")} integer />
             <NumField label="Grasa (g)" value={meals[m].fat} onChange={set(m, "fat")} integer />
           </div>
+          <OptionsEditor
+            meal={m}
+            options={meals[m].options}
+            foods={foods}
+            onChange={(options) => setMeals((s) => ({ ...s, [m]: { ...s[m], options } }))}
+          />
           <div className={labelClass}>
-            <label htmlFor={`plan-items-${m}`}>Qué incluye (una opción por línea)</label>
+            <label htmlFor={`plan-items-${m}`}>Otras indicaciones (texto libre, una por línea)</label>
             <textarea
               id={`plan-items-${m}`}
               className={`${inputClass} h-24 py-2`}
@@ -259,5 +284,172 @@ export function MealPlanEditor({
         }
       />
     </form>
+  );
+}
+
+/**
+ * Opciones de una toma (tanda 4): cada una con sus alimentos y cantidades. En Comida, un toque
+ * anota la opción entera. Los valores se calculan con el catálogo y el servidor los recalcula.
+ */
+function OptionsEditor({
+  meal,
+  options,
+  foods,
+  onChange,
+}: {
+  meal: Meal;
+  options: PlanOption[];
+  foods: FoodView[];
+  onChange: (options: PlanOption[]) => void;
+}) {
+  const [adding, setAdding] = useState<number | null>(null);
+  const [q, setQ] = useState("");
+  const results = adding === null ? [] : filterFoods(foods, normalizeName(q), null).slice(0, 8);
+  const update = (i: number, o: PlanOption) => onChange(options.map((x, j) => (j === i ? o : x)));
+  const byId = new Map(foods.map((f) => [f.id, f]));
+
+  function setGrams(i: number, k: number, raw: string) {
+    const o = options[i]!;
+    const g = parseDecimal(raw);
+    const f = o.foods[k]!;
+    const food = f.foodId ? byId.get(f.foodId) : undefined;
+    const per = food ?? (f.grams ? { kcal: (f.kcal / f.grams) * 100, protein: (f.protein / f.grams) * 100, carbs: (f.carbs / f.grams) * 100, fat: (f.fat / f.grams) * 100 } : null);
+    const v = per ? macrosForGrams(per, g) : { kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat };
+    update(i, { ...o, foods: o.foods.map((x, j) => (j === k ? { ...x, grams: g, ...v } : x)) });
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div>
+        <b className="text-[15px]">Opciones</b>
+        <p className="text-sm text-muted-foreground">
+          Combinaciones de alimentos con cantidades. En Comida aparecerá un botón por opción para anotarla entera con un toque.
+        </p>
+      </div>
+      {options.map((o, i) => {
+        const t = optionTotals(o);
+        return (
+          <div key={i} className="flex flex-col gap-2 rounded-xl bg-surface-2 p-2.5">
+            <div className="flex items-end gap-2">
+              <label className={`${labelClass} grow`}>
+                Nombre (opcional)
+                <input
+                  className={inputClass}
+                  value={o.name}
+                  maxLength={60}
+                  placeholder={optionShortName(i, { name: "" })}
+                  onChange={(e) => update(i, { ...o, name: e.target.value })}
+                />
+              </label>
+              <button
+                type="button"
+                className={`${ghostBtn} px-3 text-warn`}
+                onClick={() => onChange(options.filter((_, j) => j !== i))}
+                aria-label={`Quitar ${optionShortName(i, o)} de ${MEAL_LABEL[meal].toLowerCase()}`}
+              >
+                Quitar
+              </button>
+            </div>
+            {o.foods.length ? (
+              <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+                {o.foods.map((f, k) => (
+                  <li key={k} className="flex items-center gap-2 px-2 py-1.5">
+                    <span className="min-w-0 grow">
+                      <span className="block truncate font-semibold">{f.name}</span>
+                      <span className="text-sm text-muted-foreground tabular-nums">
+                        {formatFixed(f.kcal)} kcal · P {formatFixed(f.protein, 1)} g
+                      </span>
+                    </span>
+                    <label className="sr-only" htmlFor={`opt-${meal}-${i}-${k}`}>
+                      Gramos de {f.name}
+                    </label>
+                    <input
+                      id={`opt-${meal}-${i}-${k}`}
+                      inputMode="decimal"
+                      className={`${inputClass} w-20 text-right`}
+                      value={f.grams ? String(f.grams).replace(".", ",") : ""}
+                      onChange={(e) => setGrams(i, k, e.target.value)}
+                    />
+                    <span className="text-sm text-muted-foreground">g</span>
+                    <button
+                      type="button"
+                      aria-label={`Quitar ${f.name}`}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-lg text-xl text-muted-foreground hover:bg-surface-2"
+                      onClick={() => update(i, { ...o, foods: o.foods.filter((_, j) => j !== k) })}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-sm text-muted-foreground tabular-nums">
+              Total: {formatFixed(t.kcal)} kcal · P {formatFixed(t.protein)} · H {formatFixed(t.carbs)} · G {formatFixed(t.fat)} g
+            </p>
+            {adding === i ? (
+              <div className="flex flex-col gap-1.5">
+                <label className={labelClass}>
+                  Buscar alimento
+                  <input className={inputClass} type="search" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
+                </label>
+                {results.length ? (
+                  <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+                    {results.map((food) => (
+                      <li key={food.id}>
+                        <button
+                          type="button"
+                          className="flex min-h-11 w-full flex-col px-3 py-1.5 text-left hover:bg-surface-2"
+                          onClick={() => {
+                            const g = food.portion || 100;
+                            update(i, {
+                              ...o,
+                              foods: [...o.foods, { foodId: food.id, name: food.name, grams: g, ...macrosForGrams(food, g) }].slice(0, MAX_OPTION_FOODS),
+                            });
+                            setQ("");
+                            setAdding(null);
+                          }}
+                        >
+                          <span className="font-semibold">{food.name}</span>
+                          <span className="text-sm text-muted-foreground">{formatFixed(food.kcal)} kcal por 100 g</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Sin resultados.</p>
+                )}
+                <button type="button" className={ghostBtn} onClick={() => setAdding(null)}>
+                  Cancelar
+                </button>
+              </div>
+            ) : o.foods.length < MAX_OPTION_FOODS ? (
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center self-start font-semibold text-food underline-offset-4 hover:underline"
+                onClick={() => {
+                  setQ("");
+                  setAdding(i);
+                }}
+              >
+                + Añadir alimento
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+      {options.length < MAX_OPTIONS ? (
+        <button
+          type="button"
+          className={ghostBtn}
+          onClick={() => {
+            onChange([...options, { name: "", foods: [] }]);
+            setQ("");
+            setAdding(options.length);
+          }}
+        >
+          + Añadir opción a {MEAL_LABEL[meal].toLowerCase()}
+        </button>
+      ) : null}
+    </div>
   );
 }

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { GoalsForm, MealPlanEditor } from "@/app/(cliente)/ajustes/nutrition-settings";
 import { mealStatusColor, MEAL_STATUS_LABEL, DAY_STATUS } from "@/app/(cliente)/comida/_components/ui";
 import { SummaryCard } from "@/app/(cliente)/comida/_components/summary-card";
-import { getDayEntries, getNutritionContext, getRangeData, planTargets, type PlanView } from "@/app/(cliente)/comida/data";
+import { getDayEntries, getFoodCatalog, getNutritionContext, getRangeData, planTargets, type PlanView } from "@/app/(cliente)/comida/data";
 import { comidaHref, type ComidaParams } from "@/app/(cliente)/comida/href";
 import { addDays, formatKeyLong, isDayKey, madridToday } from "@/lib/logic/dates";
 import { evaluateDay, GOAL_TYPE_LABEL, goalTypeOf, MEAL_LABEL, MEALS, periodRange, type Goals, type PeriodKind } from "@/lib/logic/nutrition";
@@ -53,7 +53,11 @@ async function Content({
   const period = periodRange(KINDS[vista]!, off, today);
 
   // Objetivos y plan: los puede leer con nutrición o con permiso de asignar (RLS).
-  const ctx = await getNutritionContext(supabase, clientId);
+  const [ctx, catalog] = await Promise.all([
+    getNutritionContext(supabase, clientId),
+    // Catálogo para las opciones del plan: alimentos base y los propios del cliente (RLS: is_linked).
+    canAssign ? getFoodCatalog(supabase, clientId, today) : Promise.resolve({ foods: [], recentIds: [] }),
+  ]);
 
   return (
     <div className="flex flex-col">
@@ -96,6 +100,7 @@ async function Content({
             goals={ctx.goals}
             plan={ctx.plan}
             forPro
+            foods={catalog.foods}
             saveAction={saveClientMealPlan.bind(null, clientId)}
             clearAction={clearClientMealPlan.bind(null, clientId)}
           />
@@ -276,6 +281,11 @@ function ReadOnlyPlan({ plan }: { plan: PlanView | null }) {
                     {formatFixed(t.kcal)} kcal · P {formatFixed(t.protein)} (mín. {formatFixed(t.proteinMin)}) g
                   </div>
                   {t.items.length ? <div className="text-sm text-muted-foreground">{t.items.join(" · ")}</div> : null}
+                  {t.options.map((o, i) => (
+                    <div key={i} className="text-sm text-muted-foreground">
+                      <b>{o.name || `Opción ${i + 1}`}:</b> {o.foods.map((f) => `${f.name} ${Math.round(f.grams)} g`).join(", ")}
+                    </div>
+                  ))}
                   {t.note ? <div className="text-sm">{t.note}</div> : null}
                 </>
               ) : (

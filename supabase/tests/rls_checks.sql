@@ -696,5 +696,96 @@ do $$ begin
     'FALLO 13h: alimentos base duplicados';
 end $$;
 
+-- 14. Tanda 4 (0012): semanas de descarga, entrenos sin duplicar y opciones del plan
+-- D se vincula con P (sin permisos todavía) y marca una semana de descarga.
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select set_config('test.code_d', public.create_invitation(null), true);
+reset role;
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+select set_config('test.link_d', public.accept_invitation(current_setting('test.code_d'))::text, true);
+insert into public.deload_weeks (user_id, week_start)
+values ('44444444-4444-4444-4444-444444444444', date_trunc('week', current_date)::date);
+do $$ begin
+  begin
+    insert into public.deload_weeks (user_id, week_start)
+    values ('44444444-4444-4444-4444-444444444444', date_trunc('week', current_date)::date + 2);
+    raise exception 'FALLO 14a: se acepta una semana que no empieza en lunes';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.deload_weeks (user_id, week_start)
+    values ('22222222-2222-2222-2222-222222222222', date_trunc('week', current_date)::date);
+    raise exception 'FALLO 14b: D marca descargas de otra persona';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+-- Entreno con referencia del teléfono: el segundo envío con la misma referencia se rechaza.
+insert into public.workouts (user_id, name, started_at, duration_seconds, client_ref)
+values ('44444444-4444-4444-4444-444444444444', 'Sin red', now(), 1800, 'aaaaaaaa-0000-4000-8000-000000000001');
+do $$ begin
+  begin
+    insert into public.workouts (user_id, name, started_at, duration_seconds, client_ref)
+    values ('44444444-4444-4444-4444-444444444444', 'Sin red', now(), 1800, 'aaaaaaaa-0000-4000-8000-000000000001');
+    raise exception 'FALLO 14c: entreno duplicado con la misma referencia';
+  exception when unique_violation then null;
+  end;
+end $$;
+-- Plan con opciones: D lo crea y guarda opciones; más de 8 se rechaza.
+insert into public.meal_plans (id, client_id, created_by)
+values ('bbbbbbbb-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', '44444444-4444-4444-4444-444444444444');
+insert into public.meal_plan_items (plan_id, meal, kcal, protein, carbs, fat, protein_min, options)
+values ('bbbbbbbb-0000-4000-8000-000000000001', 'breakfast', 500, 30, 60, 15, 21,
+        '[{"name":"Opción 1","foods":[{"food_id":null,"name":"Avena","grams":60,"kcal":233,"protein":8,"carbs":40,"fat":4}]}]');
+do $$ begin
+  begin
+    update public.meal_plan_items set options = (select jsonb_agg(x) from generate_series(1, 9) x)
+    where plan_id = 'bbbbbbbb-0000-4000-8000-000000000001';
+    raise exception 'FALLO 14d: más de 8 opciones por toma';
+  exception when check_violation then null;
+  end;
+end $$;
+reset role;
+
+-- P sin permiso de entrenamiento no ve las descargas; con permiso las ve pero no las cambia.
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.deload_weeks) = 0, 'FALLO 14e: P ve descargas sin permiso';
+end $$;
+reset role;
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+select public.set_link_permissions(current_setting('test.link_d')::uuid, '{"share_training": true}');
+reset role;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.deload_weeks) = 1, 'FALLO 14f: P no ve las descargas compartidas';
+  delete from public.deload_weeks;
+  begin
+    insert into public.deload_weeks (user_id, week_start)
+    values ('44444444-4444-4444-4444-444444444444', date_trunc('week', current_date)::date - 7);
+    raise exception 'FALLO 14g: P marca descargas del cliente';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.deload_weeks) = 1, 'FALLO 14h: P ha borrado descargas del cliente';
+end $$;
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.deload_weeks) = 0, 'FALLO 14i: Q ve descargas de D';
+end $$;
+reset role;
+
+-- anon no ve el código de barras de los alimentos
+set local role anon;
+do $$ begin
+  begin
+    perform barcode from public.foods limit 1;
+    raise exception 'FALLO 14j: anon lee foods.barcode';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

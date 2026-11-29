@@ -8,6 +8,7 @@ import { madridToday } from "@/lib/logic/dates";
 import { MEALS } from "@/lib/logic/nutrition";
 import { bodyEntrySchema, bodyRow } from "@/lib/validation/body";
 import { goalsRow, goalsSchema, mealPlanSchema } from "@/lib/validation/nutrition";
+import { resolvePlanOptions } from "@/lib/meal-options-server";
 import { assignSchema, clientIdSchema, commentSchema, firstError, noteSchema } from "@/lib/validation/pro";
 import { routineSchema } from "@/lib/validation/training";
 import { replaceRoutineItems } from "./routines";
@@ -235,6 +236,7 @@ export async function saveClientMealPlan(clientId: string, input: unknown): Prom
       .insert({ id: planId, client_id: clientId, created_by: userId, name: name || "Plan de tu profesional", active: true });
     if (error) return fail(NO_ASSIGN_NUTRITION);
   }
+  const options = await resolvePlanOptions(supabase, meals);
   const { error } = await supabase.from("meal_plan_items").upsert(
     MEALS.map((m) => ({
       plan_id: planId!,
@@ -246,6 +248,7 @@ export async function saveClientMealPlan(clientId: string, input: unknown): Prom
       protein_min: meals[m].proteinMin,
       items: meals[m].items.filter(Boolean),
       note: meals[m].note || null,
+      options: options[m],
     })),
     { onConflict: "plan_id,meal" },
   );

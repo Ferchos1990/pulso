@@ -29,7 +29,7 @@ test("registra peso y medidas con pliegues, el aviso desaparece, edita y borra",
   await weight.getByLabel("Peso (kg)").fill("80,4");
   await weight.getByRole("button", { name: "Guardar" }).click();
   await expect(weight).toBeHidden();
-  await expect(page.getByRole("region", { name: "Último peso" }).getByText("80,4")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Peso y medidas principales" }).getByText("80,4", { exact: true })).toBeVisible();
   // Queda el aviso de medidas
   await expect(page.getByRole("button", { name: /Toca registrar medidas/ })).toBeVisible();
 

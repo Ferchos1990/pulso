@@ -47,11 +47,5 @@ export function TabIcon({ id }: { id: TabId }) {
           <path d="M9 10a4 4 0 0 1 6 0M12 10l1.5-1.5" />
         </svg>
       );
-    case "informes":
-      return (
-        <svg {...common}>
-          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-        </svg>
-      );
   }
 }

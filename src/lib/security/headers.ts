@@ -50,13 +50,17 @@ export function contentSecurityPolicy({ supabaseUrl, dev }: { supabaseUrl?: stri
 }
 
 /**
- * Permissions-Policy: geolocalización y pantalla encendida solo para Pulso (grabar actividades);
- * cámara, micrófono, pagos, etc. desactivados.
+ * Permissions-Policy: geolocalización y pantalla encendida solo para Pulso (grabar actividades y
+ * entrenar); cámara solo para Pulso (escáner de códigos de barras de Comida, tanda 4: la imagen
+ * se procesa en el teléfono). Micrófono, pagos, etc. desactivados.
+ *
+ * La CSP no necesita cambios para el escáner: ZXing va empaquetado con la app ('self') y la
+ * consulta a Open Food Facts la hace el servidor (server action), no el navegador.
  */
 export const PERMISSIONS_POLICY = [
   "geolocation=(self)",
   "screen-wake-lock=(self)",
-  "camera=()",
+  "camera=(self)",
   "microphone=()",
   "payment=()",
   "usb=()",

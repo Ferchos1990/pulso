@@ -4,9 +4,10 @@ import { hasSupabase } from "./helpers/users";
 // Las pestañas solo se ven con sesión (usuario de prueba creado en auth.setup.ts).
 test.skip(!hasSupabase, "Necesita las claves de Supabase en .env.local");
 
-const TABS = ["Hoy", "Entrenar", "Actividad", "Comida", "Cuerpo", "Informes"];
+// Tanda 4: sin pestaña Informes (cada sección tiene los suyos dentro).
+const TABS = ["Hoy", "Entrenar", "Actividad", "Comida", "Cuerpo"];
 
-test("la raíz redirige a /hoy y muestra las 6 pestañas", async ({ page }) => {
+test("la raíz redirige a /hoy y muestra las 5 pestañas", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/hoy$/);
 

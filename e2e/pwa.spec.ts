@@ -25,13 +25,62 @@ test("el service worker muestra la página sin conexión y solo guarda archivos 
     return urls;
   });
   expect(cached).toContain("/offline");
-  const allowed = /^\/(offline$|_next\/static\/|icons\/|splash\/|maplibre\/)/;
+  // Única excepción (tanda 4): la copia de Entrenar y de la sesión para entrenar sin cobertura.
+  const allowed = /^\/(offline$|_next\/static\/|icons\/|splash\/|maplibre\/|entrenar$|entrenar\/sesion$)/;
   expect(cached.filter((p) => !allowed.test(p))).toEqual([]);
 
   await context.setOffline(true);
   await page.goto("/comida").catch(() => undefined);
   await expect(page.getByRole("heading", { name: "Sin conexión" })).toBeVisible();
   await context.setOffline(false);
+});
+
+test("entreno sin cobertura: empezar, anotar y terminar sin red; se sincroniza al volver", async ({ page, context }) => {
+  await page.goto("/entrenar");
+  await expect(page.getByRole("heading", { name: "Rutinas" })).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+    }
+  });
+  // La app guarda la copia de Entrenar unos segundos después de abrirse.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const c = await caches.open("pulso-entreno");
+          return (await c.keys()).map((r) => new URL(r.url).pathname).sort();
+        }),
+      { timeout: 20_000 },
+    )
+    .toEqual(["/entrenar", "/entrenar/sesion"]);
+
+  await context.setOffline(true);
+  await page.goto("/entrenar");
+  await expect(page.getByRole("heading", { name: "Rutinas" })).toBeVisible();
+  await page.getByRole("button", { name: "Entreno libre" }).click();
+  await expect(page).toHaveURL(/\/entrenar\/sesion$/);
+  await page.getByRole("button", { name: "Añadir ejercicio" }).click();
+  const dialog = page.getByRole("dialog", { name: "Elegir ejercicio" });
+  await dialog.getByLabel("Buscar ejercicio").fill("press banca");
+  await dialog.getByRole("button", { name: /^Press banca/ }).first().click();
+  const bench = page.getByRole("region", { name: "Press banca" });
+  await bench.getByLabel("Kilos serie 1").fill("60");
+  await bench.getByLabel("Repeticiones serie 1").fill("8");
+  await bench.getByRole("button", { name: "Marcar serie 1 hecha" }).click();
+  await page.getByRole("button", { name: "Terminar" }).click();
+  await expect(page.getByRole("button", { name: /Pendiente de sincronizar · 1 entreno/ })).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByRole("button", { name: /Pendiente de sincronizar/ })).toBeHidden({ timeout: 20_000 });
+  await page.goto("/entrenar");
+  await expect(page.getByRole("link", { name: /Entreno libre/ }).first()).toBeVisible();
+  // Limpieza: borra el entreno de prueba.
+  await page.getByRole("link", { name: /Entreno libre/ }).first().click();
+  await page.getByRole("button", { name: "Borrar entreno" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Borrar/ }).click();
+  await expect(page).toHaveURL(/\/entrenar$/);
 });
 
 test("el manifest y los iconos de la PWA están publicados", async ({ request }) => {
