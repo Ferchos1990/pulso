@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/logic/dates";
-import { isFoodCategory, type FoodCategory } from "@/lib/logic/nutrition";
+import { DEFAULT_GOAL_TYPE, isFoodCategory, isGoalType, type FoodCategory } from "@/lib/logic/nutrition";
 import type { DayData, EntryMeal, Goals, Mark, Meal, MealPlan, MealPlanTarget } from "@/lib/logic/nutrition";
 import { getBaseFoods, type BaseFoodRow } from "@/lib/catalog";
 import type { Database } from "@/lib/supabase/types";
@@ -23,12 +23,12 @@ export type NutritionContext = {
   adherenceTarget: number;
 };
 
-const DEFAULT_GOALS: Goals = { kcal: 2000, protein: 120, carbs: 200, fat: 70 };
+const DEFAULT_GOALS: Goals = { kcal: 2000, protein: 120, carbs: 200, fat: 70, goalType: DEFAULT_GOAL_TYPE };
 
 /** Objetivos diarios, plan por comidas activo y ajustes de adherencia del usuario. */
 export async function getNutritionContext(supabase: DB, userId: string): Promise<NutritionContext> {
   const [{ data: g }, { data: s }, { data: p }] = await Promise.all([
-    supabase.from("nutrition_goals").select("kcal, protein, carbs, fat").eq("user_id", userId).maybeSingle(),
+    supabase.from("nutrition_goals").select("kcal, protein, carbs, fat, goal_type").eq("user_id", userId).maybeSingle(),
     supabase
       .from("user_settings")
       .select("free_meals_per_week, adherence_target_pct")
@@ -72,7 +72,15 @@ export async function getNutritionContext(supabase: DB, userId: string): Promise
   }
 
   return {
-    goals: g ? { kcal: g.kcal, protein: g.protein, carbs: g.carbs, fat: g.fat } : DEFAULT_GOALS,
+    goals: g
+      ? {
+          kcal: g.kcal,
+          protein: g.protein,
+          carbs: g.carbs,
+          fat: g.fat,
+          goalType: isGoalType(g.goal_type) ? g.goal_type : DEFAULT_GOAL_TYPE,
+        }
+      : DEFAULT_GOALS,
     plan,
     freePerWeek: s?.free_meals_per_week ?? 2,
     adherenceTarget: s?.adherence_target_pct ?? 80,

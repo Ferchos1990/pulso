@@ -8,7 +8,7 @@ import { SummaryCard } from "@/app/(cliente)/comida/_components/summary-card";
 import { getDayEntries, getNutritionContext, getRangeData, planTargets, type PlanView } from "@/app/(cliente)/comida/data";
 import { comidaHref, type ComidaParams } from "@/app/(cliente)/comida/href";
 import { addDays, formatKeyLong, isDayKey, madridToday } from "@/lib/logic/dates";
-import { evaluateDay, MEAL_LABEL, MEALS, periodRange, type Goals, type PeriodKind } from "@/lib/logic/nutrition";
+import { evaluateDay, GOAL_TYPE_LABEL, goalTypeOf, MEAL_LABEL, MEALS, periodRange, type Goals, type PeriodKind } from "@/lib/logic/nutrition";
 import { formatFixed } from "@/lib/logic/training";
 import { clearClientMealPlan, saveClientGoals, saveClientMealPlan } from "../../../_lib/actions";
 import { logAccess, requireProClient } from "../../../_lib/data";
@@ -233,9 +233,10 @@ async function Tracking({
 
 function ReadOnlyGoals({ goals }: { goals: Goals }) {
   return (
-    <dl className={`${panel} grid grid-cols-2 gap-2 sm:grid-cols-4`}>
+    <dl className={`${panel} grid grid-cols-2 gap-2 sm:grid-cols-5`}>
       {(
         [
+          ["Tipo", GOAL_TYPE_LABEL[goalTypeOf(goals)]],
           ["Calorías", `${formatFixed(goals.kcal)} kcal`],
           ["Proteína", `${formatFixed(goals.protein)} g`],
           ["Hidratos", `${formatFixed(goals.carbs)} g`],

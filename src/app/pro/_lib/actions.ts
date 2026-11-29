@@ -7,7 +7,7 @@ import { requireProSession } from "@/lib/auth/pro";
 import { madridToday } from "@/lib/logic/dates";
 import { MEALS } from "@/lib/logic/nutrition";
 import { bodyEntrySchema, bodyRow } from "@/lib/validation/body";
-import { goalsSchema, mealPlanSchema } from "@/lib/validation/nutrition";
+import { goalsRow, goalsSchema, mealPlanSchema } from "@/lib/validation/nutrition";
 import { assignSchema, clientIdSchema, commentSchema, firstError, noteSchema } from "@/lib/validation/pro";
 import { routineSchema } from "@/lib/validation/training";
 import { replaceRoutineItems } from "./routines";
@@ -197,7 +197,7 @@ export async function saveClientGoals(clientId: string, input: unknown): Promise
   // update (no upsert): la fila existe desde el registro y el profesional no puede insertar (goals_insert).
   const { data, error } = await s.supabase
     .from("nutrition_goals")
-    .update({ ...parsed.data, updated_by: s.userId, updated_at: new Date().toISOString() })
+    .update({ ...goalsRow(parsed.data), updated_by: s.userId, updated_at: new Date().toISOString() })
     .eq("user_id", clientId)
     .select("user_id");
   if (error || !data?.length) return fail(NO_ASSIGN_NUTRITION);

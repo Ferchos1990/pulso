@@ -682,6 +682,7 @@ export type Database = {
         Row: {
           carbs: number
           fat: number
+          goal_type: string
           kcal: number
           protein: number
           updated_at: string
@@ -691,6 +692,7 @@ export type Database = {
         Insert: {
           carbs?: number
           fat?: number
+          goal_type?: string
           kcal?: number
           protein?: number
           updated_at?: string
@@ -700,6 +702,7 @@ export type Database = {
         Update: {
           carbs?: number
           fat?: number
+          goal_type?: string
           kcal?: number
           protein?: number
           updated_at?: string

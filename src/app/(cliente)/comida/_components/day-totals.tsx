@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type Goals } from "@/lib/logic/nutrition";
+import { GOAL_TYPE_LABEL, goalTypeOf, type Goals } from "@/lib/logic/nutrition";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { useDay } from "./day-state";
@@ -23,6 +23,9 @@ function DayTotalsView({ evalDay, goals }: { evalDay: ReturnType<typeof useDay>[
         <div>
           <div className="font-heading text-5xl leading-none font-bold tabular-nums">{formatFixed(t.kcal)}</div>
           <div className="text-[15px] text-muted-foreground">de {formatFixed(goals.kcal)} kcal</div>
+          <span className="mt-1.5 inline-flex rounded-full bg-food/12 px-2.5 py-0.5 text-sm font-semibold text-food">
+            Objetivo: {GOAL_TYPE_LABEL[goalTypeOf(goals)]}
+          </span>
           <Link href="/ajustes#objetivos" className="mt-1 inline-flex min-h-11 items-center font-semibold text-food underline-offset-4 hover:underline">
             Cambiar objetivo
           </Link>

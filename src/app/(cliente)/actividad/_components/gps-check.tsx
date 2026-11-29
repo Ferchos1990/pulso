@@ -11,9 +11,16 @@ export function GpsCheck() {
       setMsg({ text: "Este navegador no da acceso al GPS.", ok: false });
       return;
     }
-    setMsg({ text: "Pidiendo tu ubicación… acepta el permiso si aparece.", ok: true });
+    setMsg({
+      text: "Pidiendo tu ubicación… acepta el permiso si aparece.",
+      ok: true,
+    });
     navigator.geolocation.getCurrentPosition(
-      (p) => setMsg({ text: `GPS activo, con precisión de ±${Math.round(p.coords.accuracy)} m. Ya puedes grabar.`, ok: true }),
+      (p) =>
+        setMsg({
+          text: `GPS activo, con precisión de ±${Math.round(p.coords.accuracy)} m. Ya puedes grabar.`,
+          ok: true,
+        }),
       (e) =>
         setMsg({
           ok: false,
@@ -30,10 +37,20 @@ export function GpsCheck() {
 
   return (
     <div>
-      <button type="button" onClick={check} className="min-h-11 font-semibold text-move underline-offset-4 hover:underline">
+      <button
+        type="button"
+        onClick={check}
+        className="min-h-11 font-semibold text-move underline-offset-4 hover:underline"
+      >
         Comprobar el GPS
       </button>
-      <p aria-live="polite" className="text-[15px]" style={{ color: msg ? (msg.ok ? "var(--food)" : "var(--warn)") : undefined }}>
+      <p
+        aria-live="polite"
+        className="text-[15px] empty:hidden"
+        style={{
+          color: msg ? (msg.ok ? "var(--food)" : "var(--warn)") : undefined,
+        }}
+      >
         {msg?.text}
       </p>
     </div>

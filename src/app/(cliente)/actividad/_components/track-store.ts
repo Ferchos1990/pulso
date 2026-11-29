@@ -1,7 +1,12 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { isSportId, parseTrack, type Recording, type SportId } from "@/lib/logic/activity";
+import {
+  isSportId,
+  parseTrack,
+  type Recording,
+  type SportId,
+} from "@/lib/logic/activity";
 
 /**
  * Actividad en curso guardada en localStorage solo como borrador temporal (CLAUDE.md, regla 7):
@@ -35,7 +40,14 @@ function parse(raw: string | null): TrackDraft | null {
   if (!raw) return null;
   try {
     const d = JSON.parse(raw) as Partial<TrackDraft> | null;
-    if (!d || !isSportId(d.sport) || typeof d.start !== "number" || typeof d.acc !== "number" || typeof d.since !== "number") return null;
+    if (
+      !d ||
+      !isSportId(d.sport) ||
+      typeof d.start !== "number" ||
+      typeof d.acc !== "number" ||
+      typeof d.since !== "number"
+    )
+      return null;
     const rec = d.rec as Partial<Recording> | undefined;
     return {
       sport: d.sport,
@@ -43,7 +55,11 @@ function parse(raw: string | null): TrackDraft | null {
       acc: d.acc,
       since: d.since,
       paused: !!d.paused,
-      rec: { points: parseTrack(rec?.points), distance: Number(rec?.distance) || 0, gapNext: !!rec?.gapNext },
+      rec: {
+        points: parseTrack(rec?.points),
+        distance: Number(rec?.distance) || 0,
+        gapNext: !!rec?.gapNext,
+      },
     };
   } catch {
     return null;
@@ -53,7 +69,14 @@ function parse(raw: string | null): TrackDraft | null {
 /** Grabación nueva (se guarda al pulsar «Empezar con GPS»). */
 export function newTrackDraft(sport: SportId): TrackDraft {
   const start = Date.now();
-  return { sport, start, acc: 0, since: start, paused: false, rec: { points: [], distance: 0, gapNext: false } };
+  return {
+    sport,
+    start,
+    acc: 0,
+    since: start,
+    paused: false,
+    rec: { points: [], distance: 0, gapNext: false },
+  };
 }
 
 export function loadTrack(userId: string): TrackDraft | null {

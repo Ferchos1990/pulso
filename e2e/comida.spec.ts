@@ -109,10 +109,13 @@ test("objetivos diarios y plan por comidas en Ajustes", async ({ page }) => {
   const goals = page.getByRole("region", { name: "Objetivos diarios" });
   await goals.getByLabel("Calorías al día (kcal)").fill("2500");
   await goals.getByLabel("Proteína (g)").fill("150");
+  await expect(goals.getByRole("button", { name: "Mantenimiento" })).toHaveAttribute("aria-pressed", "true");
+  await goals.getByRole("button", { name: "Déficit" }).click();
   await goals.getByRole("button", { name: "Guardar objetivos" }).click();
   await expect(goals.getByText("Objetivos guardados.")).toBeVisible();
   await page.reload();
   await expect(goals.getByLabel("Calorías al día (kcal)")).toHaveValue("2500");
+  await expect(goals.getByRole("button", { name: "Déficit" })).toHaveAttribute("aria-pressed", "true");
 
   const plan = page.getByRole("region", { name: "Plan por comidas" });
   await plan.getByRole("button", { name: "Repartir mi objetivo 20/40/40" }).click();
@@ -129,6 +132,9 @@ test("objetivos diarios y plan por comidas en Ajustes", async ({ page }) => {
   await expect(b.getByText("Objetivo: 450 kcal · P 30 · H")).toBeVisible();
   await b.getByRole("button", { name: "Ver plan" }).click();
   await expect(page.getByRole("dialog").getByText("Yogur con avena")).toBeVisible();
+  // Déficit: la toma cumple entre el 60 % y el 105 % (270–473 kcal de 450)
+  await expect(page.getByRole("dialog").getByText("Tipo de objetivo: Déficit")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/entre 270 y 473 kcal/)).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Quitar el plan vuelve al reparto automático

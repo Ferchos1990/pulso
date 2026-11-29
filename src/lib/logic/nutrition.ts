@@ -38,7 +38,24 @@ export type Mark = (typeof MARKS)[number];
 export const MARK_LABEL: Record<Mark, string> = { ok: "✓ Cumplida", fast: "Ayuno", no: "✗ No", free: "Libre" };
 
 export type Macros = { kcal: number; protein: number; carbs: number; fat: number };
-export type Goals = Macros;
+
+/** Tipo de objetivo (migración 0011). Cambia los márgenes de cumplimiento de cada toma y del día. */
+export const GOAL_TYPES = ["deficit", "maintenance", "surplus"] as const;
+export type GoalType = (typeof GOAL_TYPES)[number];
+export const DEFAULT_GOAL_TYPE: GoalType = "maintenance";
+
+export const GOAL_TYPE_LABEL: Record<GoalType, string> = {
+  deficit: "Déficit",
+  maintenance: "Mantenimiento",
+  surplus: "Superávit",
+};
+
+export function isGoalType(v: unknown): v is GoalType {
+  return typeof v === "string" && (GOAL_TYPES as readonly string[]).includes(v);
+}
+
+/** Objetivo diario. Sin `goalType` se evalúa como mantenimiento (comportamiento de v1). */
+export type Goals = Macros & { goalType?: GoalType };
 
 /** Objetivo de una toma en el plan (con mínimo de proteína). */
 export type MealPlanTarget = Macros & { proteinMin: number };
@@ -112,24 +129,73 @@ export function mealTarget(meal: Meal, goals: Goals, plan?: MealPlan | null): Me
 // Evaluación de una toma (mealRaw)
 // ─────────────────────────────────────────────
 
-/** Límites de una toma: cumple entre el 70 % y el 115 % de las kcal y con la proteína mínima. */
+/** Límites de una toma en mantenimiento: cumple entre el 70 % y el 115 % de las kcal y con la proteína mínima. */
 export const MEAL_KCAL_MIN = 0.7;
 export const MEAL_KCAL_MAX = 1.15;
 
-export function evaluateMeal(entries: Macros[], target: MealTarget, mark?: Mark | null): MealEval {
+/** Márgenes de kcal (fracción del objetivo) dentro de los que se cumple. */
+export type KcalRange = { min: number; max: number };
+
+/**
+ * Márgenes por tipo de objetivo:
+ * - Mantenimiento: toma 70–115 %, día 80–110 %.
+ * - Déficit: no pasar del objetivo (+5 %); comer menos cumple hasta el 60 % de la toma o el 75 % del día.
+ * - Superávit: llegar al objetivo (−5 %) sin pasar del 120 %.
+ */
+export const KCAL_RANGES: Record<GoalType, { meal: KcalRange; day: KcalRange }> = {
+  maintenance: { meal: { min: MEAL_KCAL_MIN, max: MEAL_KCAL_MAX }, day: { min: 0.8, max: 1.1 } },
+  deficit: { meal: { min: 0.6, max: 1.05 }, day: { min: 0.75, max: 1.05 } },
+  surplus: { meal: { min: 0.95, max: 1.2 }, day: { min: 0.95, max: 1.2 } },
+};
+
+/** Motivo cuando, en déficit, se come demasiado poco. */
+export const DEFICIT_TOO_LOW = "Demasiado por debajo del objetivo: comer muy poco frena la recuperación";
+
+export function goalTypeOf(goals: Pick<Goals, "goalType">): GoalType {
+  return goals.goalType ?? DEFAULT_GOAL_TYPE;
+}
+
+/** Explicación de la regla en lenguaje sencillo (para «Ver plan»). */
+export function goalRuleText(type: GoalType): { meal: string; day: string } {
+  switch (type) {
+    case "deficit":
+      return {
+        meal: "Cada toma cumple si no pasas de su objetivo (margen del 5 %) y llegas a la proteína mínima. Comer menos también cumple, pero solo hasta el 60 % de la toma: por debajo, no cumple.",
+        day: "El día cumple si no pasas del objetivo diario (margen del 5 %) y llegas a la proteína. Comer menos cumple hasta el 75 % del objetivo; por debajo no cumple, porque comer muy poco frena la recuperación.",
+      };
+    case "surplus":
+      return {
+        meal: "Cada toma cumple si llegas a su objetivo (margen del 5 %) sin pasar del 120 % y con la proteína mínima. Quedarse corto no cumple.",
+        day: "El día cumple si llegas al objetivo diario (margen del 5 %) sin pasar del 120 % y con la proteína. Quedarse corto no cumple.",
+      };
+    default:
+      return {
+        meal: "Cada toma cumple si está entre el 70 % y el 115 % de su objetivo y llegas a la proteína mínima.",
+        day: "El día cumple si está entre el 80 % y el 110 % del objetivo diario y llegas a la proteína.",
+      };
+  }
+}
+
+export function evaluateMeal(
+  entries: Macros[],
+  target: MealTarget,
+  mark?: Mark | null,
+  goalType: GoalType = DEFAULT_GOAL_TYPE,
+): MealEval {
   const totals = sumMacros(entries);
+  const range = KCAL_RANGES[goalType].meal;
   let auto: MealEval["auto"] = null;
   let why = "";
   if (entries.length) {
-    if (totals.kcal > target.kcal * MEAL_KCAL_MAX) {
+    if (totals.kcal > target.kcal * range.max) {
       auto = "no";
       why = `Te pasaste ${fmt(totals.kcal - target.kcal)} kcal`;
     } else if (totals.protein < target.proteinMin) {
       auto = "no";
       why = `Falta proteína: ${fmt(totals.protein)} g de ${target.proteinMin} g mínimo`;
-    } else if (totals.kcal < target.kcal * MEAL_KCAL_MIN) {
+    } else if (totals.kcal < target.kcal * range.min) {
       auto = "no";
-      why = `Te quedaste corto: ${fmt(totals.kcal)} de ${target.kcal} kcal`;
+      why = goalType === "deficit" ? DEFICIT_TOO_LOW : `Te quedaste corto: ${fmt(totals.kcal)} de ${target.kcal} kcal`;
     } else {
       auto = "ok";
       why = "Dentro del objetivo";
@@ -143,12 +209,15 @@ export function evaluateMeal(entries: Macros[], target: MealTarget, mark?: Mark 
 // Evaluación del día con compensación (dayEval + mealEval)
 // ─────────────────────────────────────────────
 
+/** Límites del día en mantenimiento (ver `KCAL_RANGES` para los demás tipos). */
 export const DAY_KCAL_MIN = 0.8;
 export const DAY_KCAL_MAX = 1.1;
 export const DAY_PROTEIN_MIN = 0.85;
 
 export function evaluateDay(day: DayData, goals: Goals, plan?: MealPlan | null): DayEval {
   const totals = sumMacros(day.entries);
+  const goalType = goalTypeOf(goals);
+  const range = KCAL_RANGES[goalType].day;
   const meals = Object.fromEntries(
     MEALS.map((m) => [
       m,
@@ -156,6 +225,7 @@ export function evaluateDay(day: DayData, goals: Goals, plan?: MealPlan | null):
         day.entries.filter((e) => e.meal === m),
         mealTarget(m, goals, plan),
         day.marks[m],
+        goalType,
       ),
     ]),
   ) as Record<Meal, MealEval>;
@@ -170,12 +240,15 @@ export function evaluateDay(day: DayData, goals: Goals, plan?: MealPlan | null):
   else if (free) {
     status = "free";
     why = "Incluye una comida libre";
-  } else if (totals.kcal > goals.kcal * DAY_KCAL_MAX) {
+  } else if (totals.kcal > goals.kcal * range.max) {
     status = "no";
     why = `+${fmt(totals.kcal - goals.kcal)} kcal sobre el objetivo diario`;
-  } else if (!fast && totals.kcal < goals.kcal * DAY_KCAL_MIN) {
+  } else if (!fast && totals.kcal < goals.kcal * range.min) {
     status = "no";
-    why = `${fmt(goals.kcal - totals.kcal)} kcal por debajo del objetivo diario`;
+    why =
+      goalType === "deficit"
+        ? `${DEFICIT_TOO_LOW} (${fmt(totals.kcal)} de ${fmt(goals.kcal)} kcal)`
+        : `${fmt(goals.kcal - totals.kcal)} kcal por debajo del objetivo diario`;
   } else if (totals.protein < goals.protein * DAY_PROTEIN_MIN) {
     status = "no";
     why = `Proteína del día: ${fmt(totals.protein)} de ${goals.protein} g`;
@@ -355,13 +428,13 @@ export function dailyBars(s: PeriodSummary, kind: "week" | "month"): KcalBar[] {
   });
 }
 
-/** Barras del año: media mensual de kcal (fuera si supera el 110 % del objetivo). */
+/** Barras del año: media mensual de kcal (fuera si supera el máximo del día según el tipo de objetivo). */
 export function yearBars(input: Omit<PeriodInput, "from" | "to">, year: number): KcalBar[] {
   return "EFMAMJJASOND".split("").map((label, i) => {
     const from = `${year}-${String(i + 1).padStart(2, "0")}-01`;
     const s = periodSummary({ ...input, from, to: startOfMonthKey(from, 1) });
     const kcal = s.avg ? Math.round(s.avg.kcal) : 0;
-    const tone: BarTone = !s.avg ? "none" : s.avg.kcal > input.goals.kcal * DAY_KCAL_MAX ? "no" : "ok";
+    const tone: BarTone = !s.avg ? "none" : s.avg.kcal > input.goals.kcal * KCAL_RANGES[goalTypeOf(input.goals)].day.max ? "no" : "ok";
     return { key: from, label, kcal, tone };
   });
 }
@@ -377,7 +450,7 @@ export type WeekRemaining = {
   days: number;
   perDay: number;
   todayIncluded: boolean;
-  /** true si la media resultante baja del 80 % del objetivo: «compensa poco a poco». */
+  /** true si la media resultante baja del mínimo diario (80 % en mantenimiento): «compensa poco a poco». */
   warn: boolean;
 };
 
@@ -397,7 +470,7 @@ export function weekRemaining(s: PeriodSummary, today: string, goals: Goals): We
     days,
     perDay: Math.max(0, left) / days,
     todayIncluded: !todayDone,
-    warn: left / days < goals.kcal * DAY_KCAL_MIN,
+    warn: left / days < goals.kcal * KCAL_RANGES[goalTypeOf(goals)].day.min,
   };
 }
 

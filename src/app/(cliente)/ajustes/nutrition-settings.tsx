@@ -3,12 +3,24 @@
 import { useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { ConfirmSheet } from "@/components/sheet";
-import { MEAL_LABEL, MEALS, splitGoal, type Goals, type Meal } from "@/lib/logic/nutrition";
+import { cn } from "@/lib/utils";
+import {
+  DEFAULT_GOAL_TYPE,
+  GOAL_TYPE_LABEL,
+  GOAL_TYPES,
+  goalRuleText,
+  MEAL_LABEL,
+  MEALS,
+  splitGoal,
+  type Goals,
+  type GoalType,
+  type Meal,
+} from "@/lib/logic/nutrition";
 import { parseDecimal } from "@/lib/logic/training";
 import { clearMealPlan, saveGoals, saveMealPlan, type ActionResult } from "../comida/actions";
 import type { PlanView } from "../comida/data";
 import { NumField, TextField } from "../comida/_components/fields";
-import { ghostBtn, inputClass, labelClass, primaryBtn } from "../comida/_components/ui";
+import { chipClass, ghostBtn, inputClass, labelClass, primaryBtn } from "../comida/_components/ui";
 
 const int = (v: string) => Math.round(parseDecimal(v));
 
@@ -25,6 +37,7 @@ export function GoalsForm({
   const [p, setP] = useState(String(goals.protein));
   const [c, setC] = useState(String(goals.carbs));
   const [f, setF] = useState(String(goals.fat));
+  const [type, setType] = useState<GoalType>(goals.goalType ?? DEFAULT_GOAL_TYPE);
   const [msg, setMsg] = useState<{ text: string; ok: boolean }>();
   const [pending, start] = useTransition();
 
@@ -36,11 +49,28 @@ export function GoalsForm({
         e.preventDefault();
         setMsg(undefined);
         start(async () => {
-          const r = await saveAction({ kcal: int(k), protein: int(p), carbs: int(c), fat: int(f) });
+          const r = await saveAction({ kcal: int(k), protein: int(p), carbs: int(c), fat: int(f), goalType: type });
           setMsg(r.ok ? { text: "Objetivos guardados.", ok: true } : { text: r.error, ok: false });
         });
       }}
     >
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-[15px] font-semibold">Tipo de objetivo</legend>
+        <div className="grid grid-cols-3 gap-1.5">
+          {GOAL_TYPES.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={t === type}
+              onClick={() => setType(t)}
+              className={cn(chipClass, "px-2", t === type && "border-food bg-food text-on-accent hover:bg-food")}
+            >
+              {GOAL_TYPE_LABEL[t]}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-muted-ink">{goalRuleText(type).day}</p>
+      </fieldset>
       <NumField label="Calorías al día (kcal)" value={k} onChange={setK} integer />
       <div className="grid grid-cols-3 gap-2">
         <NumField label="Proteína (g)" value={p} onChange={setP} integer />

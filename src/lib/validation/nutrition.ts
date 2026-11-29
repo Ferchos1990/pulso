@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isDayKey } from "@/lib/logic/dates";
-import { FOOD_CATEGORIES, MARKS, MEALS } from "@/lib/logic/nutrition";
+import { FOOD_CATEGORIES, GOAL_TYPES, MARKS, MEALS } from "@/lib/logic/nutrition";
 
 export { firstError } from "./training";
 
@@ -84,6 +84,7 @@ export const goalsSchema = z.object({
   protein: z.number({ error: "Proteína: escribe un número." }).int("Proteína: sin decimales.").min(0).max(600, "Proteína: el valor parece demasiado alto."),
   carbs: z.number({ error: "Hidratos: escribe un número." }).int("Hidratos: sin decimales.").min(0).max(1500, "Hidratos: el valor parece demasiado alto."),
   fat: z.number({ error: "Grasa: escribe un número." }).int("Grasa: sin decimales.").min(0).max(600, "Grasa: el valor parece demasiado alto."),
+  goalType: z.enum(GOAL_TYPES, { error: "Elige déficit, mantenimiento o superávit." }),
 });
 
 const planItem = z.object({
@@ -111,3 +112,8 @@ export const mealPlanSchema = z
   });
 
 export type MealPlanInput = z.input<typeof mealPlanSchema>;
+
+/** Fila de `nutrition_goals` a partir de los objetivos validados (camelCase → columnas). */
+export function goalsRow({ goalType, ...macros }: z.infer<typeof goalsSchema>) {
+  return { ...macros, goal_type: goalType };
+}

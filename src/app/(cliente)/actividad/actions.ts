@@ -6,11 +6,18 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { trackDistance, type TrackPoint } from "@/lib/logic/activity";
 import { madridToIso } from "@/lib/logic/dates";
-import { activityNotesSchema, firstError, manualActivitySchema, recordedActivitySchema } from "@/lib/validation/activity";
+import {
+  activityNotesSchema,
+  firstError,
+  manualActivitySchema,
+  recordedActivitySchema,
+} from "@/lib/validation/activity";
 
-export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+export type ActionResult<T = object> =
+  ({ ok: true } & T) | { ok: false; error: string };
 
-const GENERIC = "No hemos podido guardar la actividad. Revisa tu conexión e inténtalo de nuevo.";
+const GENERIC =
+  "No hemos podido guardar la actividad. Revisa tu conexión e inténtalo de nuevo.";
 const FUTURE = "La fecha no puede ser futura.";
 
 function refresh() {
@@ -18,11 +25,14 @@ function refresh() {
 }
 
 /** Guarda una actividad grabada con GPS. La distancia se recalcula aquí a partir del recorrido. */
-export async function saveRecordedActivity(input: unknown): Promise<ActionResult<{ id: string }>> {
+export async function saveRecordedActivity(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
   const parsed = recordedActivitySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
   const a = parsed.data;
-  if (Date.parse(a.startedAt) > Date.now() + 60_000) return { ok: false, error: FUTURE };
+  if (Date.parse(a.startedAt) > Date.now() + 60_000)
+    return { ok: false, error: FUTURE };
   const track = a.track as TrackPoint[];
   const { supabase, userId } = await requireUser();
   const id = randomUUID();
@@ -42,13 +52,16 @@ export async function saveRecordedActivity(input: unknown): Promise<ActionResult
 }
 
 /** Crea (sin GPS o de un día pasado) o edita una actividad. Al editar se conserva el recorrido. */
-export async function saveManualActivity(input: unknown): Promise<ActionResult<{ id: string }>> {
+export async function saveManualActivity(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
   const parsed = manualActivitySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
   const a = parsed.data;
   const startedAt = madridToIso(a.date, a.time || "12:00");
   if (!startedAt) return { ok: false, error: "Revisa la fecha y la hora." };
-  if (Date.parse(startedAt) > Date.now() + 60_000) return { ok: false, error: FUTURE };
+  if (Date.parse(startedAt) > Date.now() + 60_000)
+    return { ok: false, error: FUTURE };
   const row = {
     sport: a.sport,
     started_at: startedAt,
@@ -58,13 +71,20 @@ export async function saveManualActivity(input: unknown): Promise<ActionResult<{
   };
   const { supabase, userId } = await requireUser();
   if (a.id) {
-    const { data, error } = await supabase.from("activities").update(row).eq("id", a.id).eq("user_id", userId).select("id");
+    const { data, error } = await supabase
+      .from("activities")
+      .update(row)
+      .eq("id", a.id)
+      .eq("user_id", userId)
+      .select("id");
     if (error || !data?.length) return { ok: false, error: GENERIC };
     refresh();
     return { ok: true, id: a.id };
   }
   const id = randomUUID();
-  const { error } = await supabase.from("activities").insert({ ...row, id, user_id: userId });
+  const { error } = await supabase
+    .from("activities")
+    .insert({ ...row, id, user_id: userId });
   if (error) return { ok: false, error: GENERIC };
   refresh();
   return { ok: true, id };
@@ -80,16 +100,24 @@ export async function saveActivityNotes(input: unknown): Promise<ActionResult> {
     .eq("id", parsed.data.id)
     .eq("user_id", userId)
     .select("id");
-  if (error || !data?.length) return { ok: false, error: "No hemos podido guardar las notas." };
+  if (error || !data?.length)
+    return { ok: false, error: "No hemos podido guardar las notas." };
   refresh();
   return { ok: true };
 }
 
 export async function deleteActivity(id: string): Promise<ActionResult> {
-  if (!z.uuid().safeParse(id).success) return { ok: false, error: "Actividad no válida." };
+  if (!z.uuid().safeParse(id).success)
+    return { ok: false, error: "Actividad no válida." };
   const { supabase, userId } = await requireUser();
-  const { data, error } = await supabase.from("activities").delete().eq("id", id).eq("user_id", userId).select("id");
-  if (error || !data?.length) return { ok: false, error: "No hemos podido borrar la actividad." };
+  const { data, error } = await supabase
+    .from("activities")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select("id");
+  if (error || !data?.length)
+    return { ok: false, error: "No hemos podido borrar la actividad." };
   refresh();
   return { ok: true };
 }
