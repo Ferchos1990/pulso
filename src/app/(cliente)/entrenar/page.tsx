@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
+import { SECTION_TABS, SectionTabs } from "@/components/section-tabs";
 import { requireSessionUser } from "@/lib/auth/session";
 import { PRIVATE_SCREEN } from "@/lib/cache";
 import { formatDayShort, isDayKey, madridToday } from "@/lib/logic/dates";
@@ -20,6 +21,7 @@ export default function EntrenarPage({ searchParams }: PageProps<"/entrenar">) {
   return (
     <>
       <PageHeader title="Entrenar" subtitle="Rutinas y sesiones de gimnasio." color="var(--gym)" />
+      <SectionTabs tabs={SECTION_TABS.entrenar} current="/entrenar" color="var(--gym)" />
       <Suspense fallback={<Loading />}>
         <Home searchParams={searchParams} />
       </Suspense>

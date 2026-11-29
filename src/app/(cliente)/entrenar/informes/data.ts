@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { strengthSeries, type LoggedSet } from "@/lib/logic/training";
 import { formatDayShort } from "@/lib/logic/dates";
+import type { WorkoutGroups } from "@/lib/logic/section-reports";
 import type { Database } from "@/lib/supabase/types";
 
 type DB = SupabaseClient<Database>;
@@ -67,4 +68,31 @@ export async function getStrength(supabase: DB, userId: string): Promise<Strengt
     })
     .sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name, "es"))
     .slice(0, 40);
+}
+
+/**
+ * Grupos musculares trabajados en cada entreno de [from, to) (hora de Madrid), para la
+ * frecuencia por grupo muscular.
+ */
+export async function getWorkoutGroups(supabase: DB, userId: string, fromIso: string, toIso: string): Promise<WorkoutGroups[]> {
+  type Row = { workout_id: string; exercises: { muscle_group: string } | null; workouts: { started_at: string } | null };
+  const byWorkout = new Map<string, { startedAt: string; groups: string[] }>();
+  for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
+    const { data } = await supabase
+      .from("workout_sets")
+      .select("workout_id, exercises(muscle_group), workouts!inner(started_at, user_id)")
+      .eq("workouts.user_id", userId)
+      .gte("workouts.started_at", fromIso)
+      .lt("workouts.started_at", toIso)
+      .order("id")
+      .range(offset, offset + PAGE - 1);
+    for (const r of (data ?? []) as unknown as Row[]) {
+      if (!r.workouts) continue;
+      const w = byWorkout.get(r.workout_id) ?? { startedAt: r.workouts.started_at, groups: [] };
+      if (r.exercises?.muscle_group) w.groups.push(r.exercises.muscle_group);
+      byWorkout.set(r.workout_id, w);
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return [...byWorkout.values()];
 }

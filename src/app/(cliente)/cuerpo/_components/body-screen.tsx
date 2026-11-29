@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { LineChart } from "@/components/charts";
 import { FormMessage } from "@/components/form/form-message";
 import {
-  ALL_MEASURES,
+  alignedSeries,
   CHECKIN_LABEL,
   checkinReminder,
   followTable,
@@ -13,7 +13,6 @@ import {
   measureInfo,
   measureSeries,
   measureTrend,
-  measureValue,
   periodAverages,
   SKINFOLD_MEASURES,
   weightSummary,
@@ -21,16 +20,20 @@ import {
   type CheckinFreq,
   type MeasureKey,
 } from "@/lib/logic/body";
-import { formatKeyShort } from "@/lib/logic/dates";
+import { formatKeyLong, formatKeyShort } from "@/lib/logic/dates";
 import { lastPeriods } from "@/lib/logic/periods";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { setCheckin } from "../actions";
 import { BodyFormSheet, type BodyActions, type BodyFormMode } from "./body-form";
+import { BodyTable } from "./body-table";
 import { CheckinBanner } from "./checkin-banner";
-import { chipClass, ghostBtn, h2Class, panelClass, primaryBtn } from "./ui";
+import { chipClass, ghostBtn, h2Class, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
 
 type ChartMode = "reg" | "week" | "month";
+
+/** Qué parte de Cuerpo se muestra: el registro (/cuerpo), los informes (/cuerpo/informes) o todo (panel pro). */
+export type BodyView = "registro" | "informes" | "all";
 
 const signed = (v: number, dec = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatFixed(Math.abs(v), dec)}`;
 
@@ -40,6 +43,7 @@ export function BodyScreen({
   today,
   openForm,
   pro,
+  view = "all",
 }: {
   entries: BodyEntry[];
   checkin: { weight: CheckinFreq; measures: CheckinFreq };
@@ -50,6 +54,7 @@ export function BodyScreen({
    * editar las que registró él (la base de datos también lo exige).
    */
   pro?: { userId: string; actions: BodyActions };
+  view?: BodyView;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -62,29 +67,34 @@ export function BodyScreen({
     setSeenOpen(openForm);
     if (openForm) setForm({ mode: openForm, entry: null });
   }
-  const [measure, setMeasure] = useState<MeasureKey>("weight");
-  const [mode, setMode] = useState<ChartMode>("reg");
 
   // Limpiar la URL para que al recargar no se vuelva a abrir.
   useEffect(() => {
     if (openForm) router.replace(pathname, { scroll: false });
   }, [openForm, pathname, router]);
 
-  const reminder = pro ? null : checkinReminder(entries, checkin.weight, checkin.measures, today);
+  const reminder = pro || view === "informes" ? null : checkinReminder(entries, checkin.weight, checkin.measures, today);
   const ws = weightSummary(entries, today);
-  const info = measureInfo(measure) ?? MEASURES[0]!;
-
-  const chart = useMemo(() => {
-    if (mode === "reg") {
-      const s = measureSeries(entries, measure);
-      return { labels: s.map((x) => formatKeyShort(x.date)), values: s.map((x) => x.value) };
-    }
-    const ps = lastPeriods(mode, 12, today);
-    return { labels: ps.map((p) => p.label), values: periodAverages(entries, ps, measure) };
-  }, [entries, measure, mode, today]);
-
-  const follow = useMemo(() => (mode === "reg" ? [] : followTable(entries, lastPeriods(mode, 12, today))), [entries, mode, today]);
-  const recent = useMemo(() => [...entries].reverse().slice(0, 60), [entries]);
+  const showRegistro = view !== "informes";
+  const showInformes = view !== "registro";
+  const canEdit = (e: BodyEntry) => !pro || e.createdBy === pro.userId;
+  const table = (
+    <>
+      <h2 className={h2Class}>Histórico</h2>
+      {entries.length ? (
+        <BodyTable
+          entries={entries}
+          onEdit={(e) => setForm({ mode: "all", entry: e })}
+          canEdit={canEdit}
+          filename={`pulso-cuerpo-${today}`}
+        />
+      ) : (
+        <p className={cn(panelClass, "text-muted-foreground")}>
+          {pro ? "Aún no hay registros de peso ni medidas." : "Registra tu peso para ver la evolución."}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <div className="flex flex-col">
@@ -94,74 +104,132 @@ export function BodyScreen({
         </div>
       ) : null}
 
-      <section aria-label="Último peso" className={panelClass}>
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <div className="font-heading text-5xl leading-none font-bold text-body tabular-nums">
-              {ws.last ? formatFixed(ws.last.weight, 1) : "–"}
-            </div>
-            <div className="text-[15px] text-muted-foreground">kg{ws.last ? ` · ${formatKeyShort(ws.last.date)}` : ""}</div>
-          </div>
-          <dl className="text-right text-[15px]">
-            {(
-              [
-                ["7 días", ws.change7],
-                ["30 días", ws.change30],
-              ] as const
-            ).map(([l, c]) => (
-              <div key={l} className="flex items-baseline justify-end gap-2">
-                <dt className="text-muted-foreground">{l}</dt>
-                <dd className="text-xl font-semibold tabular-nums">{c == null ? "–" : `${signed(c)} kg`}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      {pro ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "all", entry: null })}>
-            Registrar medición en consulta
-          </button>
-          <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
-            Solo peso
-          </button>
-        </div>
-      ) : (
+      {showRegistro ? (
         <>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
-              Registrar peso
-            </button>
-            <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "measures", entry: null })}>
-              Registrar medidas
-            </button>
-          </div>
-          <button
-            type="button"
-            className="mt-1 min-h-11 self-start font-semibold text-body underline-offset-4 hover:underline"
-            onClick={() => setForm({ mode: "all", entry: null })}
-          >
-            Formulario completo (peso, % graso, perímetros y pliegues)
-          </button>
-        </>
-      )}
+          <section aria-label="Último peso" className={panelClass}>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <div className="font-heading text-5xl leading-none font-bold text-body tabular-nums">
+                  {ws.last ? formatFixed(ws.last.weight, 1) : "–"}
+                </div>
+                <div className="text-[15px] text-muted-foreground">kg{ws.last ? ` · ${formatKeyShort(ws.last.date)}` : ""}</div>
+              </div>
+              <dl className="text-right text-[15px]">
+                {(
+                  [
+                    ["7 días", ws.change7],
+                    ["30 días", ws.change30],
+                  ] as const
+                ).map(([l, c]) => (
+                  <div key={l} className="flex items-baseline justify-end gap-2">
+                    <dt className="text-muted-foreground">{l}</dt>
+                    <dd className="text-xl font-semibold tabular-nums">{c == null ? "–" : `${signed(c)} kg`}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
 
+          {pro ? (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "all", entry: null })}>
+                Registrar medición en consulta
+              </button>
+              <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
+                Solo peso
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" className={primaryBtn} onClick={() => setForm({ mode: "weight", entry: null })}>
+                  Registrar peso
+                </button>
+                <button type="button" className={ghostBtn} onClick={() => setForm({ mode: "measures", entry: null })}>
+                  Registrar medidas
+                </button>
+              </div>
+              <button
+                type="button"
+                className="mt-1 min-h-11 self-start font-semibold text-body underline-offset-4 hover:underline"
+                onClick={() => setForm({ mode: "all", entry: null })}
+              >
+                Formulario completo (peso, % graso, perímetros y pliegues)
+              </button>
+            </>
+          )}
+
+          {view === "registro" ? table : null}
+
+          {pro ? null : (
+            <>
+              <h2 className={h2Class}>Frecuencia de seguimiento</h2>
+              <CheckinChooser checkin={checkin} />
+            </>
+          )}
+        </>
+      ) : null}
+
+      {showInformes ? (
+        <>
+          <Evolution entries={entries} today={today} />
+          <MiniCharts entries={entries} title={pro ? "Medidas" : "Tus medidas"} />
+          <SkinfoldList entries={entries} title={pro ? "Pliegues" : "Tus pliegues"} />
+          {table}
+        </>
+      ) : null}
+
+      <BodyFormSheet
+        open={form !== null}
+        mode={form?.mode ?? "weight"}
+        entry={form?.entry ?? null}
+        onClose={() => setForm(null)}
+        onMode={(m) => setForm((f) => (f ? { ...f, mode: m } : f))}
+        actions={pro?.actions}
+      />
+    </div>
+  );
+}
+
+/** Evolución de una medida, con tendencia, valor al tocar y comparación con otra medida. */
+function Evolution({ entries, today }: { entries: BodyEntry[]; today: string }) {
+  const [measure, setMeasure] = useState<MeasureKey>("weight");
+  const [compare, setCompare] = useState<MeasureKey | "">("");
+  const [mode, setMode] = useState<ChartMode>("reg");
+  const info = measureInfo(measure) ?? MEASURES[0]!;
+  const info2 = compare ? measureInfo(compare) : undefined;
+  const keys = useMemo(() => (compare && compare !== measure ? [measure, compare] : [measure]), [measure, compare]);
+
+  const chart = useMemo(() => {
+    if (mode === "reg") {
+      const s = alignedSeries(entries, keys);
+      return { labels: s.dates.map(formatKeyShort), titles: s.dates.map(formatKeyLong), values: s.values };
+    }
+    const ps = lastPeriods(mode, 12, today);
+    return { labels: ps.map((p) => p.label), titles: ps.map((p) => p.title), values: keys.map((k) => periodAverages(entries, ps, k)) };
+  }, [entries, keys, mode, today]);
+
+  const follow = useMemo(() => (mode === "reg" ? [] : followTable(entries, lastPeriods(mode, 12, today))), [entries, mode, today]);
+  const empty = mode === "reg" ? "Con el primer registro aparecerá la gráfica" : "Aún no hay registros en estos periodos";
+  const sync = keys.length > 1 ? "body-compare" : undefined;
+
+  return (
+    <>
       <h2 id="evolucion" className={cn(h2Class, "scroll-mt-4")}>Evolución</h2>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Medida">
-        {MEASURES.map((m) => (
-          <button key={m.key} type="button" aria-pressed={measure === m.key} className={chipClass} onClick={() => setMeasure(m.key)}>
-            {m.label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-3 mb-2 text-sm text-muted-foreground">Pliegues</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Pliegue">
-        {SKINFOLD_MEASURES.map((m) => (
-          <button key={m.key} type="button" aria-pressed={measure === m.key} className={chipClass} onClick={() => setMeasure(m.key)}>
-            {m.label}
-          </button>
-        ))}
+      <div className="grid grid-cols-2 gap-2">
+        <label className={labelClass}>
+          Medida
+          <select className={inputClass} value={measure} onChange={(e) => setMeasure(e.target.value as MeasureKey)}>
+            <MeasureOptions />
+          </select>
+        </label>
+        <label className={labelClass}>
+          Comparar con
+          <select className={inputClass} value={compare} onChange={(e) => setCompare(e.target.value as MeasureKey | "")}>
+            <option value="">Nada</option>
+            <MeasureOptions exclude={measure} />
+          </select>
+        </label>
       </div>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Agrupar">
         {(
@@ -186,12 +254,39 @@ export function BodyScreen({
         </div>
         <LineChart
           labels={chart.labels}
-          series={[{ name: info.label, color: "var(--body)", values: chart.values }]}
+          titles={chart.titles}
+          series={[{ name: info.label, color: "var(--body)", values: chart.values[0]! }]}
           label={`${info.label} (${info.unit})`}
           unit={info.unit}
           decimals={1}
-          empty={mode === "reg" ? "Con el primer registro aparecerá la gráfica" : "Aún no hay registros en estos periodos"}
+          connect
+          trend
+          syncId={sync}
+          empty={empty}
         />
+        {info2 && keys.length > 1 ? (
+          <div className="mt-4 border-t border-line pt-3">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <b className="text-lg">{info2.label}</b>
+              <span className="text-sm text-muted-foreground">{info2.unit}</span>
+            </div>
+            <LineChart
+              labels={chart.labels}
+              titles={chart.titles}
+              series={[{ name: info2.label, color: "var(--gym)", values: chart.values[1]! }]}
+              label={`${info2.label} (${info2.unit})`}
+              unit={info2.unit}
+              decimals={1}
+              connect
+              trend
+              syncId={sync}
+              empty={`Aún no hay registros de ${info2.label.toLowerCase()}`}
+            />
+            <p className="mt-2 text-sm text-muted-foreground">Toca un punto y verás el valor de las dos medidas en esa fecha.</p>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">Toca un punto para ver su valor. La línea de puntos marca la tendencia.</p>
+        )}
       </section>
 
       {mode !== "reg" ? (
@@ -250,76 +345,28 @@ export function BodyScreen({
           )}
         </>
       ) : null}
+    </>
+  );
+}
 
-      {pro ? null : (
-        <>
-          <h2 className={h2Class}>Frecuencia de seguimiento</h2>
-          <CheckinChooser checkin={checkin} />
-        </>
-      )}
-
-      <MiniCharts entries={entries} title={pro ? "Medidas" : "Tus medidas"} />
-
-      <SkinfoldList entries={entries} onPick={(k) => setMeasure(k)} title={pro ? "Pliegues" : "Tus pliegues"} />
-
-      <h2 className={h2Class}>Registros</h2>
-      {recent.length ? (
-        <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
-          {recent.map((e) => {
-            const summary = (
-              <>
-                <span className="font-semibold">
-                  {formatKeyShort(e.date)}
-                  {e.byPro ? (
-                    <span className="ml-2 text-sm font-normal text-body">
-                      · {pro && e.createdBy === pro.userId ? "en consulta (tú)" : "en consulta"}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {ALL_MEASURES.filter((m) => m.key === "sum" || !SKINFOLD_MEASURES.includes(m))
-                    .map((m) => {
-                      const val = measureValue(e, m.key);
-                      return val == null ? null : `${m.label} ${formatFixed(val, 1)} ${m.unit}`;
-                    })
-                    .filter(Boolean)
-                    .join(" · ") || "Solo pliegues"}
-                </span>
-              </>
-            );
-            const editable = !pro || e.createdBy === pro.userId;
-            return (
-              <li key={e.id}>
-                {editable ? (
-                  <button
-                    type="button"
-                    className="flex min-h-14 w-full flex-col px-4 py-2.5 text-left hover:bg-surface-2"
-                    onClick={() => setForm({ mode: "all", entry: e })}
-                  >
-                    {summary}
-                  </button>
-                ) : (
-                  <div className="flex min-h-14 w-full flex-col px-4 py-2.5">{summary}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className={cn(panelClass, "text-muted-foreground")}>
-          {pro ? "Aún no hay registros de peso ni medidas." : "Registra tu peso para ver la evolución."}
-        </p>
-      )}
-
-      <BodyFormSheet
-        open={form !== null}
-        mode={form?.mode ?? "weight"}
-        entry={form?.entry ?? null}
-        onClose={() => setForm(null)}
-        onMode={(m) => setForm((f) => (f ? { ...f, mode: m } : f))}
-        actions={pro?.actions}
-      />
-    </div>
+function MeasureOptions({ exclude }: { exclude?: MeasureKey }) {
+  return (
+    <>
+      <optgroup label="Medidas">
+        {MEASURES.filter((m) => m.key !== exclude).map((m) => (
+          <option key={m.key} value={m.key}>
+            {m.label}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Pliegues">
+        {SKINFOLD_MEASURES.filter((m) => m.key !== exclude).map((m) => (
+          <option key={m.key} value={m.key}>
+            {m.label}
+          </option>
+        ))}
+      </optgroup>
+    </>
   );
 }
 
@@ -394,6 +441,7 @@ function MiniCharts({ entries, title }: { entries: BodyEntry[]; title: string })
             )}
             <LineChart
               labels={series.map((x) => formatKeyShort(x.date))}
+              titles={series.map((x) => formatKeyLong(x.date))}
               series={[{ name: m.label, color: "var(--body)", values: series.map((x) => x.value) }]}
               label={`${m.label} (${m.unit})`}
               unit={m.unit}
@@ -407,24 +455,17 @@ function MiniCharts({ entries, title }: { entries: BodyEntry[]; title: string })
   );
 }
 
-function SkinfoldList({ entries, onPick, title }: { entries: BodyEntry[]; onPick: (k: MeasureKey) => void; title: string }) {
+function SkinfoldList({ entries, title }: { entries: BodyEntry[]; title: string }) {
   const rows = SKINFOLD_MEASURES.map((m) => ({ m, t: measureTrend(entries, m.key) })).filter((x) => x.t);
   if (!rows.length) return null;
   return (
     <>
       <h2 className={h2Class}>{title}</h2>
-      <p className="-mt-2 mb-3 text-sm text-muted-foreground">Último valor y cambio desde el primero. Toca uno para ver su gráfica en Evolución.</p>
+      <p className="-mt-2 mb-3 text-sm text-muted-foreground">Último valor y cambio desde el primero. Para ver la gráfica de un pliegue, elígelo en «Medida», arriba.</p>
       <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
         {rows.map(({ m, t }) => (
           <li key={m.key}>
-            <button
-              type="button"
-              className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-2"
-              onClick={() => {
-                onPick(m.key);
-                document.getElementById("evolucion")?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
+            <div className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5">
               <span className="flex grow flex-col">
                 <span className="font-semibold">{m.label}</span>
                 <span className="text-sm text-muted-foreground">
@@ -436,7 +477,7 @@ function SkinfoldList({ entries, onPick, title }: { entries: BodyEntry[]; onPick
               <span className="text-xl font-semibold tabular-nums">
                 {formatFixed(t!.last.value, 1)} <span className="text-sm text-muted-foreground">mm</span>
               </span>
-            </button>
+            </div>
           </li>
         ))}
       </ul>

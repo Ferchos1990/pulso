@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
+import { SECTION_TABS, SectionTabs } from "@/components/section-tabs";
 import { requireSessionUser } from "@/lib/auth/session";
 import { PRIVATE_SCREEN } from "@/lib/cache";
 import { formatKm, paceText, sportOf } from "@/lib/logic/activity";
@@ -28,6 +29,7 @@ export default function ActividadPage({
         subtitle="GPS para correr, remar, pedalear…"
         color="var(--move)"
       />
+      <SectionTabs tabs={SECTION_TABS.actividad} current="/actividad" color="var(--move)" />
       <Suspense fallback={<ListSkeleton />}>
         <Home searchParams={searchParams} />
       </Suspense>

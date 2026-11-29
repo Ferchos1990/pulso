@@ -277,3 +277,19 @@ export function followTable(entries: readonly BodyEntry[], periods: readonly Per
   }
   return rows;
 }
+
+/**
+ * Serie «cada registro» de una o dos medidas alineadas por fecha (para compararlas): los
+ * últimos `limit` registros que tienen alguna de ellas.
+ */
+export function alignedSeries(
+  entries: readonly BodyEntry[],
+  keys: readonly MeasureKey[],
+  limit = 40,
+): { dates: string[]; values: (number | null)[][] } {
+  const rows = sortEntries(entries)
+    .map((e) => ({ date: e.date, vals: keys.map((k) => measureValue(e, k)) }))
+    .filter((r) => r.vals.some((v) => v != null))
+    .slice(-limit);
+  return { dates: rows.map((r) => r.date), values: keys.map((_, i) => rows.map((r) => r.vals[i] ?? null)) };
+}

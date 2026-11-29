@@ -4,6 +4,7 @@ import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
+import { SECTION_TABS, SectionTabs } from "@/components/section-tabs";
 import { getSessionUser } from "@/lib/auth/session";
 import { PRIVATE_SCREEN } from "@/lib/cache";
 import { addDays, formatKeyLong, formatKeyShort, isDayKey, madridToday } from "@/lib/logic/dates";
@@ -26,6 +27,7 @@ export default function ComidaPage({ searchParams }: PageProps<"/comida">) {
       fallback={
         <>
           <PageHeader title="Comida" subtitle="Tus comidas y tu plan." color="var(--food)" />
+          <SectionTabs tabs={SECTION_TABS.comida} current="/comida" color="var(--food)" />
           <ScreenSkeleton />
         </>
       }
@@ -60,6 +62,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         subtitle={isToday ? "Hoy" : formatKeyLong(day).replace(/^./, (c) => c.toUpperCase())}
         color="var(--food)"
       />
+      <SectionTabs tabs={SECTION_TABS.comida} current="/comida" color="var(--food)" />
 
       <nav aria-label="Cambiar de día" className="flex items-center justify-between gap-2">
         <Link
