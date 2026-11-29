@@ -78,25 +78,35 @@ Usamos proyectos de Supabase en la nube (no Docker local) porque es más sencill
 |---|---|
 | `/login`, `/registro`, `/verifica-tu-email`, `/legal/*`, `/offline` | Pública |
 | `/recuperar`, `/nueva-contrasena`, `/auth/recuperar` | Solo con `AUTH_PASSWORD_RECOVERY=on` (si no, 404 o `/login`) |
-| `/hoy`, `/entrenar` (+ `rutina/…`, `sesion`, `historial/…`, `informes`), `/actividad` (+ `grabar`, `[id]`, `informes`), `/comida` (+ `informes`), `/cuerpo` (+ `informes`), `/informes`, `/ajustes` (+ `profesional`, `profesionales/[linkId]`, `accesos`, `consentimiento`) | Usuario autenticado |
+| `/hoy`, `/entrenar` (+ `rutina/…`, `sesion`, `historial/…`, `informes`), `/actividad` (+ `grabar`, `[id]`, `informes`), `/comida` (+ `informes`), `/cuerpo` (+ `informes`), `/ajustes` (+ `profesional`, `profesionales/[linkId]`, `accesos`, `consentimiento`) | Usuario autenticado |
 | `/pro/seguridad`, `/pro/verificar` | Profesional (alta y verificación de MFA) |
 | `/pro`, `/pro/clientes/[id]/…`, `/pro/plantillas/…`, `/pro/invitar`, `/pro/archivo` | Profesional con MFA verificada (`aal2`) |
+| `/informes` | Redirige a `/hoy` (pestaña eliminada en la tanda 4; `next.config.ts`) |
 | `POST /api/cuenta/borrar` | Usuario autenticado; único sitio con la clave secreta |
 
 El `src/proxy.ts` refresca la sesión de Supabase y redirige según estas reglas (en Next.js 16 el antiguo `middleware.ts` se llama `proxy.ts`; hace lo mismo y se ejecuta en Node.js). `requireProSession` (`src/lib/auth/pro.ts`) decide a dónde mandar al profesional sin alta o sin MFA. Las comprobaciones reales de permisos están en la base de datos.
 
 ## Excel e informes (tanda 3)
 
-- Los informes de cada sección (`/entrenar/informes`, `/comida/informes`, `/cuerpo/informes`, `/actividad/informes`) y el consolidado (`/informes`) se calculan en el servidor con funciones puras de `src/lib/logic` (`reports.ts`, `section-reports.ts`, `consolidated.ts`, `body-table.ts`) a partir de consultas acotadas por fecha.
+- Los informes de cada sección (`/entrenar/informes`, `/comida/informes`, `/cuerpo/informes`, `/actividad/informes`) se calculan en el servidor con funciones puras de `src/lib/logic` (`reports.ts`, `section-reports.ts`, `consolidated.ts`, `body-table.ts`) a partir de consultas acotadas por fecha.
 - «Descargar en Excel» (`src/components/excel-button.tsx`) genera el `.xlsx` **en el dispositivo** con SheetJS. En móvil abre la hoja de compartir (`navigator.share`); en ordenador, descarga. El paquete `xlsx` se instala desde el CDN oficial de SheetJS (versión fijada 0.20.3) porque la versión de npm está abandonada.
+
+## Resumen semanal (tanda 4)
+
+- `src/lib/weekly-report.ts` lee las 8 semanas completas anteriores solo de los bloques indicados (`WeeklyShares`) y `src/lib/logic/weekly-summary.ts` las convierte en frases. `src/components/weekly-summary-card.tsx` lo pinta en Hoy (cliente) y en `/pro/clientes/[id]/resumen` (profesional, tras `log_access` de cada bloque compartido).
+
+## Escáner de códigos de barras (tanda 4)
+
+- `@zxing/browser` + `@zxing/library` (versiones fijadas), cargados solo al abrir el escáner. La imagen de la cámara se procesa en el teléfono. `Permissions-Policy: camera=(self)`.
+- La búsqueda la hace la server action `lookupBarcode`: primero `foods.barcode` del usuario y después `world.openfoodfacts.org/api/v2/product/{código}` desde el servidor (solo se envía el código; sin datos de la cuenta ni IP del usuario). Por eso la CSP no cambia.
 
 ## PWA
 
 - `manifest.webmanifest` (`src/app/manifest.ts`) con nombre, iconos (192/512, `maskable` y `apple-touch-icon`), `display: standalone`, colores. Pantallas de arranque del iPhone en `public/splash/` enlazadas desde `src/app/layout.tsx`. Iconos y pantallas se regeneran con `node scripts/generate-pwa-assets.mjs` (lista de tamaños en `src/lib/pwa/splash-screens.mjs`).
-- Service worker con Serwist (`src/sw/sw.ts`), compilado con esbuild a `public/sw.js` antes de `dev` y `build` (`scripts/build-sw.mjs`; no se sube al repositorio). Se registra solo en producción. Caché de recursos estáticos (cache-first) y página `/offline` precargada. Los datos se leen siempre de Supabase (sin caché offline de datos de salud en el MVP). (Se descartó `@serwist/turbopack` porque su ruta usa `dynamic = "force-static"`, incompatible con `cacheComponents`.)
+- Service worker con Serwist (`src/sw/sw.ts`), compilado con esbuild a `public/sw.js` antes de `dev` y `build` (`scripts/build-sw.mjs`; no se sube al repositorio). Se registra solo en producción. Caché de recursos estáticos (cache-first) y página `/offline` precargada. Los datos se leen siempre de Supabase, con **una excepción (tanda 4, entreno sin cobertura)**: `OfflineWorkoutCache` (`src/components/offline-cache.tsx`) guarda `/entrenar` y `/entrenar/sesion` con sus JS/CSS en la caché `pulso-entreno` al abrir la app (cada 10 min como mucho) y el service worker solo la sirve si la red falla o tarda más de 8 s. Se borra al llegar a las pantallas de acceso (sesión cerrada). Los entrenos terminados sin red esperan en `localStorage` y los sube `PendingSync` (`src/components/pending-sync.tsx`) al volver la conexión. (Se descartó `@serwist/turbopack` porque su ruta usa `dynamic = "force-static"`, incompatible con `cacheComponents`.)
 - *Ajustes › Instalar en tu iPhone* explica "Añadir a pantalla de inicio" (y detecta si ya está instalada).
 - Notificaciones web push en fase 2 (pendiente) (en iPhone requieren tener la PWA añadida a la pantalla de inicio).
-- GPS: `navigator.geolocation.watchPosition` con la app en primer plano y Wake Lock para mantener la pantalla encendida. El GPS en segundo plano llega con la app nativa (fase 3).
+- GPS: **oculto en la web desde la tanda 4** (`GPS_ON_WEB = false` en `src/lib/logic/activity.ts`; el código de grabación se conserva). Usaba `navigator.geolocation.watchPosition` con la app en primer plano y Wake Lock. El GPS llega con la app nativa (fase 3).
 
 ## Rendimiento y datos
 

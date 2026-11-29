@@ -48,8 +48,9 @@ describe("securityHeaders", () => {
     );
   });
 
-  it("la geolocalización solo está permitida para Pulso", () => {
+  it("la geolocalización y la cámara (escáner) solo están permitidas para Pulso; el micrófono, para nadie", () => {
     expect(PERMISSIONS_POLICY).toContain("geolocation=(self)");
-    expect(PERMISSIONS_POLICY).toContain("camera=()");
+    expect(PERMISSIONS_POLICY).toContain("camera=(self)");
+    expect(PERMISSIONS_POLICY).toContain("microphone=()");
   });
 });

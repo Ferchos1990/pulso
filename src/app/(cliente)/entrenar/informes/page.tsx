@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { Suspense } from "react";
-import { BarChart, ChartCard } from "@/components/charts";
+import { BarChart, ChartCard, LineChart } from "@/components/charts";
 import { ExcelButton } from "@/components/excel-button";
 import { PageHeader } from "@/components/page-header";
 import { BarList, KpiGrid, reportH2 } from "@/components/report-ui";
@@ -14,6 +14,8 @@ import { lastPeriods, parseReportView } from "@/lib/logic/periods";
 import { periodActivityStats } from "@/lib/logic/reports";
 import { muscleGroupFrequency } from "@/lib/logic/section-reports";
 import { MUSCLE_GROUP_LABEL, MUSCLE_GROUPS } from "@/lib/validation/training";
+import { periodSummary } from "@/lib/logic/nutrition";
+import { getNutritionContext, getRangeData, planTargets } from "../../comida/data";
 import { getWorkoutsLite } from "../../hoy/data";
 import { getStrength, getWorkoutGroups } from "./data";
 import { StrengthCard } from "./strength-card";
@@ -51,11 +53,19 @@ async function Screen({ vista: raw }: { vista: string }) {
   const titles = periods.map((p) => p.title);
 
   const { supabase, userId } = await requireSessionUser();
-  const [workouts, groups, strength] = await Promise.all([
+  const [workouts, groups, strength, ctx, food] = await Promise.all([
     getWorkoutsLite(supabase, userId, from, to),
     getWorkoutGroups(supabase, userId, madridToIso(from, "00:00")!, madridToIso(to, "00:00")!),
     getStrength(supabase, userId),
+    getNutritionContext(supabase, userId),
+    getRangeData(supabase, userId, from, to),
   ]);
+  // Proteína media de cada periodo (antes en la pestaña Informes): solo días con comidas.
+  const plan = planTargets(ctx.plan);
+  const protein = periods.map((p) => {
+    const avg = periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }).avg?.protein;
+    return avg == null ? null : Math.round(avg);
+  });
 
   const st = periodActivityStats(periods, workouts, []);
   const cur = st[st.length - 1]!;
@@ -132,6 +142,35 @@ async function Screen({ vista: raw }: { vista: string }) {
           />
         </ChartCard>
       </div>
+
+      <h2 className={reportH2}>Entrenamiento y proteína</h2>
+      <ChartCard title={`Volumen por ${per}`} sub="kg movidos" note="Debajo, la proteína media de esos mismos días. Toca un punto para ver los dos valores.">
+        <BarChart
+          labels={labels}
+          titles={titles}
+          label="Volumen de gimnasio"
+          unit="kg"
+          syncId="fuerza"
+          series={[{ name: "Volumen", color: "var(--gym)", values: st.map((x) => Math.round(x.volume)) }]}
+          empty="Aún no hay entrenos en estos periodos"
+        />
+        <div className="mt-4 border-t border-line pt-3">
+          <b className="text-[15px]">Proteína media</b>
+          <span className="ml-2 text-sm text-muted-foreground">g al día</span>
+          <LineChart
+            labels={labels}
+            titles={titles}
+            label="Proteína media diaria"
+            unit="g"
+            height={150}
+            syncId="fuerza"
+            goal={ctx.goals.protein}
+            goalLabel={`Objetivo ${ctx.goals.protein} g`}
+            series={[{ name: "Proteína", color: "var(--gym)", values: protein }]}
+            empty="Registra comidas para ver la proteína"
+          />
+        </div>
+      </ChartCard>
 
       <h2 className={reportH2}>Progreso por ejercicio</h2>
       <StrengthCard exercises={strength} />

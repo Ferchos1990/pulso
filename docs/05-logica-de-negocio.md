@@ -1,6 +1,6 @@
 # 05 · Lógica de negocio
 
-> Actualizado el 29-11-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (270 en total). Las añadidas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo) están marcadas con su tanda.
+> Actualizado el 29-11-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (293 en total). Las añadidas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tanda 4) están marcadas con su tanda.
 
 Las reglas de origen están en `legacy/pulso-v1.html` y Fernando las ha validado usándolas. Si una regla parece mejorable, propónla antes de cambiarla y actualiza este documento.
 
@@ -25,6 +25,12 @@ Con las series de la última sesión del ejercicio y el rango objetivo `lo-hi`:
 4. RPE medio < 7 → "Sube la carga".
 5. Todas las series ≥ `hi` → "Llegaste al tope del rango: sube peso".
 6. En otro caso → "Mantén X kg y suma repeticiones hasta llegar a `hi`".
+
+**Semana de descarga (tanda 4, `deload_weeks`):** el cliente marca la semana actual en Entrenar. Esa semana la sugerencia **nunca propone subir**: si la última vez hubo fallo real (RPE medio ≥ 9,5 y alguna serie por debajo de `lo`) dice "baja la carga"; en otro caso, "Semana de descarga: no subas peso. Mantén o baja de X kg y deja 2–3 repeticiones en reserva". Un entreno pasado usa la semana de su fecha. El historial marca con «Descarga» los entrenos de esas semanas.
+
+### Sin cobertura (tanda 4)
+- Entrenar y la sesión se guardan en el teléfono (caché `pulso-entreno` del service worker) al abrir la app, como mucho cada 10 min; el service worker solo los usa si la red falla o tarda más de 8 s.
+- Al terminar sin red, el entreno queda en el teléfono «Pendiente de sincronizar» y se sube solo al abrir la app, al volver la conexión, al volver a la pantalla y cada minuto. Si el servidor lo rechaza, se queda guardado y se avisa.
 
 ### Métricas
 - Volumen = Σ kg × reps.
@@ -90,9 +96,21 @@ Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre
 - Variación de peso a 7 y 30 días; gráfico por registro, por semanas o por meses (media del periodo).
 - Pliegues ISAK: 8 sitios; se guarda el sumatorio. (Pendiente, fase 2: % graso por fórmulas a elegir por el profesional y somatotipo.)
 - Gráficos (tanda 3): valor al tocar, línea de tendencia y comparación de dos medidas en dos gráficos sincronizados.
+- **Media de 7 días (tanda 4, `weightTrend`):** peso de cada día = media de sus registros; media de 7 días en un día = media de los pesos diarios de ese día y los 6 anteriores. En «Evolución › Peso › Cada registro» se dibuja como línea sobre los puntos. La variación a 7 y 30 días de la cabecera compara la media del último día con peso con la media de 7 y 30 días antes (sustituye a la comparación de pesos sueltos del v1). La cabecera muestra además la última cintura y la última suma de pliegues con su cambio frente a la medida anterior.
 
 ## Calendario
 Cada día muestra un punto azul si hubo gimnasio y uno turquesa si hubo otra actividad. Tocar un día lista lo hecho y permite añadir un entreno o actividad con esa fecha.
+
+## Comida rápida (tanda 4)
+- **Opciones del plan** (`meal-options.ts`): hasta 8 por toma y 15 alimentos por opción. Botón «+ Opción N · X kcal» en cada toma; nombre por defecto «Desayuno · Opción 2». Anotar una opción añade cada alimento como entrada normal (cuenta para veredictos y compensación como cualquier otra).
+- **Repetir lo de ayer:** copia lo anotado en esa toma el día anterior (botón solo si hay algo).
+- **Escáner** (`parseOffProduct`): primero tus alimentos con ese código; si no, Open Food Facts. Kcal por 100 g (`energy-kcal_100g`, o kJ ÷ 4,184); nombre en español si existe, con la marca; ración = `serving_quantity`. Se descartan productos sin kcal o con más de 950 kcal/100 g. Se revisa y se guarda como alimento propio con su código.
+
+## Resumen semanal (tanda 4, `weekly-summary.ts`)
+- Semana anterior (lunes a domingo), visible toda la semana en Hoy y **arriba y marcada «Nuevo» los lunes**. Frases: entrenos y actividades (con duración), % de comidas cumplidas frente al objetivo, kcal medias frente al objetivo, peso medio (media de 7 días el domingo, solo si se pesó esa semana) y su cambio, última cintura y su cambio.
+- **Peso frente a cumplimiento** (últimas 8 semanas): cambio semanal del peso medio separando semanas con cumplimiento ≥ objetivo y el resto; mini gráfico de peso y barras de cumplimiento sincronizados.
+- **Kcal consumidas frente a gastadas:** media diaria consumida y gasto del ejercicio (MET, ÷ 7) de la semana pasada y de las 8; barras agrupadas. Se avisa de que el gasto no incluye el reposo y de que son relaciones, no causa.
+- Profesional: misma tarjeta en tercera persona en *Ficha › Resumen*, calculada solo con los bloques compartidos (y registrados en `access_logs`).
 
 ## Informes (tanda 3)
 
@@ -105,7 +123,7 @@ Cada sección tiene su pestaña interna «Informes», por semana o mes (últimos
 
 ~~Informes único semanal/mensual de H6~~: sustituido en la tanda 3 por los informes de cada sección más el consolidado.
 
-La pestaña Informes es un **consolidado** (`src/lib/logic/consolidated.ts`):
+~~La pestaña Informes~~ (eliminada en la tanda 4: la barra queda en 5 pestañas y `/informes` redirige a Hoy). Su **consolidado** (`src/lib/logic/consolidated.ts`) está ahora en *Comida › Informes* (frases, balance energético, peso y balance acumulado, hoja de Excel «Con ejercicio y peso») y *Entrenar › Informes* (volumen frente a proteína):
 
 - **Balance energético** (media diaria): kcal consumidas (días con comidas) frente a kcal quemadas con ejercicio (MET × peso × horas, gimnasio MET 5) repartidas entre los días transcurridos del periodo, y su diferencia. No incluye el gasto en reposo: sirve para comparar periodos, no como balance real (se explica en pantalla).
 - **Balance acumulado**: suma de los balances frente al objetivo (`periodSum`, solo días completos).

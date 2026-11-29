@@ -30,6 +30,9 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Al tocar un día veo lo que hice y puedo añadir un entreno o actividad con esa fecha.
 - [ ] Si el entrenador me ha escrito, veo su comentario.
 - [ ] Si me toca pesarme, aparece el aviso; desaparece al registrar el peso.
+- [ ] **Resumen de la semana pasada**: frases sencillas (entrenos, cumplimiento, kcal medias, peso medio y cambio, cintura si la medí). El **lunes** sale arriba con la etiqueta «Nuevo»; el resto de días, más abajo.
+- [ ] En la tarjeta: «Peso y cumplimiento del plan» y «Calorías consumidas y gastadas», cada una con su frase y su mini gráfico (al tocar veo el valor).
+- [ ] La barra de abajo tiene **5 pestañas** (Hoy, Entrenar, Actividad, Comida, Cuerpo); ya no hay Informes.
 
 ### Entrenar
 - [ ] Creo una rutina con varios ejercicios (series, reps, descanso, superserie, nota).
@@ -40,16 +43,17 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Cierro la app a mitad y al volver el entreno sigue ahí.
 - [ ] Termino y aparece en el **historial**; puedo abrirlo, editarlo y borrarlo.
 - [ ] Registro un entreno de **ayer** con hora y duración.
+- [ ] **Sin cobertura:** abro la app con red (espera unos segundos en Entrenar), activo el **modo avión**, cierro y abro la app: Entrenar se abre. Empiezo una rutina, anoto series, uso el descanso y pulso **Terminar**: aparece «Pendiente de sincronizar · 1 entreno».
+- [ ] Quito el modo avión: el aviso desaparece solo y el entreno aparece en el historial **una sola vez**.
+- [ ] **Semana de descarga:** activo el interruptor; al empezar una rutina la sugerencia dice «Semana de descarga: no subas peso…» (nunca «Sube la carga»). En el historial los entrenos de esa semana llevan la etiqueta «Descarga». Lo desactivo y vuelve la sugerencia normal en el siguiente entreno.
 - [ ] Una rutina asignada por el entrenador lleva su etiqueta y no puedo cambiar su estructura (sí el descanso).
-- [ ] **Informes** (pestaña interna): sesiones, volumen, progreso por ejercicio y grupos musculares, por semana y por mes.
+- [ ] **Informes** (pestaña interna): sesiones, volumen, «Entrenamiento y proteína», progreso por ejercicio y grupos musculares, por semana y por mes.
 - [ ] **Descargar en Excel** abre la hoja de compartir y el archivo se abre bien.
 
 ### Actividad
-- [ ] «Comprobar el GPS» da una posición.
-- [ ] Grabo una salida real al aire libre (correr o caminar), con una **pausa** en medio.
-- [ ] Al guardar veo el mapa con el recorrido, distancia, tiempo y ritmo.
-- [ ] El mapa se ve bien en claro y en oscuro.
+- [ ] **No** aparece «Empezar con GPS»: el botón principal es «Registrar …» y un texto dice que el GPS llegará con la app para iPhone.
 - [ ] Registro una actividad manual (p. ej. pádel) y otra de un día pasado.
+- [ ] Las actividades antiguas con recorrido siguen mostrando su mapa.
 - [ ] Edito y borro una actividad; al editar se conserva el recorrido.
 - [ ] **Informes**: por deporte (sesiones, horas, km, kcal) y Excel.
 
@@ -64,10 +68,16 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] La etiqueta del **tipo de objetivo** (mantenimiento, déficit o superávit) sale en Comida y «Ver plan» explica la regla.
 - [ ] Cambio el tipo en *Ajustes › Objetivos diarios* y los veredictos cambian.
 - [ ] Resumen semana / mes / año y kcal que quedan para cerrar la semana.
-- [ ] **Informes**: cumplimiento, días en objetivo, calorías, macros, balance y Excel.
+- [ ] **Opciones del plan:** en *Ajustes › Plan por comidas*, añado a Desayuno una opción con dos alimentos y sus gramos; veo el total. Guardo.
+- [ ] En Comida, Desayuno muestra «+ Opción 1 · X kcal»: al tocarlo se anotan los dos alimentos al instante y el veredicto cambia. «Ver plan» muestra las opciones.
+- [ ] **Repetir lo de ayer:** si ayer anoté algo en una toma, el botón «↻ Repetir lo de ayer» lo copia a hoy.
+- [ ] **Escáner:** en «Añadir a…» toco «Escanear código de barras», Safari pide permiso de cámara, apunto a un envase: aparece el producto con sus valores por 100 g para revisarlos; lo guardo y añado la cantidad. Si vuelvo a escanear el mismo código, va directo a la cantidad.
+- [ ] Un código que no existe dice que no lo encuentra y deja crearlo a mano; también puedo escribir el código a mano.
+- [ ] **Informes**: cumplimiento, días en objetivo, calorías, macros, balance, **«Comida, ejercicio y peso»** (frases, consumidas y quemadas, peso y balance acumulado) y Excel (con la hoja «Con ejercicio y peso»).
 
 ### Cuerpo
-- [ ] Registro peso: aparece la variación a 7 y 30 días.
+- [ ] Registro peso: la cabecera muestra el peso, la **media de 7 días** y la variación a 7 y 30 días (calculada sobre la media), además de **cintura** y **suma de pliegues**.
+- [ ] En *Informes › Evolución › Peso › Cada registro* se ve la línea «Media de 7 días» sobre los puntos del peso diario.
 - [ ] Registro medidas con los **8 pliegues ISAK**: se guarda el sumatorio.
 - [ ] La **tabla** se ve por registro y por mes; la fecha queda fija al desplazar a la derecha.
 - [ ] Las diferencias salen en color (verde si baja peso/grasa/cintura, rojo si sube).
@@ -76,15 +86,12 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] **Descargar en Excel** funciona.
 - [ ] Cambio la frecuencia de aviso de peso y de medidas.
 
-### Informes (consolidado)
-- [ ] Veo «Qué dicen tus datos» con frases, por semana y por mes.
-- [ ] Balance energético (consumidas y quemadas) con su explicación.
-- [ ] Peso frente a balance y cumplimiento; volumen frente a proteína.
-- [ ] Excel del consolidado.
+### ~~Informes (consolidado)~~
+- [ ] Ir a `/informes` lleva a Hoy. Su contenido está en *Comida › Informes* y *Entrenar › Informes* (ver arriba).
 
 ### Ajustes
 - [ ] Cambio mi nombre.
-- [ ] Objetivos diarios y plan por comidas («Repartir mi objetivo 20/40/40»).
+- [ ] Objetivos diarios y plan por comidas («Repartir mi objetivo 20/40/40»), con **opciones** por toma.
 - [ ] Campana y descanso por defecto.
 - [ ] Importar desde Pulso v1 con un archivo de prueba: resumen, importación y, al repetir, **no duplica**.
 - [ ] Las páginas legales se abren y el aviso de bienestar está visible.
@@ -118,8 +125,9 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] La lista y la ficha se ven bien en el ordenador y en un móvil.
 
 ### Ficha del cliente
+- [ ] La ficha abre en **Resumen**: el mismo resumen semanal que ve el cliente, en tercera persona, solo con los bloques que comparte (y dice cuáles no se incluyen). El cliente ve ese acceso en *Accesos a mis datos*.
 - [ ] **Entrenamiento:** veo sus entrenos; creo y asigno una rutina (si me lo permite).
-- [ ] **Nutrición:** veo comidas y cumplimiento; cambio objetivos, **tipo de objetivo** y plan (si me lo permite).
+- [ ] **Nutrición:** veo comidas y cumplimiento; cambio objetivos, **tipo de objetivo** y plan con **opciones** (si me lo permite); el cliente ve los botones de esas opciones en Comida.
 - [ ] **Cuerpo:** veo su evolución y registro una **medición en consulta** con pliegues.
 - [ ] **Actividad:** veo sus salidas con mapa.
 - [ ] **Notas privadas:** escribo una; el cliente no la ve.

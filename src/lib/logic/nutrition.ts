@@ -553,3 +553,42 @@ export function filterFoods<F extends { name: string; category: FoodCategory }>(
   const q = normalizeName(query);
   return foods.filter((f) => (!category || f.category === category) && normalizeName(f.name).includes(q));
 }
+
+// ─────────────────────────────────────────────
+// Open Food Facts (tanda 4, escáner de código de barras)
+// ─────────────────────────────────────────────
+
+/**
+ * Valores por 100 g de una respuesta de Open Food Facts (API v2). Usa las kcal; si solo hay
+ * kJ, las convierte (1 kcal = 4,184 kJ). null si no hay producto o le faltan las calorías.
+ */
+export function parseOffProduct(
+  json: unknown,
+): { name: string; kcal: number; protein: number; carbs: number; fat: number; portion: number | null } | null {
+  if (!json || typeof json !== "object") return null;
+  const product = (json as { product?: unknown }).product;
+  if (!product || typeof product !== "object") return null;
+  const p = product as Record<string, unknown>;
+  const n = (p.nutriments && typeof p.nutriments === "object" ? p.nutriments : {}) as Record<string, unknown>;
+  const val = (k: string) => {
+    const v = typeof n[k] === "string" ? Number((n[k] as string).replace(",", ".")) : n[k];
+    return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+  };
+  const kj = val("energy-kj_100g") ?? val("energy_100g");
+  const kcal = val("energy-kcal_100g") ?? (kj != null ? kj / 4.184 : null);
+  if (kcal == null || kcal > 950) return null;
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const base = str(p.product_name_es) || str(p.product_name);
+  const brand = str(p.brands).split(",")[0]?.trim() ?? "";
+  const name = (base ? (brand && !base.toLowerCase().includes(brand.toLowerCase()) ? `${base} (${brand})` : base) : brand || "Producto escaneado").slice(0, 80);
+  const serving = typeof p.serving_quantity === "number" ? p.serving_quantity : Number(p.serving_quantity);
+  const r1 = (v: number | null) => Math.round((v ?? 0) * 10) / 10;
+  return {
+    name,
+    kcal: Math.round(kcal),
+    protein: r1(val("proteins_100g")),
+    carbs: r1(val("carbohydrates_100g")),
+    fat: r1(val("fat_100g")),
+    portion: Number.isFinite(serving) && serving > 0 && serving <= 5000 ? Math.round(serving) : null,
+  };
+}

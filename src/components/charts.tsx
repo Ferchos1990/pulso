@@ -23,7 +23,15 @@ import { formatFixed } from "@/lib/logic/training";
  * (`syncId`) en lugar de dos ejes en el mismo gráfico, que se leen mal.
  */
 
-export type Series = { name: string; color: string; values: (number | null)[]; unit?: string; decimals?: number };
+export type Series = {
+  name: string;
+  color: string;
+  values: (number | null)[];
+  unit?: string;
+  decimals?: number;
+  /** Línea sin puntos (p. ej. una media móvil sobre los registros). */
+  line?: boolean;
+};
 
 type Common = {
   labels: string[];
@@ -305,12 +313,12 @@ export function LineChart(
               <Line
                 key={s.name}
                 dataKey={`s${j}`}
-                type="linear"
+                type={s.line ? "monotone" : "linear"}
                 stroke={s.color}
-                strokeWidth={2.5}
-                dot={{ r: dense ? 2.5 : 4, fill: s.color, stroke: "var(--surface)", strokeWidth: 1.5 }}
-                activeDot={{ r: 7, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 }}
-                connectNulls={connect}
+                strokeWidth={s.line ? 3 : 2.5}
+                dot={s.line ? false : { r: dense ? 2.5 : 4, fill: s.color, stroke: "var(--surface)", strokeWidth: 1.5 }}
+                activeDot={{ r: s.line ? 5 : 7, fill: s.color, stroke: "var(--surface)", strokeWidth: 2 }}
+                connectNulls={connect || s.line}
                 isAnimationActive={false}
               />
             ))}

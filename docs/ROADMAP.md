@@ -19,10 +19,11 @@
 | Correcciones | Alta MFA en el servidor, velocidad, categorías de alimentos | ✅ Hecha | #13 |
 | Tanda 2 | Tipo de objetivo (déficit/mantenimiento/superávit) y rediseño de Actividad | ✅ Hecha | #14 |
 | Tanda 3 | Tabla de Cuerpo, Excel, informes por sección y consolidado | ✅ Hecha | #15 |
+| Tanda 4 | Comida rápida (opciones, repetir, escáner), media de 7 días, entreno sin cobertura, descargas, resumen semanal, sin pestaña Informes | ✅ Hecha | #17 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
-Comprobado el 29-11-2026: las 11 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
-lint, typecheck, 270 tests y build en verde, `main` al día y ramas fusionadas borradas.
+Comprobado el 29-11-2026 (tanda 4): las 12 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
+lint, typecheck, 293 tests y build en verde.
 
 ## Pendientes
 
@@ -35,7 +36,7 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] 👤 **Emails con SMTP propio** (Resend o Brevo) con el dominio, y plantillas en español.
 - [ ] **Reactivar la confirmación de email** (`AUTH_EMAIL_CONFIRMATION=on` + *Confirm email* en Supabase) y **mostrar «recuperar contraseña»** (`AUTH_PASSWORD_RECOVERY=on`). El código ya está hecho y apagado. Probar los enlaces de `token_hash`.
 - [ ] 👤 **Crear `pulso-prod`** en Supabase (Irlanda eu-west-1, plan Pro con copias diarias), MFA TOTP activada, contraseñas filtradas activadas, URLs de redirección del dominio.
-- [ ] Aplicar las 11 migraciones en `pulso-prod` y configurar las variables de producción en Vercel (Preview sigue con pulso-dev). **Nunca** ejecutar `rls_checks.sql` en producción.
+- [ ] Aplicar las 12 migraciones en `pulso-prod` y configurar las variables de producción en Vercel (Preview sigue con pulso-dev). **Nunca** ejecutar `rls_checks.sql` en producción.
 - [ ] 👤 **Cambiar (rotar) la clave secreta de Supabase** (`sb_secret_…`) y ponerla solo en Vercel. La actual ha estado en el ordenador de desarrollo.
 - [ ] 👤 **Importar tus datos** del Pulso v1 en tu cuenta real de producción (*Ajustes › Importar desde Pulso v1*) y comprobar el historial.
 - [ ] Prueba de restauración de una copia de seguridad.
@@ -62,6 +63,15 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] Valorar el **enlace mágico** para entrar sin contraseña (opcional).
 - [ ] Actualizar la CLI de Supabase (v3.2.0 → v3.4.0) y repasar dependencias.
 - [ ] Bloqueo local con PIN (opcional, sin prioridad).
+
+### 4b. Pendientes de la tanda 4
+
+- [ ] **GPS** en la app para iPhone (en la web está oculto con `GPS_ON_WEB = false`; el test de GPS de Playwright está en `skip`).
+- [ ] Sin cobertura solo funcionan **Entrenar y la sesión** (rutinas ya guardadas). Crear o editar rutinas, Comida o Cuerpo sin red: no.
+- [ ] Copia sin conexión: se renueva al abrir la app; si se crea una rutina y se pierde la red sin volver a abrir la app, puede no estar en la copia.
+- [ ] Las opciones del plan solo se crean desde el buscador de alimentos (no hay plantillas de opciones ni copiar entre tomas).
+- [ ] Open Food Facts: los valores vienen de una base abierta; valorar aviso de atribución en la página legal y revisar la licencia ODbL en la revisión legal.
+- [ ] Resumen semanal: sin aviso push (llegará con las notificaciones, fase 2).
 
 ### 5. Fase 2 (después del piloto)
 

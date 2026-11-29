@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { SPORTS, sportOf, type SportId } from "@/lib/logic/activity";
+import { GPS_ON_WEB, SPORTS, sportOf, type SportId } from "@/lib/logic/activity";
 import { cn } from "@/lib/utils";
 import { GpsCheck } from "./gps-check";
 import { ManualActivitySheet } from "./manual-activity";
@@ -72,33 +72,43 @@ export function ActivityHome({
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className={cn(primaryBtn, "grow")}
-            onClick={() => {
-              // Si ya hay una grabación en curso, se vuelve a ella.
-              if (!loadTrack(userId)) saveTrack(userId, newTrackDraft(sport));
-              router.push("/actividad/grabar");
-            }}
-          >
-            {live ? "Volver a la grabación" : "Empezar con GPS"}
-          </button>
-          <button
-            type="button"
-            className={ghostBtn}
-            onClick={() => setManual({})}
-          >
-            Sin GPS
-          </button>
-        </div>
-        <div className="border-t border-line pt-2">
-          <GpsCheck />
-          <p className="text-sm text-muted-foreground">
-            Mantén la app abierta con la pantalla encendida mientras grabas: el
-            iPhone pausa el GPS de las webs con la pantalla bloqueada.
-          </p>
-        </div>
+        {GPS_ON_WEB ? (
+          <>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={cn(primaryBtn, "grow")}
+                onClick={() => {
+                  // Si ya hay una grabación en curso, se vuelve a ella.
+                  if (!loadTrack(userId)) saveTrack(userId, newTrackDraft(sport));
+                  router.push("/actividad/grabar");
+                }}
+              >
+                {live ? "Volver a la grabación" : "Empezar con GPS"}
+              </button>
+              <button type="button" className={ghostBtn} onClick={() => setManual({})}>
+                Sin GPS
+              </button>
+            </div>
+            <div className="border-t border-line pt-2">
+              <GpsCheck />
+              <p className="text-sm text-muted-foreground">
+                Mantén la app abierta con la pantalla encendida mientras grabas: el
+                iPhone pausa el GPS de las webs con la pantalla bloqueada.
+              </p>
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="button" className={primaryBtn} onClick={() => setManual({})}>
+              Registrar {sportOf(sport).name.toLowerCase()}
+            </button>
+            <p className="text-sm text-muted-foreground">
+              Anota la duración y, si quieres, la distancia. La grabación del recorrido con GPS llegará con la app
+              para iPhone.
+            </p>
+          </>
+        )}
       </section>
       <ManualActivitySheet
         open={manual !== null}

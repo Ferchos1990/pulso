@@ -22,6 +22,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // Tanda 4: la pestaña Informes desaparece. Sus relaciones están en Hoy (resumen semanal) y
+    // los informes de cada tema siguen dentro de su pestaña.
+    return [{ source: "/informes", destination: "/hoy", permanent: false }];
+  },
   async headers() {
     return [
       {

@@ -26,7 +26,7 @@ export default function ActividadPage({
     <>
       <PageHeader
         title="Actividad"
-        subtitle="GPS para correr, remar, pedalear…"
+        subtitle="Correr, remar, pedalear…"
         color="var(--move)"
       />
       <SectionTabs tabs={SECTION_TABS.actividad} current="/actividad" color="var(--move)" />
@@ -84,7 +84,7 @@ async function HomeScreen({
       </h2>
       {items.length === 0 ? (
         <p className={`${panelClass} text-muted-foreground`}>
-          Elige un deporte y pulsa «Empezar con GPS».
+          Elige un deporte y pulsa «Registrar» para anotar tu primera actividad.
         </p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">

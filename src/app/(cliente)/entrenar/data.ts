@@ -257,3 +257,14 @@ export async function getTrainingSettings(supabase: DB, userId: string): Promise
     .maybeSingle();
   return { restDefault: data?.rest_default_seconds ?? 90, bell: data?.bell ?? true };
 }
+
+/** Semanas marcadas como descarga (lunes "yyyy-MM-dd"), de la más reciente a la más antigua. */
+export async function getDeloadWeeks(supabase: DB, userId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from("deload_weeks")
+    .select("week_start")
+    .eq("user_id", userId)
+    .order("week_start", { ascending: false })
+    .limit(200);
+  return (data ?? []).map((d) => d.week_start);
+}

@@ -6,8 +6,10 @@ import { useEffect, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { ConfirmSheet, Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui/button";
-import { madridToday } from "@/lib/logic/dates";
+import { madridToday, startOfWeekKey } from "@/lib/logic/dates";
 import { buildDraft, type DraftPast } from "@/lib/logic/session";
+import type { LoggedSet } from "@/lib/logic/training";
+import { setDeloadWeek } from "../actions";
 import { cn } from "@/lib/utils";
 import type { RoutineView } from "../data";
 import { clearDraft, saveDraft, useDraft } from "./draft-store";
@@ -18,11 +20,17 @@ export function TrainingHome({
   userId,
   routines,
   pastDate = null,
+  deloadWeeks = [],
+  lastSets = {},
 }: {
   userId: string;
   routines: RoutineView[];
   /** Día que llega del calendario de Hoy: abre «Registrar entreno pasado» con esa fecha. */
   pastDate?: string | null;
+  /** Semanas de descarga (lunes). */
+  deloadWeeks?: string[];
+  /** «Anterior» de los ejercicios de las rutinas (viene con la página para funcionar sin red). */
+  lastSets?: Record<string, LoggedSet[]>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -55,15 +63,20 @@ export function TrainingHome({
         // La sesión empieza al momento, sin esperar al servidor: la referencia «Anterior»
         // se pide desde la propia sesión en segundo plano (pendingLast).
         const items = routine?.items ?? [];
+        const day = pastData?.date ?? madridToday();
         const draft = buildDraft({
           name: routine?.name ?? "Entreno libre",
           routineId: routine?.id ?? null,
           items,
-          lastSets: {},
+          lastSets,
           past: pastData,
+          deload: deloadWeeks.includes(startOfWeekKey(day)),
         });
-        const ids = [...new Set(items.map((i) => i.exerciseId))];
-        saveDraft(userId, ids.length ? { ...draft, pendingLast: ids } : draft);
+        // Referencia del teléfono: si se termina sin red, se sube después sin duplicarse.
+        draft.ref = crypto.randomUUID();
+        // Lo que no vino con la página (ejercicios sin «Anterior») se vuelve a pedir si hay red.
+        const ids = [...new Set(items.map((i) => i.exerciseId))].filter((id) => !lastSets[id]);
+        saveDraft(userId, ids.length && navigator.onLine !== false ? { ...draft, pendingLast: ids } : draft);
         router.push("/entrenar/sesion");
       });
     };
@@ -82,6 +95,8 @@ export function TrainingHome({
           <span className="text-[15px] opacity-90">{draft.name} · Pulsa para continuar</span>
         </Link>
       ) : null}
+
+      <DeloadToggle deloadWeeks={deloadWeeks} />
 
       <h2 className="mt-2 font-heading text-2xl font-bold">Rutinas</h2>
       {routines.length === 0 ? (
@@ -204,5 +219,62 @@ export function TrainingHome({
         }}
       />
     </div>
+  );
+}
+
+/** Marcar la semana actual como semana de descarga (la progresión no propone subir peso). */
+function DeloadToggle({ deloadWeeks }: { deloadWeeks: string[] }) {
+  const router = useRouter();
+  const week = startOfWeekKey(madridToday());
+  const saved = deloadWeeks.includes(week);
+  const [on, setOn] = useState(saved);
+  const [seen, setSeen] = useState(saved);
+  if (saved !== seen) {
+    setSeen(saved);
+    setOn(saved);
+  }
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <section aria-label="Semana de descarga" className={cn(panelClass, "flex flex-col gap-2", on && "border-gym")}>
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <b>Semana de descarga</b>
+          <span className="text-sm text-muted-foreground">
+            {on
+              ? "Esta semana no se te propondrá subir peso: mantén o baja la carga."
+              : "Márcala si esta semana toca bajar la intensidad para recuperar."}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          className="size-6 shrink-0 accent-(--gym)"
+          checked={on}
+          disabled={pending}
+          onChange={(e) => {
+            const next = e.target.checked;
+            setOn(next);
+            setError(undefined);
+            startTransition(async () => {
+              try {
+                const r = await setDeloadWeek(week, next);
+                if (!r.ok) {
+                  setOn(!next);
+                  setError(r.error);
+                  return;
+                }
+                router.refresh();
+              } catch {
+                setOn(!next);
+                setError("Sin conexión: inténtalo cuando tengas red.");
+              }
+            });
+          }}
+        />
+      </label>
+      <FormMessage message={error} />
+    </section>
   );
 }

@@ -23,7 +23,10 @@ function madridDay(offset = 0): string {
 test("registra una actividad de ayer a mano, aparece en Hoy, se edita y se borra", async ({ page }) => {
   await page.goto("/actividad");
   await page.getByRole("button", { name: "Bici" }).click();
-  await page.getByRole("button", { name: "Sin GPS" }).click();
+  // Tanda 4: en la web el registro manual es la opción principal (el GPS llegará con la app).
+  await expect(page.getByText(/La grabación del recorrido con GPS llegará con la app para iPhone/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Empezar con GPS" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Registrar bici" }).click();
   const sheet = page.getByRole("dialog", { name: "Registrar actividad" });
   await expect(sheet.getByLabel("Deporte")).toHaveValue("bike");
   await sheet.getByLabel("Fecha").fill(madridDay(-1));
@@ -75,10 +78,12 @@ test("registra una actividad de ayer a mano, aparece en Hoy, se edita y se borra
   await page.getByRole("button", { name: "Borrar actividad" }).click();
   await page.getByRole("dialog", { name: "¿Borrar esta actividad?" }).getByRole("button", { name: "Borrar actividad" }).click();
   await expect(page).toHaveURL(/\/actividad$/);
-  await expect(page.getByText("Elige un deporte y pulsa «Empezar con GPS».")).toBeVisible();
+  await expect(page.getByText("Elige un deporte y pulsa «Registrar» para anotar tu primera actividad.")).toBeVisible();
 });
 
-test("graba una salida con GPS, con pausa, y la guarda con su recorrido", async ({ page, context }) => {
+// Tanda 4: la grabación con GPS está oculta en la web (GPS_ON_WEB = false). El código se conserva
+// y este test vuelve a servir cuando se active.
+test.skip("graba una salida con GPS, con pausa, y la guarda con su recorrido", async ({ page, context }) => {
   // Las cabeceras de seguridad (CSP) no deben bloquear nada: ni Supabase, ni el mapa, ni su worker.
   const cspViolations: string[] = [];
   page.on("console", (msg) => {

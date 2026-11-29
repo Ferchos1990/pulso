@@ -67,6 +67,7 @@ export const workoutSetSchema = z.object({
 
 export const workoutSchema = z.object({
   editId: uuid.optional(),
+  clientRef: uuid.optional(),
   routineId: uuid.nullable(),
   name: z.string().trim().min(1, "Ponle nombre al entreno.").max(80, "El nombre es demasiado largo."),
   startedAt: z.iso.datetime({ offset: true, error: "Revisa la fecha del entreno." }),

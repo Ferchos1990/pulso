@@ -18,7 +18,7 @@ export function TabBarView({ pathname }: { pathname: string | null }) {
       aria-label="Secciones"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto grid max-w-160 grid-cols-6">
+      <ul className="mx-auto grid max-w-160 grid-cols-5">
         {TABS.map((tab) => {
           const active =
             pathname === tab.href || (pathname?.startsWith(`${tab.href}/`) ?? false);

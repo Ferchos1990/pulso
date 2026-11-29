@@ -5,6 +5,7 @@ import { useSelectedLayoutSegment } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
+  { seg: "resumen", label: "Resumen", color: "var(--ink)" },
   { seg: "entrenamiento", label: "Entrenamiento", color: "var(--gym)" },
   { seg: "nutricion", label: "Nutrición", color: "var(--food)" },
   { seg: "cuerpo", label: "Cuerpo", color: "var(--body)" },

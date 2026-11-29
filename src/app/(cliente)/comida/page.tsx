@@ -53,7 +53,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
   cacheLife(PRIVATE_SCREEN);
   const data = await loadComida(rawDay, rawVista, rawPeriodo);
   if (!data) redirect("/login");
-  const { params, day, isToday, ctx, entries, marks, plan, period, rangeData, catalog, defaultMeal } = data;
+  const { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal } = data;
 
   return (
     <>
@@ -110,6 +110,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         foods={catalog.foods}
         recentIds={catalog.recentIds}
         defaultMeal={defaultMeal}
+        yesterday={yesterday}
       />
       </DayProvider>
     </>
@@ -129,9 +130,10 @@ async function loadComida(rawDay: string, rawVista: string, rawPeriodo: string) 
   const params: ComidaParams = { dia: day, vista, periodo: off, today };
 
   const period = periodRange(kind, off, today);
-  const [ctx, entries, dayData, rangeData, catalog] = await Promise.all([
+  const [ctx, entries, yesterday, dayData, rangeData, catalog] = await Promise.all([
     getNutritionContext(supabase, userId),
     getDayEntries(supabase, userId, day),
+    getDayEntries(supabase, userId, addDays(day, -1)),
     getRangeData(supabase, userId, day, addDays(day, 1)),
     getRangeData(supabase, userId, period.from, period.to),
     getFoodCatalog(supabase, userId, today),
@@ -139,7 +141,7 @@ async function loadComida(rawDay: string, rawVista: string, rawPeriodo: string) 
   const plan = planTargets(ctx.plan);
   const marks = dayData[day]?.marks ?? {};
   const isToday = day === today;
-  return { params, day, isToday, ctx, entries, marks, plan, period, rangeData, catalog, defaultMeal: isToday ? currentMeal() : MEALS[1] };
+  return { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal: isToday ? currentMeal() : MEALS[1] };
 }
 
 /** Toma por defecto según la hora de Madrid (como en v1). */

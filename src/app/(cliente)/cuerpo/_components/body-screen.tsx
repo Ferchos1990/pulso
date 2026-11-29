@@ -15,7 +15,9 @@ import {
   measureTrend,
   periodAverages,
   SKINFOLD_MEASURES,
-  weightSummary,
+  lastMeasure,
+  movingAverageSeries,
+  weightTrend,
   type BodyEntry,
   type CheckinFreq,
   type MeasureKey,
@@ -74,7 +76,6 @@ export function BodyScreen({
   }, [openForm, pathname, router]);
 
   const reminder = pro || view === "informes" ? null : checkinReminder(entries, checkin.weight, checkin.measures, today);
-  const ws = weightSummary(entries, today);
   const showRegistro = view !== "informes";
   const showInformes = view !== "registro";
   const canEdit = (e: BodyEntry) => !pro || e.createdBy === pro.userId;
@@ -106,29 +107,7 @@ export function BodyScreen({
 
       {showRegistro ? (
         <>
-          <section aria-label="Último peso" className={panelClass}>
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <div className="font-heading text-5xl leading-none font-bold text-body tabular-nums">
-                  {ws.last ? formatFixed(ws.last.weight, 1) : "–"}
-                </div>
-                <div className="text-[15px] text-muted-foreground">kg{ws.last ? ` · ${formatKeyShort(ws.last.date)}` : ""}</div>
-              </div>
-              <dl className="text-right text-[15px]">
-                {(
-                  [
-                    ["7 días", ws.change7],
-                    ["30 días", ws.change30],
-                  ] as const
-                ).map(([l, c]) => (
-                  <div key={l} className="flex items-baseline justify-end gap-2">
-                    <dt className="text-muted-foreground">{l}</dt>
-                    <dd className="text-xl font-semibold tabular-nums">{c == null ? "–" : `${signed(c)} kg`}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </section>
+          <BodyHeadline entries={entries} />
 
           {pro ? (
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -203,11 +182,13 @@ function Evolution({ entries, today }: { entries: BodyEntry[]; today: string }) 
   const chart = useMemo(() => {
     if (mode === "reg") {
       const s = alignedSeries(entries, keys);
-      return { labels: s.dates.map(formatKeyShort), titles: s.dates.map(formatKeyLong), values: s.values };
+      // Peso: media de 7 días en cada fecha, encima de los registros diarios.
+      const average = measure === "weight" ? movingAverageSeries(entries, s.dates) : null;
+      return { labels: s.dates.map(formatKeyShort), titles: s.dates.map(formatKeyLong), values: s.values, average };
     }
     const ps = lastPeriods(mode, 12, today);
-    return { labels: ps.map((p) => p.label), titles: ps.map((p) => p.title), values: keys.map((k) => periodAverages(entries, ps, k)) };
-  }, [entries, keys, mode, today]);
+    return { labels: ps.map((p) => p.label), titles: ps.map((p) => p.title), values: keys.map((k) => periodAverages(entries, ps, k)), average: null };
+  }, [entries, keys, mode, today, measure]);
 
   const follow = useMemo(() => (mode === "reg" ? [] : followTable(entries, lastPeriods(mode, 12, today))), [entries, mode, today]);
   const empty = mode === "reg" ? "Con el primer registro aparecerá la gráfica" : "Aún no hay registros en estos periodos";
@@ -255,12 +236,15 @@ function Evolution({ entries, today }: { entries: BodyEntry[]; today: string }) 
         <LineChart
           labels={chart.labels}
           titles={chart.titles}
-          series={[{ name: info.label, color: "var(--body)", values: chart.values[0]! }]}
+          series={[
+            { name: chart.average ? "Peso del día" : info.label, color: "var(--body)", values: chart.values[0]! },
+            ...(chart.average ? [{ name: "Media de 7 días", color: "var(--ink)", values: chart.average, line: true }] : []),
+          ]}
           label={`${info.label} (${info.unit})`}
           unit={info.unit}
           decimals={1}
           connect
-          trend
+          trend={!chart.average}
           syncId={sync}
           empty={empty}
         />
@@ -285,7 +269,11 @@ function Evolution({ entries, today }: { entries: BodyEntry[]; today: string }) 
             <p className="mt-2 text-sm text-muted-foreground">Toca un punto y verás el valor de las dos medidas en esa fecha.</p>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground">Toca un punto para ver su valor. La línea de puntos marca la tendencia.</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {chart.average
+              ? "Los puntos son tu peso de cada día; la línea, la media de los últimos 7 días, que suaviza los cambios de un día a otro (agua, sal, digestión). Toca un punto para ver los dos valores."
+              : "Toca un punto para ver su valor. La línea de puntos marca la tendencia."}
+          </p>
         )}
       </section>
 
@@ -482,5 +470,56 @@ function SkinfoldList({ entries, title }: { entries: BodyEntry[]; title: string 
         ))}
       </ul>
     </>
+  );
+}
+
+/** Cabecera: peso (con la media de 7 días y su variación), cintura y sumatorio de pliegues. */
+function BodyHeadline({ entries }: { entries: BodyEntry[] }) {
+  const wt = weightTrend(entries);
+  const waist = lastMeasure(entries, "waist");
+  const folds = lastMeasure(entries, "sum");
+  const tile = (label: string, m: ReturnType<typeof lastMeasure>, unit: string) => (
+    <div className="flex min-w-0 flex-col rounded-[14px] bg-surface-2 px-3 py-2">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <b className="font-heading text-2xl leading-tight tabular-nums">
+        {m ? formatFixed(m.value, 1) : "–"} <span className="text-base font-semibold text-muted-foreground">{unit}</span>
+      </b>
+      <span className="text-sm text-muted-foreground tabular-nums">
+        {m ? (m.change != null ? `${signed(m.change)} ${unit} · ${formatKeyShort(m.date)}` : formatKeyShort(m.date)) : "Sin registros"}
+      </span>
+    </div>
+  );
+  return (
+    <section aria-label="Peso y medidas principales" className={panelClass}>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <div className="font-heading text-5xl leading-none font-bold text-body tabular-nums">{wt.last ? formatFixed(wt.last.weight, 1) : "–"}</div>
+          <div className="text-[15px] text-muted-foreground">kg{wt.last ? ` · ${formatKeyShort(wt.last.date)}` : ""}</div>
+          {wt.last ? (
+            <div className="mt-1 text-[15px]">
+              Media 7 días: <b className="tabular-nums">{formatFixed(wt.last.average, 1)} kg</b>
+            </div>
+          ) : null}
+        </div>
+        <dl className="text-right text-[15px]">
+          {(
+            [
+              ["7 días", wt.change7],
+              ["30 días", wt.change30],
+            ] as const
+          ).map(([l, c]) => (
+            <div key={l} className="flex items-baseline justify-end gap-2">
+              <dt className="text-muted-foreground">{l}</dt>
+              <dd className="text-xl font-semibold tabular-nums">{c == null ? "–" : `${signed(c)} kg`}</dd>
+            </div>
+          ))}
+          <div className="text-sm text-muted-foreground">sobre la media de 7 días</div>
+        </dl>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {tile("Cintura", waist, "cm")}
+        {tile("Suma de pliegues", folds, "mm")}
+      </div>
+    </section>
   );
 }

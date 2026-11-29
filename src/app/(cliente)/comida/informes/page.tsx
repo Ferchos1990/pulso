@@ -12,6 +12,14 @@ import { PRIVATE_SCREEN } from "@/lib/cache";
 import { madridToday } from "@/lib/logic/dates";
 import { GOAL_TYPE_LABEL, goalTypeOf, periodSummary } from "@/lib/logic/nutrition";
 import { lastPeriods, parseReportView } from "@/lib/logic/periods";
+import { DEFAULT_WEIGHT_KG, GYM_MET } from "@/lib/logic/activity";
+import { latestWeight, periodAverages } from "@/lib/logic/body";
+import { consolidatedInsights, consolidatedSheet, cumulativeBalance, energyRows, type ConsolidatedPeriod } from "@/lib/logic/consolidated";
+import { periodActivityStats } from "@/lib/logic/reports";
+import { exerciseKcalByPeriod } from "@/lib/logic/section-reports";
+import { formatFixed } from "@/lib/logic/training";
+import { getBodyEntries } from "../../cuerpo/data";
+import { getActivitiesLite, getWorkoutsLite } from "../../hoy/data";
 import { getNutritionContext, getRangeData, planTargets } from "../data";
 
 export const metadata: Metadata = { title: "Informes de comida" };
@@ -49,13 +57,40 @@ async function Screen({ vista: raw }: { vista: string }) {
   const titles = periods.map((p) => p.title);
 
   const { supabase, userId } = await requireSessionUser();
-  const [ctx, food] = await Promise.all([getNutritionContext(supabase, userId), getRangeData(supabase, userId, from, to)]);
+  const [ctx, food, workouts, activities, body] = await Promise.all([
+    getNutritionContext(supabase, userId),
+    getRangeData(supabase, userId, from, to),
+    getWorkoutsLite(supabase, userId, from, to),
+    getActivitiesLite(supabase, userId, from, to),
+    getBodyEntries(supabase, userId),
+  ]);
   const plan = planTargets(ctx.plan);
   const nut = periods.map((p) => periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }));
   const cur = nut[nut.length - 1]!;
   const prev = nut[nut.length - 2]!;
   const g = ctx.goals;
   const per = wk ? "semana" : "mes";
+
+  // Relación con el ejercicio y el peso (antes en la pestaña Informes, tanda 3).
+  const weightKg = latestWeight(body);
+  const st = periodActivityStats(periods, workouts, activities);
+  const burn = exerciseKcalByPeriod(periods, workouts, activities, weightKg);
+  const weights = periodAverages(body, periods, "weight");
+  const rows: ConsolidatedPeriod[] = periods.map((p, i) => ({
+    label: p.label,
+    daysElapsed: nut[i]!.days.length,
+    kcalIn: nut[i]!.avg?.kcal ?? null,
+    kcalBurned: burn[i]!.total,
+    balance: nut[i]!.balance,
+    balanceDays: nut[i]!.balanceDays,
+    adherence: nut[i]!.meals.pct,
+    weight: weights[i] ?? null,
+    protein: nut[i]!.avg?.protein ?? null,
+    volume: st[i]!.volume,
+  }));
+  const energy = energyRows(rows);
+  const cum = cumulativeBalance(rows);
+  const insights = consolidatedInsights(rows, { kind, adherenceTarget: ctx.adherenceTarget, proteinGoal: g.protein });
 
   const sheets = [
     {
@@ -107,6 +142,7 @@ async function Screen({ vista: raw }: { vista: string }) {
         ["Cumplimiento objetivo (%)", ctx.adherenceTarget],
       ],
     },
+    { name: "Con ejercicio y peso", rows: consolidatedSheet(rows, titles) },
   ];
 
   return (
@@ -211,6 +247,82 @@ async function Screen({ vista: raw }: { vista: string }) {
             series={[{ name: "Balance", color: "var(--food)", values: nut.map((n) => (n.balanceDays ? Math.round(n.balance) : null)) }]}
             empty="Completa días para ver el balance"
           />
+        </ChartCard>
+      </div>
+
+      <h2 className={reportH2}>Comida, ejercicio y peso</h2>
+      <section aria-label="Qué dicen tus datos" className="rounded-[18px] border border-line bg-surface p-4">
+        {insights.length ? (
+          <ul className="flex list-disc flex-col gap-2 pl-5 text-[16px] leading-snug">
+            {insights.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[15px] text-muted-foreground">
+            Cuando lleves {wk ? "unas semanas" : "unos meses"} registrando comidas, peso y ejercicio, aquí verás cómo se relacionan.
+          </p>
+        )}
+        <p className="mt-3 text-sm text-muted-foreground">
+          Son relaciones que aparecen en tus datos de las últimas 12 {wk ? "semanas" : "meses"}, no una prueba de causa y efecto.
+        </p>
+      </section>
+      <div className="mt-3 flex flex-col gap-3">
+        <ChartCard
+          title="Consumidas y quemadas"
+          sub="kcal, media diaria"
+          note={
+            <>
+              Las quemadas son una estimación solo del ejercicio: intensidad típica de cada deporte (MET; gimnasio = {GYM_MET}) × tu peso (
+              {weightKg ? `${formatFixed(weightKg, 1)} kg` : `${DEFAULT_WEIGHT_KG} kg si no lo has registrado`}) × horas. No incluyen lo que
+              gasta tu cuerpo en reposo, así que la diferencia sirve para comparar {wk ? "semanas" : "meses"}, no como tu balance real.
+            </>
+          }
+        >
+          <BarChart
+            labels={labels}
+            titles={titles}
+            label="Kcal consumidas y quemadas con ejercicio, media diaria"
+            unit="kcal"
+            grouped
+            series={[
+              { name: "Consumidas", color: "var(--food)", values: energy.map((e) => e.kcalIn) },
+              { name: "Quemadas con ejercicio", color: "var(--move)", values: energy.map((e) => e.burnedPerDay) },
+            ]}
+            empty="Registra comidas o ejercicio para ver el balance"
+          />
+        </ChartCard>
+        <ChartCard
+          title={`Peso medio por ${per}`}
+          sub="kg"
+          note="Debajo, en las mismas fechas: lo que llevas comido por encima o por debajo de tu objetivo (acumulado). Toca un punto para verlo a la vez."
+        >
+          <LineChart
+            labels={labels}
+            titles={titles}
+            label="Peso medio"
+            unit="kg"
+            decimals={1}
+            connect
+            trend
+            syncId="peso"
+            series={[{ name: "Peso", color: "var(--body)", values: weights }]}
+            empty="Registra tu peso para ver la relación"
+          />
+          <div className="mt-4 border-t border-line pt-3">
+            <b className="text-[15px]">Balance calórico acumulado</b>
+            <span className="ml-2 text-sm text-muted-foreground">kcal frente al objetivo</span>
+            <BarChart
+              labels={labels}
+              titles={titles}
+              label="Balance de kcal acumulado frente al objetivo"
+              unit="kcal"
+              height={150}
+              syncId="peso"
+              series={[{ name: "Balance acumulado", color: "var(--food)", values: cum }]}
+              empty="Completa días de comida para ver el balance"
+            />
+          </div>
         </ChartCard>
       </div>
     </>

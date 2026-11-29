@@ -4,6 +4,7 @@ import { addDays } from "@/lib/logic/dates";
 import { DEFAULT_GOAL_TYPE, isFoodCategory, isGoalType, type FoodCategory } from "@/lib/logic/nutrition";
 import type { DayData, EntryMeal, Goals, Mark, Meal, MealPlan, MealPlanTarget } from "@/lib/logic/nutrition";
 import { getBaseFoods, type BaseFoodRow } from "@/lib/catalog";
+import { parseOptions, type PlanOption } from "@/lib/logic/meal-options";
 import type { Database } from "@/lib/supabase/types";
 
 type DB = SupabaseClient<Database>;
@@ -13,7 +14,7 @@ export type PlanView = {
   name: string;
   /** Nombre del profesional que lo creó (null si es propio). */
   assignedBy: string | null;
-  meals: Partial<Record<Meal, MealPlanTarget & { items: string[]; note: string }>>;
+  meals: Partial<Record<Meal, MealPlanTarget & { items: string[]; note: string; options: PlanOption[] }>>;
 };
 
 export type NutritionContext = {
@@ -36,7 +37,7 @@ export async function getNutritionContext(supabase: DB, userId: string): Promise
       .maybeSingle(),
     supabase
       .from("meal_plans")
-      .select("id, name, created_by, meal_plan_items(meal, kcal, protein, carbs, fat, protein_min, items, note)")
+      .select("id, name, created_by, meal_plan_items(meal, kcal, protein, carbs, fat, protein_min, items, note, options)")
       .eq("client_id", userId)
       .eq("active", true)
       .maybeSingle(),
@@ -65,6 +66,7 @@ export async function getNutritionContext(supabase: DB, userId: string): Promise
             proteinMin: i.protein_min,
             items: i.items ?? [],
             note: i.note ?? "",
+            options: parseOptions(i.options),
           },
         ]),
       ),

@@ -3,6 +3,16 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Tanda 4 · Comida rápida, entreno sin cobertura, descargas y resumen semanal — 29-11-2026
+- **Comida rápida:** el plan por comidas admite **opciones** con alimentos y cantidades (editor en Ajustes y en el panel del profesional); en Comida, un botón por opción la anota entera («Desayuno · Opción 2»). **Repetir lo de ayer** en cada toma. **Escáner de código de barras** con la cámara (ZXing, funciona en Safari de iPhone): busca primero en tus alimentos y si no en **Open Food Facts** (la consulta la hace el servidor) y precarga los valores por 100 g para revisarlos antes de guardar.
+- **Cuerpo:** línea de **media de 7 días** sobre el peso diario; la variación a 7 y 30 días se calcula sobre esa media. La cabecera muestra también **cintura** y **suma de pliegues**.
+- **Entreno sin cobertura:** Entrenar y la sesión se guardan en el teléfono y se abren sin red (empezar, anotar, descansos, terminar). Un entreno terminado sin red queda «Pendiente de sincronizar» y se sube solo al volver la conexión, sin duplicarse.
+- **Semanas de descarga:** interruptor en Entrenar; esa semana la sugerencia de progresión no propone subir peso y el historial la marca.
+- **Resumen semanal** en Hoy (destacado los lunes): entrenos, cumplimiento del plan, kcal medias, peso medio y cambio, cintura, y dos relaciones con mini gráfico (peso frente a cumplimiento; kcal consumidas frente a gastadas). El profesional lo ve en la nueva pestaña **Resumen** de la ficha, solo con los bloques compartidos (con registro de accesos).
+- **GPS oculto en la web:** el registro manual es la opción principal; el GPS llegará con la app para iPhone (el código se conserva, `GPS_ON_WEB`).
+- **Sin pestaña Informes:** la barra queda en 5 pestañas. El consolidado pasa a *Comida › Informes* («Comida, ejercicio y peso») y a *Entrenar › Informes* («Entrenamiento y proteína»); `/informes` redirige a Hoy.
+- Migración **0012** (opciones del plan, código de barras, referencia de entreno del teléfono y tabla `deload_weeks` con RLS) aplicada en pulso-dev; `rls_checks.sql` ampliado (sección 14) y en verde. Lint, typecheck, 293 tests y build en verde.
+
 ## Revisión general y documentación — 29-11-2026
 - Comprobado: 11 migraciones aplicadas en pulso-dev, `rls_checks.sql`, lint, typecheck, 270 tests y build en verde.
 - Borradas las ramas ya fusionadas en local y en GitHub.
