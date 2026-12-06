@@ -37,7 +37,7 @@ Fernando es el dueño del producto. Es jurista, no desarrollador.
 src/
   app/
     (auth)/           login, registro, verifica-tu-email, recuperar y nueva-contrasena (estas dos tras interruptor)
-    (cliente)/        hoy, entrenar, actividad, comida, cuerpo, ajustes (5 pestañas; /informes redirige a /hoy)
+    (cliente)/        hoy, entrenar, actividad, comida, cuerpo, ajustes (5 pestañas; /informes redirige a /hoy), metas (+ /metas/revision)
                       cada sección: page.tsx, data.ts (lecturas), actions.ts (server actions), _components/
                       entrenar|actividad|comida|cuerpo/informes = informes de la sección (el consolidado está en comida/entrenar)
                       comida/alimentos = base de datos de alimentos · actividad/importar = importar GPX/TCX
@@ -46,6 +46,7 @@ src/
     legal/            privacidad, condiciones, profesionales (contrato de encargo), cookies (borradores)
     auth/             rutas de los enlaces de email (confirm, recuperar)
     api/cuenta/borrar único route handler con clave secreta (borrado de cuenta)
+    api/metas/celebraciones  celebraciones de metas pendientes (sesión del usuario, sin clave secreta)
     offline/          página sin conexión de la PWA
   components/         UI reutilizable (ui/ = shadcn; charts, report-ui, excel-button, skeleton, tab-bar…)
   lib/
@@ -56,9 +57,10 @@ src/
     security/         cabeceras (CSP…)
     cache.ts          caché privada de pantallas · catalog.ts catálogo base cacheado
     weekly-report.ts  datos del resumen semanal · meal-options-server.ts opciones del plan
+    goals-server.ts   metas: progreso y checkGoals al guardar · push.ts envío de notificaciones (web-push)
   sw/                 service worker (Serwist), compilado a public/sw.js
 supabase/
-  migrations/         única fuente de verdad del esquema (0001–0013)
+  migrations/         única fuente de verdad del esquema (0001–0014)
   tests/rls_checks.sql pruebas de permisos
 e2e/                  tests de Playwright (iPhone 390 px y escritorio)
 docs/                 documentación (ROADMAP.md, PRUEBAS.md, 01–07)

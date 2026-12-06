@@ -1,6 +1,6 @@
 # 03 · Modelo de datos
 
-> Actualizado el 06-12-2026: 25 tablas, migraciones 0001–0013 aplicadas en pulso-dev. Las tandas 2 a 5 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`; la tanda 5 añade `activities.source` y `activities.elevation_gain_m`).
+> Actualizado el 06-12-2026: 28 tablas, migraciones 0001–0014 aplicadas en pulso-dev. Las tandas 2 a 6 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`; la tanda 5 añade `activities.source` y `activities.elevation_gain_m`; la tanda 6 añade `goals`, `goal_events`, `push_subscriptions` y `user_settings.goal_push`).
 
 El esquema completo está en `supabase/migrations/`. Este documento explica para qué sirve cada tabla.
 
@@ -20,6 +20,7 @@ El esquema completo está en `supabase/migrations/`. Este documento explica para
 | 0010 | `20261201000010_food_categories.sql` | `foods.category` y 50 alimentos base de USDA | Correcciones |
 | 0011 | `20261201000011_goal_type.sql` | `nutrition_goals.goal_type` (déficit / mantenimiento / superávit) | Tanda 2 |
 | 0012 | `20261201000012_tanda4.sql` | `meal_plan_items.options`, `foods.barcode`, `workouts.client_ref` (índice único por usuario) y tabla `deload_weeks` con RLS | Tanda 4 |
+| 0014 | `20261201000014_tanda6_metas.sql` | Tablas `goals` (metas anuales; bloque calculado), `goal_events` (metas o periodos cumplidos) y `push_subscriptions` con RLS; función `save_push_subscription`; `user_settings.goal_push` (apagado por defecto) | Tanda 6 |
 | 0013 | `20261201000013_tanda5.sql` | `activities.source` (gps/manual/file/v1; las existentes se clasifican sin borrar nada) y `activities.elevation_gain_m`; trigger que marca `v1` al importar del v1; `free_meals_per_week` comentado como obsoleto | Tanda 5 |
 
 Nunca se edita una migración aplicada: cada cambio va en una nueva. La tabla `subscriptions` (Stripe) existe pero **no se usa** todavía (fase 2).
@@ -87,6 +88,21 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 - Plan por comidas: se edita el plan activo (`meal_plans.active`) y sus tres filas de `meal_plan_items` con upsert. Al crear el plan, el `id` se genera en el servidor y se inserta sin `RETURNING` (misma razón que en las rutinas: `can_view_plan`). «Quitar plan» lo desactiva (`active = false`), no lo borra.
 - Alimentos propios: al borrarlos, los registros que los usaban se conservan (`food_id` pasa a nulo).
 - Los resúmenes leen `food_entries` y `meal_marks` del periodo por páginas de 1000 filas (límite de la API).
+
+## Metas (tanda 6, migración 0014)
+
+| Tabla | Para qué |
+|---|---|
+| `goals` | Metas de un año (`year`). `kind`: `frequency` (con `scope` `gym`/`sport`/`all` y `sport`), `distance` (`sport`, km), `strength` (`exercise_id`, `exercise_name`, `method` `max`/`e1rm`), `body` (`measure` `weight`/`waist`/`sum`, `baseline` = valor al crearla) y `nutrition` (% de semanas o meses). `period`: `week`, `month` o `year`. `target`: valor objetivo. `block` (columna generada): `training` para frecuencia, distancia y fuerza; `nutrition` para cuerpo y nutrición. `achieved_at`: cuándo se cumplió la meta del año. `copied_from`: meta del año anterior de la que se copió. **El progreso no se guarda**: se calcula con los datos existentes (`src/lib/logic/goals.ts`) |
+| `goal_events` | Cada meta o periodo cumplido (`period_key`: `Y:2026`, `M:2026-12`, `W:2026-12-07`), una sola vez (único por meta y periodo). `seen_at`: cuándo se vio la celebración en la app |
+| `push_subscriptions` | Suscripción push web de cada dispositivo: `endpoint` (único) y las claves públicas del navegador (`p256dh`, `auth`). Sin datos de salud |
+
+**Permisos:** el usuario crea, cambia y borra sus metas. El profesional las **lee** si `pro_can(user_id, block)` (entrenamiento o nutrición), igual que los datos de ese bloque. `goal_events` y `push_subscriptions` solo los ve el propio usuario. Las suscripciones solo se guardan con `save_push_subscription` (si ese dispositivo estaba a nombre de otra cuenta, pasa a la actual). `user_settings.goal_push` es el interruptor de los avisos (apagado por defecto).
+
+**Notas de uso:**
+- `checkGoals` (`src/lib/goals-server.ts`) se llama al guardar un entreno, una actividad, una medida o una comida: calcula las metas de ese tipo del año actual, apunta en `goal_events` las recién cumplidas y, si `goal_push` está activo, envía el aviso (`src/lib/push.ts`, librería `web-push`, con la sesión del usuario). Nunca hace fallar el guardado.
+- Las celebraciones pendientes las lee la app con `GET /api/metas/celebraciones` (sesión del usuario) y las marca como vistas con `POST`.
+- Años pasados: solo lectura (las acciones lo impiden); se conservan como archivo.
 
 ## Cuerpo
 

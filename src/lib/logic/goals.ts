@@ -349,7 +349,7 @@ export function goalProgress(g: Goal, d: GoalData, today: string): GoalProgress 
       onTrack: rate == null ? null : rate >= PERIODIC_YEAR_SHARE,
       paceText:
         total === 0
-          ? `${g.period === "month" ? "Este mes" : "Esta semana"}: ${dec(cur)} de ${dec(g.target)} ${unit}.`
+          ? `Aún no ha terminado ${g.period === "month" ? "ningún mes" : "ninguna semana"} desde que creaste la meta.`
           : `Cumplida ${met} de ${total} ${word} (${Math.round((rate ?? 0) * 100)} %).${
               yearOver ? "" : rate! >= PERIODIC_YEAR_SHARE ? " Vas a buen ritmo." : " Vas por debajo del 80 %: intenta no fallar las próximas."
             }`,

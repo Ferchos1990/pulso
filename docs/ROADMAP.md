@@ -24,10 +24,11 @@
 | Datos de prueba | Reglas para los usuarios de prueba reales de pulso-dev; tests solo con emails `test+` | ✅ Hecha | #19 |
 | Limpieza e2e | Borrados 15 usuarios huérfanos de los tests; limpieza garantizada aunque fallen | ✅ Hecha | #20 |
 | Tanda 5 | Barras por toma, «Desde» en Cuerpo, sin comidas libres, pantalla Alimentos, importar recorridos GPX/TCX | ✅ Hecha | #21 |
+| Tanda 6 | Metas anuales con celebración, notificaciones push y revisión anual; rango aceptable y objetivo ajustado en Comida | ✅ Hecha | #22 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
-Comprobado el 06-12-2026 (tanda 5): las 13 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
-lint, typecheck, 313 tests, build y Playwright en verde.
+Comprobado el 06-12-2026 (tanda 6): las 14 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
+lint, typecheck, 332 tests, build y Playwright en verde.
 
 ## Pendientes
 
@@ -60,6 +61,7 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 
 - [ ] Revisar los borradores de `/legal/privacidad`, `/legal/condiciones`, `/legal/profesionales` (contrato de encargo v1) y `/legal/cookies`, el texto de permisos y el aviso de bienestar. Al cambiarlos, subir `LEGAL_VERSION` (`src/lib/legal.ts`) o `dpa_version`.
 - [ ] Lista bloqueante de [`06-legal-rgpd.md`](06-legal-rgpd.md): titular, registro de tratamientos, EIPD, aviso legal, procedimientos de brechas y derechos, DPA de proveedores.
+- [ ] **Notificaciones push (tanda 6):** mencionar en la política de privacidad que, si el usuario las activa, el aviso pasa por el servicio de notificaciones de Apple, Google o Mozilla (cifrado, sin valores de salud) y que se guarda la suscripción del dispositivo hasta que las desactive o cierre sesión.
 
 ### 4. Pendientes técnicos anotados en entregas anteriores
 
@@ -81,7 +83,7 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] Copia sin conexión: se renueva al abrir la app; si se crea una rutina y se pierde la red sin volver a abrir la app, puede no estar en la copia.
 - [ ] Las opciones del plan solo se crean desde el buscador de alimentos (no hay plantillas de opciones ni copiar entre tomas).
 - [ ] Open Food Facts: los valores vienen de una base abierta; valorar aviso de atribución en la página legal y revisar la licencia ODbL en la revisión legal.
-- [ ] Resumen semanal: sin aviso push (llegará con las notificaciones, fase 2).
+- [ ] Resumen semanal: sin aviso push (la base de notificaciones ya existe desde la tanda 6).
 
 ### 4c. Pendientes de la tanda 5
 
@@ -91,10 +93,19 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] «Desde» en Cuerpo se recuerda en cada dispositivo (no se sincroniza entre el iPhone y el ordenador).
 - [ ] `user_settings.free_meals_per_week` y las marcas `free` antiguas siguen en la base de datos sin uso; se pueden borrar en una migración futura si Fernando lo aprueba.
 
+### 4d. Pendientes de la tanda 6
+
+- [ ] **Claves VAPID en Vercel** (Fernando): sin ellas, el interruptor de avisos sale como «no disponible» en la app publicada. Pasos en el resumen de la tanda 6 y en `.env.example`.
+- [ ] Notificaciones solo de metas. Faltan recordatorios (pesarse, comidas) y aviso de comentario nuevo del profesional.
+- [ ] Una meta semanal o mensual cuenta como **cumplida en el año** si se cumple el 80 % de sus semanas o meses (`PERIODIC_YEAR_SHARE`). Si Fernando prefiere otra regla, se cambia en `src/lib/logic/goals.ts`.
+- [ ] Metas de nutrición: el % de semanas o meses solo se cierra al terminar el año; la meta del año no se celebra con push (se ve en la revisión anual).
+- [ ] El profesional ve las metas pero no puede crearlas ni proponerlas.
+- [ ] Objetivo ajustado: solo kcal (las macros de las tomas que faltan no se ajustan).
+
 ### 5. Fase 2 (después del piloto)
 
 - [ ] Pagos con Stripe para profesionales (tabla `subscriptions` ya creada, sin usar).
-- [ ] Notificaciones web push (recordatorios, comentario nuevo).
+- [ ] Notificaciones web push de recordatorios y comentario nuevo (las de metas ya existen desde la tanda 6).
 - [ ] Informes PDF para consulta, chat, plantillas de planes de comidas y plantillas compartidas.
 - [ ] % graso por fórmulas ISAK y somatotipo.
 - [ ] Catalán e inglés (`next-intl`, aún no instalado).
