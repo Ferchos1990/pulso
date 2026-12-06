@@ -110,9 +110,9 @@ test("anota un día: buscador, añadido rápido, alimento propio, marcas, editar
   await expect(page.getByText(String(new Date().getFullYear() - 1), { exact: true })).toBeVisible();
 });
 
-test("objetivos diarios y plan por comidas en Ajustes", async ({ page }) => {
+test("objetivos nutricionales y plan por comidas en Ajustes", async ({ page }) => {
   await page.goto("/ajustes");
-  const goals = page.getByRole("region", { name: "Objetivos diarios" });
+  const goals = page.getByRole("region", { name: "Objetivos nutricionales" });
   await goals.getByLabel("Calorías al día (kcal)").fill("2500");
   await goals.getByLabel("Proteína (g)").fill("150");
   await expect(goals.getByRole("button", { name: "Mantenimiento" })).toHaveAttribute("aria-pressed", "true");

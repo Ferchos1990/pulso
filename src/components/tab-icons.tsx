@@ -47,5 +47,14 @@ export function TabIcon({ id }: { id: TabId }) {
           <path d="M9 10a4 4 0 0 1 6 0M12 10l1.5-1.5" />
         </svg>
       );
+    case "metas":
+      // Diana (nueva, no existía en Pulso v1).
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="8" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="12" cy="12" r="0.8" fill="currentColor" />
+        </svg>
+      );
   }
 }

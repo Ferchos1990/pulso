@@ -312,7 +312,7 @@ async function GoalsLoader({ supabase, userId, today }: { supabase: Parameters<t
         </>
       ) : (
         <p className="mt-1 text-sm text-muted-foreground">
-          Ponte metas para este año: entrenar X veces por semana, recorrer X km, llegar a un peso… Pulso calcula el progreso con lo que ya registras.
+          Ponte metas para este año: bajar 2 kg, correr 100 km, levantar 80 kg en press banca… Pulso calcula el progreso con lo que ya registras.
         </p>
       )}
     </section>

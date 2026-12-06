@@ -32,16 +32,20 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Si me toca pesarme, aparece el aviso; desaparece al registrar el peso.
 - [ ] **Resumen de la semana pasada**: frases sencillas (entrenos, cumplimiento, kcal medias, peso medio y cambio, cintura si la medí). El **lunes** sale arriba con la etiqueta «Nuevo»; el resto de días, más abajo.
 - [ ] En la tarjeta: «Peso y cumplimiento del plan» y «Calorías consumidas y gastadas», cada una con su frase y su mini gráfico (al tocar veo el valor).
-- [ ] La barra de abajo tiene **5 pestañas** (Hoy, Entrenar, Actividad, Comida, Cuerpo); ya no hay Informes.
+- [ ] La barra de abajo tiene **6 pestañas** (Hoy, Entrenar, Actividad, Comida, Cuerpo, Metas), todas se leen bien en el iPhone; ya no hay Informes.
 - [ ] Junto a las kcal sale **«Objetivo de hoy: X kcal»** (ajustado o «igual que el fijo») y, si toca, el aviso de que no se puede compensar.
 - [ ] La tarjeta **Metas** muestra las metas activas con su barra; «Crear metas» o «Ver todas» lleva a Metas. En enero, si tuve metas el año anterior, invita a revisarlas.
 
 ### Metas
-- [ ] Creo una meta de cada tipo: frecuencia (p. ej. gimnasio 3 por semana), distancia (correr 500 km en el año), fuerza (press banca 100 kg, por peso máximo o 1RM estimado), cuerpo (peso 75 kg) y nutrición (80 % de las semanas).
+- [ ] Metas es una **pestaña propia** (icono de diana). Arriba, el selector de año; «Nueva meta» bien visible; al final, «Revisión anual» y los «Avisos».
+- [ ] «Nueva meta» primero pregunta el **tipo** con ejemplos (Cuerpo, Distancia, Fuerza, Constancia, Meta libre) y luego los detalles; «‹ Cambiar tipo» vuelve atrás. Ya no se ofrece «Nutrición».
+- [ ] Creo una meta de cada tipo: constancia (gimnasio 3 por semana), distancia (correr 100 km en el año), fuerza (press banca 80 kg, por peso máximo o 1RM estimado) y cuerpo.
+- [ ] **«Bajar 2 kg»:** en Cuerpo › Peso escribo «bajar 2 kg»: veo mi peso actual (media de 7 días) y «Objetivo: X kg» antes de guardar; la meta sale como «Peso: bajar 2 kg, hasta X kg». También funciona «subir 1 kg» o escribir el peso directamente («75»). Sin ningún peso registrado, me pide escribir el peso al que quiero llegar.
+- [ ] **Meta libre:** escribo «Correr una maratón», con fecha límite o sin ella. Sin pasos: «✓ Marcar como cumplida» y «Desmarcar». Con pasos (p. ej. 4): «+ 1 paso» va sumando y al llegar al último se marca cumplida y se celebra. «Cambiar o borrar» cambia el texto, la fecha y los pasos.
 - [ ] Cada una muestra la barra, el valor actual, lo que falta y si voy a buen ritmo; las semanales o mensuales, cuántas semanas o meses he cumplido (cuadritos verdes y rojos).
 - [ ] Al guardar el registro que cumple una meta o una semana (p. ej. el 3.er entreno de la semana) aparece la **celebración**, una sola vez.
 - [ ] Cambio el objetivo de una meta y la borro.
-- [ ] **Avisos:** con Pulso **añadida a la pantalla de inicio**, en *Ajustes › Metas* activo «Avisarme al cumplir una meta», doy permiso y pulso «Enviar una notificación de prueba»: llega al iPhone. Al cumplir una meta llega «¡Meta cumplida! 🎉» y al tocarla se abre Metas. El aviso no enseña pesos ni medidas.
+- [ ] **Avisos:** con Pulso **añadida a la pantalla de inicio**, en *Metas › Avisos* (al final de la pantalla) activo «Avisarme al cumplir una meta», doy permiso y pulso «Enviar una notificación de prueba»: llega al iPhone. Al cumplir una meta llega «¡Meta cumplida! 🎉» y al tocarla se abre Metas. El aviso no enseña pesos ni medidas.
 - [ ] Desactivo el interruptor (o cierro sesión) y ya no llegan avisos a ese iPhone.
 - [ ] **Revisión anual** («Revisión anual» al final de Metas): veo cuántas cumplí y hasta dónde llegué; copio algunas al año siguiente cambiando el valor. Los años pasados salen como «archivo» y no se pueden cambiar.
 
@@ -124,11 +128,11 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 
 ### Ajustes
 - [ ] Cambio mi nombre.
-- [ ] Objetivos diarios y plan por comidas («Repartir mi objetivo 20/40/40»), con **opciones** por toma.
+- [ ] **Objetivos nutricionales** (antes «Objetivos diarios») y plan por comidas («Repartir mi objetivo 20/40/40»), con **opciones** por toma.
 - [ ] Campana y descanso por defecto.
 - [ ] Importar desde Pulso v1 con un archivo de prueba: resumen, importación y, al repetir, **no duplica**.
 - [ ] Las páginas legales se abren y el aviso de bienestar está visible.
-- [ ] *Ajustes › Metas*: «Abrir metas» y el interruptor de avisos (apagado al principio) con la explicación del iPhone.
+- [ ] En Ajustes **ya no hay apartado Metas**: está en su pestaña. El interruptor de avisos (apagado al principio) está en *Metas › Avisos*.
 - [ ] Borrar cuenta (**solo con una cuenta de prueba**): hay que escribir BORRAR y después no se puede entrar.
 
 ### Profesionales (como cliente)
@@ -166,7 +170,7 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] **Actividad:** veo sus salidas con mapa.
 - [ ] **Notas privadas:** escribo una; el cliente no la ve.
 - [ ] **Comentarios:** escribo uno y el cliente lo ve en Hoy.
-- [ ] **Metas:** con permiso de entrenamiento veo sus metas de frecuencia, distancia y fuerza; con nutrición, las de nutrición y cuerpo. Sin esos permisos: «El cliente no comparte este bloque». Si falta el permiso de Cuerpo o Actividad, la meta avisa de que el progreso no se puede calcular. El cliente ve el acceso en *Accesos a mis datos*.
+- [ ] **Metas:** con permiso de entrenamiento veo sus metas de constancia, distancia y fuerza; con nutrición, las de nutrición y cuerpo. **No veo sus metas libres** aunque tenga todos los permisos. Sin esos permisos: «El cliente no comparte este bloque». Si falta el permiso de Cuerpo o Actividad, la meta avisa de que el progreso no se puede calcular. El cliente ve el acceso en *Accesos a mis datos*.
 
 ### Plantillas
 - [ ] Creo una plantilla de rutina y la asigno a uno o varios clientes; solo se asigna a quien lo permite.

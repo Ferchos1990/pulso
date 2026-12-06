@@ -29,7 +29,7 @@
 | Actividades y recorridos | `share_activity` | No |
 | Notas privadas | Solo las suyas | Con vínculo activo. Archivadas (cliente borrado): solo leer y eliminar |
 | Mediciones en consulta archivadas (`pro_archived_measurements`) | Solo las suyas | No (solo eliminar) |
-| Metas (0014) | Las de frecuencia, distancia y fuerza con `share_training`; las de cuerpo y nutrición con `share_nutrition` (columna `block` + `pro_can`). El progreso solo usa los bloques que también se comparten (Cuerpo, Actividad) | No |
+| Metas (0014) | Las de constancia, distancia y fuerza con `share_training`; las de cuerpo y nutrición con `share_nutrition` (columna `block` + `pro_can`). El progreso solo usa los bloques que también se comparten (Cuerpo, Actividad). **Metas libres (0015): nunca** | No |
 | Celebraciones de metas y suscripciones push | Nunca | No |
 | Comentarios | Solo su conversación con el cliente (`pro_id`), con vínculo activo | En su conversación, con vínculo activo |
 

@@ -28,7 +28,7 @@ test("Metas: crea una meta semanal, se celebra al cumplirla, se cambia y se borr
 
   await page.getByRole("button", { name: "Nueva meta" }).click();
   const form = page.getByRole("dialog", { name: "Nueva meta" });
-  await form.getByRole("button", { name: /^Frecuencia/ }).click();
+  await form.getByRole("button", { name: /^Constancia/ }).click();
   await form.getByRole("button", { name: "Todo", exact: true }).click();
   await form.getByRole("button", { name: "Por semana", exact: true }).click();
   await form.getByLabel("Número de veces").fill("1");
@@ -75,12 +75,57 @@ test("Metas: crea una meta semanal, se celebra al cumplirla, se cambia y se borr
   await expect(page.getByText("Meta borrada.")).toBeVisible();
   await expect(goal3).toBeHidden();
 
-  // Revisión anual y avisos en Ajustes
-  await page.goto(`/metas/revision?anio=${year}`);
+  // Revisión anual y avisos (ahora en la pestaña Metas, no en Ajustes)
+  await page.getByRole("link", { name: "Revisión anual" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Revisión ${year}` })).toBeVisible();
-  await page.goto("/ajustes#metas");
+  await page.goto("/ajustes");
+  await expect(page.getByRole("heading", { name: "Objetivos nutricionales" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir metas" })).toHaveCount(0);
+  await page.goto("/metas");
   await expect(page.getByRole("switch", { name: "Avisarme al cumplir una meta" })).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText(/En iPhone solo funcionan con Pulso añadida a la pantalla de inicio/)).toBeVisible();
+});
+
+test("Metas: «bajar 2 kg» con la media de 7 días y meta libre con pasos", async ({ page }) => {
+  await page.goto("/cuerpo");
+  await page.getByRole("button", { name: "Registrar peso", exact: true }).click();
+  const weight = page.getByRole("dialog", { name: "Registrar peso" });
+  await weight.getByLabel("Peso (kg)").fill("80");
+  await weight.getByRole("button", { name: "Guardar" }).click();
+  await expect(weight).toBeHidden();
+
+  await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Metas" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Metas" })).toBeVisible();
+  await page.getByRole("button", { name: "Nueva meta" }).click();
+  const form = page.getByRole("dialog", { name: "Nueva meta" });
+  await form.getByRole("button", { name: /^Cuerpo/ }).click();
+  await expect(form.getByText("Peso actual (media de 7 días): 80 kg")).toBeVisible();
+  await form.getByLabel("¿Qué quieres conseguir?").fill("bajar 2 kg");
+  await expect(form.getByText("Objetivo: 78 kg")).toBeVisible();
+  await form.getByRole("button", { name: "Crear meta" }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole("article", { name: "Peso: bajar 2 kg, hasta 78 kg (media de 7 días)" })).toBeVisible();
+
+  // Meta libre con 2 pasos: al completar el último se marca como cumplida.
+  await page.getByRole("button", { name: "Nueva meta" }).click();
+  await form.getByRole("button", { name: /^Meta libre/ }).click();
+  await form.getByLabel("Tu meta").fill("Correr una media maratón");
+  await form.getByLabel("Seguir el progreso por pasos").check();
+  await form.getByLabel("Número de pasos").fill("2");
+  await form.getByRole("button", { name: "Crear meta" }).click();
+  await expect(form).toBeHidden();
+  const free = page.getByRole("article", { name: "Correr una media maratón" });
+  await expect(free.getByText("0 de 2 pasos")).toBeVisible();
+  await free.getByRole("button", { name: "+ 1 paso" }).click();
+  await expect(free.getByText("1 de 2 pasos")).toBeVisible();
+  await free.getByRole("button", { name: "+ 1 paso" }).click();
+  await expect(free.getByText("✓ Cumplida")).toBeVisible();
+  const party = page.getByRole("dialog", { name: "¡Meta cumplida!" });
+  await page.goto("/metas");
+  await expect(party).toBeVisible();
+  await party.getByRole("button", { name: "¡Genial!" }).click();
+  await free.getByRole("button", { name: "Desmarcar" }).click();
+  await expect(free.getByText("1 de 2 pasos")).toBeVisible();
 });
 
 test("Comida y Hoy: objetivo ajustado junto al fijo y franja del rango", async ({ page }) => {

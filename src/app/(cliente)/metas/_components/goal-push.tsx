@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { cn } from "@/lib/utils";
-import { disableGoalPush, enableGoalPush, sendTestPush } from "../metas/actions";
+import { disableGoalPush, enableGoalPush, sendTestPush } from "../actions";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 

@@ -36,10 +36,10 @@ test("Hoy muestra kcal, accesos, semana y calendario; el día abre «entreno pas
   await expect(page.getByRole("link", { name: "Mes siguiente" })).toBeVisible();
 });
 
-test("Sin pestaña Informes: 5 pestañas, /informes lleva a Hoy y las relaciones están en cada sección", async ({ page }) => {
+test("Sin pestaña Informes: 6 pestañas, /informes lleva a Hoy y las relaciones están en cada sección", async ({ page }) => {
   await page.goto("/hoy");
   const tabs = page.getByRole("navigation", { name: "Secciones" }).getByRole("link");
-  await expect(tabs).toHaveCount(5);
+  await expect(tabs).toHaveCount(6);
   await expect(page.getByRole("heading", { level: 2, name: "Tu semana pasada" })).toBeVisible();
   await page.goto("/informes");
   await expect(page).toHaveURL(/\/hoy$/);

@@ -1,4 +1,4 @@
-export type TabId = "hoy" | "entrenar" | "actividad" | "comida" | "cuerpo";
+export type TabId = "hoy" | "entrenar" | "actividad" | "comida" | "cuerpo" | "metas";
 
 export type Tab = {
   id: TabId;
@@ -14,4 +14,5 @@ export const TABS: readonly Tab[] = [
   { id: "actividad", href: "/actividad", label: "Actividad", color: "var(--move)" },
   { id: "comida", href: "/comida", label: "Comida", color: "var(--food)" },
   { id: "cuerpo", href: "/cuerpo", label: "Cuerpo", color: "var(--body)" },
+  { id: "metas", href: "/metas", label: "Metas", color: "var(--caution)" },
 ];

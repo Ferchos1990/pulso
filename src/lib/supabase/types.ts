@@ -610,6 +610,7 @@ export type Database = {
           block: string | null
           copied_from: string | null
           created_at: string
+          deadline: string | null
           exercise_id: string | null
           exercise_name: string | null
           id: string
@@ -619,7 +620,9 @@ export type Database = {
           period: string
           scope: string | null
           sport: string | null
+          steps_done: number
           target: number
+          title: string | null
           updated_at: string
           user_id: string
           year: number
@@ -631,6 +634,7 @@ export type Database = {
           block?: never
           copied_from?: string | null
           created_at?: string
+          deadline?: string | null
           exercise_id?: string | null
           exercise_name?: string | null
           id?: string
@@ -640,7 +644,9 @@ export type Database = {
           period?: string
           scope?: string | null
           sport?: string | null
+          steps_done?: number
           target: number
+          title?: string | null
           updated_at?: string
           user_id: string
           year: number
@@ -651,6 +657,7 @@ export type Database = {
           block?: never
           copied_from?: string | null
           created_at?: string
+          deadline?: string | null
           exercise_id?: string | null
           exercise_name?: string | null
           id?: string
@@ -660,7 +667,9 @@ export type Database = {
           period?: string
           scope?: string | null
           sport?: string | null
+          steps_done?: number
           target?: number
+          title?: string | null
           updated_at?: string
           user_id?: string
           year?: number
