@@ -63,7 +63,7 @@ async function Screen({ vista: raw }: { vista: string }) {
   // Proteína media de cada periodo (antes en la pestaña Informes): solo días con comidas.
   const plan = planTargets(ctx.plan);
   const protein = periods.map((p) => {
-    const avg = periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }).avg?.protein;
+    const avg = periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan }).avg?.protein;
     return avg == null ? null : Math.round(avg);
   });
 

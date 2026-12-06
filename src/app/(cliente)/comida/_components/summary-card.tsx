@@ -32,7 +32,6 @@ export function SummaryCard({
   data,
   goals,
   plan,
-  freePerWeek,
   adherenceTarget,
   basePath = "/comida",
   forPro = false,
@@ -46,15 +45,14 @@ export function SummaryCard({
   data: Record<string, DayData>;
   goals: Goals;
   plan: MealPlan | null;
-  freePerWeek: number;
   adherenceTarget: number;
 }) {
   const { today } = params;
-  const s = periodSummary({ from: period.from, to: period.to, today, data, goals, plan, freePerWeek });
+  const s = periodSummary({ from: period.from, to: period.to, today, data, goals, plan });
   const m = s.meals;
   const bars =
     period.kind === "year"
-      ? yearBars({ today, data, goals, plan, freePerWeek }, Number(period.from.slice(0, 4)))
+      ? yearBars({ today, data, goals, plan }, Number(period.from.slice(0, 4)))
       : dailyBars(s, period.kind);
   const remaining = !forPro && period.kind === "week" && period.current ? weekRemaining(s, today, goals) : null;
   const good = (pct: number | null) => (pct == null ? undefined : pct >= adherenceTarget ? "var(--food)" : "var(--warn)");
@@ -119,7 +117,7 @@ export function SummaryCard({
         <Kpi
           value={s.dayPct == null ? "–" : `${s.dayPct} %`}
           label="días en objetivo"
-          sub={`${s.ok} de ${s.ok + s.no} días${s.free ? ` · ${s.free} con libre` : ""}`}
+          sub={`${s.ok} de ${s.ok + s.no} días`}
           color={good(s.dayPct)}
         />
         <Kpi
@@ -153,7 +151,6 @@ export function SummaryCard({
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <Legend color="var(--food)">Dentro</Legend>
         <Legend color="var(--warn)">Fuera</Legend>
-        <Legend color="var(--body)">Libre</Legend>
         <Legend color="var(--muted-ink)">Incompleto</Legend>
         <li className="flex items-center gap-1.5">
           <i aria-hidden className="inline-block w-4 border-t-2 border-dashed border-ink" />
@@ -264,7 +261,7 @@ function WeekStrip({
         })}
       </ul>
       <p className="mt-1.5 text-[13px] text-muted-foreground">
-        Puntos: desayuno · comida · cena (verde cumplida, rojo no cumplida, violeta libre)
+        Puntos: desayuno · comida · cena (verde cumplida, rojo no cumplida)
       </p>
     </div>
   );

@@ -54,7 +54,7 @@ export async function getWeeklyReport(supabase: DB, userId: string, today: strin
   const sorted = body ? sortEntries(body) : [];
 
   const rows: WeekRow[] = periods.map((p, i) => {
-    const nut = ctx && food ? periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }) : null;
+    const nut = ctx && food ? periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan }) : null;
     const waists = sorted.filter((e) => e.date >= p.from && e.date < p.to && e.waist != null);
     const sunday = addDays(p.to, -1);
     // Peso de la semana = media de 7 días el domingo, solo si se pesó esa semana.

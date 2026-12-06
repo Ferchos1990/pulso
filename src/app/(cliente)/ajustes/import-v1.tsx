@@ -156,7 +156,7 @@ export function ImportV1() {
   const rows: [string, string][] = [
     ["Entrenos", nf.format(s.workouts)],
     ["Comidas registradas", s.foodEntries ? `${nf.format(s.foodEntries)} (${nf.format(s.foodDays)} días)` : "0"],
-    ["Marcas de comidas (cumplida, libre, ayuno…)", nf.format(s.mealMarks)],
+    ["Marcas de comidas (cumplida, no cumplida, ayuno)", nf.format(s.mealMarks)],
     ["Medidas corporales", nf.format(s.bodyMeasurements)],
     ["Actividades", nf.format(s.activities)],
     ["Rutinas", nf.format(s.routines)],

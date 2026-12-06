@@ -133,7 +133,7 @@ export async function getClientOverview(supabase: Supabase, client: ProClient, t
         ]);
         const plan = planTargets(ctx.plan);
         const pct = (w: (typeof weeks)[number]) =>
-          periodSummary({ from: w.from, to: w.to, today, data, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }).meals.pct;
+          periodSummary({ from: w.from, to: w.to, today, data, goals: ctx.goals, plan }).meals.pct;
         return {
           target: ctx.adherenceTarget,
           adherence: { current: pct(weeks[0]!), last: pct(weeks[1]!), before: pct(weeks[2]!) },

@@ -24,7 +24,6 @@ export const chipClass =
 export function mealStatusColor(s: MealStatus | null): string {
   if (s === "ok" || s === "fast" || s === "comp") return "var(--food)";
   if (s === "no") return "var(--warn)";
-  if (s === "free") return "var(--body)";
   return "var(--muted-ink)";
 }
 
@@ -33,19 +32,16 @@ export const MEAL_STATUS_LABEL: Record<MealStatus, string> = {
   comp: "✓ Compensada",
   fast: "✓ Ayuno",
   no: "✗ No cumple",
-  free: "Comida libre",
 };
 
 export const DAY_STATUS: Record<DayStatus, { label: string; color: string }> = {
   ok: { label: "✓ Día dentro del objetivo", color: "var(--food)" },
   no: { label: "✗ Día fuera del objetivo", color: "var(--warn)" },
-  free: { label: "Día con comida libre", color: "var(--body)" },
   open: { label: "Día en curso", color: "var(--muted-ink)" },
 };
 
 export const TONE_COLOR: Record<BarTone, string> = {
   ok: "var(--food)",
   no: "var(--warn)",
-  free: "var(--body)",
   none: "var(--muted-ink)",
 };

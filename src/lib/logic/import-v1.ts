@@ -23,7 +23,7 @@ export const MEAL_MAP: Record<string, EntryMeal> = {
 
 export const PLAN_MEAL_MAP: Record<string, Meal> = { Desayuno: "breakfast", Comida: "lunch", Cena: "dinner" };
 
-export const MARK_MAP: Record<string, Mark> = { ok: "ok", no: "no", libre: "free", ayuno: "fast" };
+export const MARK_MAP: Record<string, Mark> = { ok: "ok", no: "no", ayuno: "fast" };
 
 export const SPORT_MAP: Record<string, SportId> = {
   correr: "run",

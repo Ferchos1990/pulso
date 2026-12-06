@@ -42,7 +42,6 @@ const MARK_ACTIVE: Record<Mark, string> = {
   ok: "border-food bg-food text-on-accent hover:bg-food",
   fast: "border-food bg-food text-on-accent hover:bg-food",
   no: "border-warn bg-warn text-on-accent hover:bg-warn",
-  free: "border-body bg-body text-on-accent hover:bg-body",
 };
 
 /** Las tres tomas del día con lo anotado, su veredicto y la marca manual. */

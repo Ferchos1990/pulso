@@ -26,13 +26,18 @@ import {
   periodRange,
   periodSummary,
   splitGoal,
+  toMark,
   weekRemaining,
   yearBars,
   type DayData,
   type EntryLike,
   type Goals,
+  type Mark,
   type MealPlan,
 } from "./nutrition";
+
+/** Marca «Libre» guardada antes de la tanda 5 (ya no es una marca válida). */
+const LEGACY_FREE = "free" as unknown as Mark;
 
 const goals: Goals = { kcal: 2000, protein: 150, carbs: 200, fat: 70 };
 // Reparto automático: desayuno 400 kcal / 30 g (mín. 21), comida y cena 800 kcal / 60 g (mín. 42).
@@ -148,9 +153,15 @@ describe("evaluateDay (dayEval + compensación)", () => {
     expect(d.status).toBe("ok");
     expect(d.why).toBe("2000 de 2000 kcal · proteína 150 g");
   });
-  it("con comida libre", () => {
-    const d = evaluateDay({ entries: [e("breakfast", 400, 30), e("lunch", 3000, 60)], marks: { dinner: "free" } }, goals);
-    expect(d.status).toBe("free");
+  it("una marca «Libre» antigua cuenta como sin marca (tanda 5)", () => {
+    const d = evaluateDay({ entries: [e("breakfast", 400, 30), e("lunch", 3000, 60)], marks: { dinner: LEGACY_FREE } }, goals);
+    expect(d.status).toBe("open");
+    expect(d.meals.dinner.mark).toBeNull();
+    expect(d.meals.dinner.status).toBeNull();
+    // Con alimentos en la toma, se aplica el cálculo automático.
+    const d2 = evaluateDay({ ...goodDay(), marks: { dinner: LEGACY_FREE } }, goals);
+    expect(d2.status).toBe("ok");
+    expect(d2.meals.dinner.status).toBe("ok");
   });
   it("fuera por exceso (> 110 %)", () => {
     const d = evaluateDay({ ...goodDay(), entries: [...goodDay().entries, e("snack", 300, 0)] }, goals);
@@ -197,25 +208,30 @@ describe("evaluateDay (dayEval + compensación)", () => {
   });
 });
 
-describe("adherenceStats (comidas libres por semana)", () => {
-  const freeDay = (): DayData => ({ entries: [], marks: { breakfast: "ok", lunch: "free", dinner: "free" } });
-
-  it("ok + ayuno + compensadas cuentan; total incluye libres y noes", () => {
+describe("adherenceStats (sin comidas libres desde la tanda 5)", () => {
+  it("ok + ayuno + compensadas cuentan; total = cumplidas + no cumplidas", () => {
     const days = [
       evaluateDay({ entries: [e("breakfast", 200, 25), e("lunch", 800, 60), e("dinner", 1000, 65)], marks: {} }, goals),
       evaluateDay({ entries: [], marks: { breakfast: "fast", lunch: "no", dinner: "ok" } }, goals),
     ];
-    expect(adherenceStats(days, 2, 1)).toEqual({ ok: 5, no: 1, free: 0, total: 6, done: 5, pct: 83 });
+    expect(adherenceStats(days)).toEqual({ ok: 5, no: 1, total: 6, done: 5, pct: 83 });
   });
-  it("las libres cuentan solo hasta 2 por semana", () => {
-    const days = [evaluateDay(freeDay(), goals), evaluateDay(freeDay(), goals)];
-    // 2 ok + 4 libres; solo cuentan 2 libres → 4 de 6.
-    expect(adherenceStats(days, 2, 1)).toEqual({ ok: 2, no: 0, free: 4, total: 6, done: 4, pct: 67 });
-    // En dos semanas caben 4 libres.
-    expect(adherenceStats(days, 2, 2).done).toBe(6);
+  it("las marcas «Libre» antiguas no cuentan ni suman al total", () => {
+    const day: DayData = { entries: [], marks: { breakfast: "ok", lunch: LEGACY_FREE, dinner: LEGACY_FREE } };
+    expect(adherenceStats([evaluateDay(day, goals)])).toEqual({ ok: 1, no: 0, total: 1, done: 1, pct: 100 });
   });
   it("sin tomas con estado: pct nulo", () => {
-    expect(adherenceStats([evaluateDay({ entries: [], marks: {} }, goals)], 2, 1).pct).toBeNull();
+    expect(adherenceStats([evaluateDay({ entries: [], marks: {} }, goals)]).pct).toBeNull();
+  });
+});
+
+describe("toMark", () => {
+  it("solo acepta ok, fast y no", () => {
+    expect(toMark("ok")).toBe("ok");
+    expect(toMark("fast")).toBe("fast");
+    expect(toMark("no")).toBe("no");
+    expect(toMark("free")).toBeNull();
+    expect(toMark(null)).toBeNull();
   });
 });
 
@@ -242,23 +258,23 @@ describe("periodSummary (periodSum)", () => {
   const data: Record<string, DayData> = {
     "2026-11-23": goodDay(), // dentro
     "2026-11-24": { entries: [...goodDay().entries, e("snack", 500, 0)], marks: {} }, // fuera +500
-    "2026-11-25": { entries: [e("breakfast", 400, 30), e("lunch", 1200, 60)], marks: { dinner: "free" } }, // libre
+    "2026-11-25": { entries: [e("breakfast", 400, 30), e("lunch", 1200, 60)], marks: { dinner: LEGACY_FREE } }, // «Libre» antigua → en curso
     "2026-11-26": { entries: [e("breakfast", 300, 30)], marks: {} }, // en curso
   };
-  const s = periodSummary({ from: week.from, to: week.to, today, data, goals, freePerWeek: 2 });
+  const s = periodSummary({ from: week.from, to: week.to, today, data, goals });
 
   it("solo cuenta días hasta hoy", () => {
     expect(s.days).toEqual(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"]);
   });
-  it("días en objetivo: dentro / (dentro + fuera); libres e incompletos no cuentan", () => {
-    expect([s.ok, s.no, s.free, s.open]).toEqual([1, 1, 1, 1]);
+  it("días en objetivo: dentro / (dentro + fuera); los incompletos no cuentan", () => {
+    expect([s.ok, s.no, s.open]).toEqual([1, 1, 2]);
     expect(s.dayPct).toBe(50);
   });
   it("balance solo de días completos", () => {
-    // 0 + 500 + (1600 − 2000)
-    expect(s.balance).toBe(100);
-    expect(s.balanceDays).toBe(3);
-    expect(balanceTooHigh(s, goals)).toBe(false);
+    // 0 + 500
+    expect(s.balance).toBe(500);
+    expect(s.balanceDays).toBe(2);
+    expect(balanceTooHigh(s, goals)).toBe(true);
   });
   it("media diaria de los días con registros", () => {
     expect(s.n).toBe(4);
@@ -266,19 +282,19 @@ describe("periodSummary (periodSum)", () => {
   });
   it("cumplimiento de comidas del periodo", () => {
     // Lunes 3 ok; martes 3 ok (cada toma cumple sola aunque el día esté fuera);
-    // miércoles desayuno ok, comida «no» (se pasa), cena libre; jueves desayuno ok.
-    expect(s.meals).toMatchObject({ ok: 8, no: 1, free: 1, total: 10, done: 9, pct: 90 });
+    // miércoles desayuno ok, comida «no» (se pasa), cena sin estado; jueves desayuno ok.
+    expect(s.meals).toMatchObject({ ok: 8, no: 1, total: 9, done: 8, pct: 89 });
   });
   it("barras con colores por estado", () => {
     expect(dailyBars(s, "week").map((b) => [b.label, b.kcal, b.tone])).toEqual([
       ["L", 2000, "ok"],
       ["M", 2500, "no"],
-      ["X", 1600, "free"],
+      ["X", 1600, "none"],
       ["J", 300, "none"],
     ]);
   });
   it("año: media mensual", () => {
-    const bars = yearBars({ today, data, goals, freePerWeek: 2 }, 2026);
+    const bars = yearBars({ today, data, goals }, 2026);
     expect(bars).toHaveLength(12);
     expect(bars[10]).toMatchObject({ label: "N", kcal: 1600, tone: "ok" });
     expect(bars[0]).toMatchObject({ kcal: 0, tone: "none" });
@@ -294,7 +310,7 @@ describe("weekRemaining (kcal para cerrar la semana)", () => {
       "2026-11-24": { entries: [...goodDay().entries, e("snack", 700, 0)], marks: {} }, // 2700
       "2026-11-25": { entries: [e("breakfast", 300, 30)], marks: {} },
     };
-    const s = periodSummary({ from: w.from, to: w.to, today, data, goals, freePerWeek: 2 });
+    const s = periodSummary({ from: w.from, to: w.to, today, data, goals });
     const r = weekRemaining(s, today, goals)!;
     // 2000 × (2 pasados + 5 restantes) − 4700 − 300 = 9000 para 5 días
     expect(r).toEqual({ left: 9000, days: 5, perDay: 1800, todayIncluded: true, warn: false });
@@ -303,7 +319,7 @@ describe("weekRemaining (kcal para cerrar la semana)", () => {
     const today = "2026-11-24";
     const w = periodRange("week", 0, today);
     const data = { "2026-11-23": goodDay(), "2026-11-24": goodDay() };
-    const s = periodSummary({ from: w.from, to: w.to, today, data, goals, freePerWeek: 2 });
+    const s = periodSummary({ from: w.from, to: w.to, today, data, goals });
     expect(weekRemaining(s, today, goals)).toEqual({ left: 10000, days: 5, perDay: 2000, todayIncluded: false, warn: false });
   });
   it("avisa si la media que queda baja del 80 % del objetivo", () => {
@@ -311,7 +327,7 @@ describe("weekRemaining (kcal para cerrar la semana)", () => {
     const w = periodRange("week", 0, today);
     const big = (): DayData => ({ entries: [...goodDay().entries, e("snack", 1500, 0)], marks: {} }); // 3500
     const data = Object.fromEntries(daysBetween("2026-11-23", "2026-11-28").map((k) => [k, big()]));
-    const s = periodSummary({ from: w.from, to: w.to, today, data, goals, freePerWeek: 2 });
+    const s = periodSummary({ from: w.from, to: w.to, today, data, goals });
     const r = weekRemaining(s, today, goals)!;
     // 2000 × 7 − 3500 × 5 < 0 → 0
     expect(r.left).toBe(0);
@@ -321,14 +337,14 @@ describe("weekRemaining (kcal para cerrar la semana)", () => {
   it("sin días cerrados no hay cálculo", () => {
     const today = "2026-11-23";
     const w = periodRange("week", 0, today);
-    const s = periodSummary({ from: w.from, to: w.to, today, data: {}, goals, freePerWeek: 2 });
+    const s = periodSummary({ from: w.from, to: w.to, today, data: {}, goals });
     expect(weekRemaining(s, today, goals)).toBeNull();
   });
   it("domingo completo: ya no quedan días", () => {
     const today = "2026-11-29";
     const w = periodRange("week", 0, today);
     const data = Object.fromEntries(daysBetween("2026-11-23", "2026-11-30").map((k) => [k, goodDay()]));
-    const s = periodSummary({ from: w.from, to: w.to, today, data, goals, freePerWeek: 2 });
+    const s = periodSummary({ from: w.from, to: w.to, today, data, goals });
     expect(weekRemaining(s, today, goals)).toBeNull();
   });
 });

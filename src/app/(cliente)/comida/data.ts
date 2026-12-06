@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/logic/dates";
-import { DEFAULT_GOAL_TYPE, isFoodCategory, isGoalType, type FoodCategory } from "@/lib/logic/nutrition";
+import { DEFAULT_GOAL_TYPE, isFoodCategory, isGoalType, toMark, type FoodCategory } from "@/lib/logic/nutrition";
 import type { DayData, EntryMeal, Goals, Mark, Meal, MealPlan, MealPlanTarget } from "@/lib/logic/nutrition";
 import { getBaseFoods, type BaseFoodRow } from "@/lib/catalog";
 import { parseOptions, type PlanOption } from "@/lib/logic/meal-options";
@@ -20,7 +20,6 @@ export type PlanView = {
 export type NutritionContext = {
   goals: Goals;
   plan: PlanView | null;
-  freePerWeek: number;
   adherenceTarget: number;
 };
 
@@ -32,7 +31,7 @@ export async function getNutritionContext(supabase: DB, userId: string): Promise
     supabase.from("nutrition_goals").select("kcal, protein, carbs, fat, goal_type").eq("user_id", userId).maybeSingle(),
     supabase
       .from("user_settings")
-      .select("free_meals_per_week, adherence_target_pct")
+      .select("adherence_target_pct")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase
@@ -84,7 +83,6 @@ export async function getNutritionContext(supabase: DB, userId: string): Promise
         }
       : DEFAULT_GOALS,
     plan,
-    freePerWeek: s?.free_meals_per_week ?? 2,
     adherenceTarget: s?.adherence_target_pct ?? 80,
   };
 }
@@ -180,7 +178,10 @@ export async function getRangeData(
       .order("day")
       .order("meal")
       .range(offset, offset + PAGE - 1);
-    for (const m of data ?? []) dayOf(m.day).marks[m.meal as Meal] = m.status as Mark;
+    for (const m of data ?? []) {
+      const mark = toMark(m.status);
+      if (mark) dayOf(m.day).marks[m.meal as Meal] = mark;
+    }
     if (!data || data.length < PAGE) break;
   }
   return out;

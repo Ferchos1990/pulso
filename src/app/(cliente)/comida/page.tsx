@@ -99,7 +99,6 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         data={rangeData}
         goals={ctx.goals}
         plan={plan}
-        freePerWeek={ctx.freePerWeek}
         adherenceTarget={ctx.adherenceTarget}
       />
 
