@@ -73,6 +73,17 @@ async function Detail({
         <Stat value={formatDuration(a.durationSeconds)} label="tiempo" />
         <Stat value={pv} label={pu || "ritmo"} />
       </dl>
+      {a.elevationGainM != null || a.source === "file" ? (
+        <p className="mt-3 text-[15px] text-muted-foreground">
+          {a.elevationGainM != null ? (
+            <>
+              Desnivel positivo: <b className="text-ink tabular-nums">{formatFixed(a.elevationGainM)} m</b>
+              {a.source === "file" ? " · " : ""}
+            </>
+          ) : null}
+          {a.source === "file" ? "Importada de un archivo" : ""}
+        </p>
+      ) : null}
       <p className="mt-3 mb-5 text-[15px] text-muted-foreground">
         ~{formatFixed(activityKcal(a.sport, a.durationSeconds, weight))} kcal
         estimadas

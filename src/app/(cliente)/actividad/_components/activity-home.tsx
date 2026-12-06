@@ -96,6 +96,12 @@ export function ActivityHome({
           <p className="text-sm text-muted-foreground">
             ¿Sin recorrido? Pulsa «Sin GPS» para anotar la duración y, si quieres, la distancia.
           </p>
+          <Link
+            href="/actividad/importar"
+            className="mt-1 inline-flex min-h-11 items-center font-semibold text-move underline-offset-4 hover:underline"
+          >
+            Importar recorrido (GPX o TCX)
+          </Link>
         </div>
       </section>
       <Sheet open={notice} onClose={() => setNotice(false)} title="Antes de empezar">

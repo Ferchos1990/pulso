@@ -13,6 +13,10 @@ export type ActivityView = {
   distanceM: number;
   notes: string;
   track: TrackPoint[];
+  /** Origen: gps, manual, file (GPX/TCX importado) o v1. */
+  source: string;
+  /** Desnivel positivo (m), solo en actividades importadas con altitud. */
+  elevationGainM: number | null;
 };
 
 /** Miniatura del recorrido: como mucho ~120 puntos (conserva los saltos de tramo). */
@@ -33,7 +37,7 @@ export async function getActivities(
   const { data, count } = await supabase
     .from("activities")
     .select(
-      "id, sport, started_at, duration_seconds, distance_m, notes, track",
+      "id, sport, started_at, duration_seconds, distance_m, notes, track, source, elevation_gain_m",
       { count: "exact" },
     )
     .eq("user_id", userId)
@@ -47,6 +51,8 @@ export async function getActivities(
     distanceM: a.distance_m,
     notes: a.notes ?? "",
     track: thin(parseTrack(a.track)),
+    source: a.source,
+    elevationGainM: a.elevation_gain_m,
   }));
   return { items, total: count ?? items.length };
 }
@@ -58,7 +64,7 @@ export async function getActivity(
 ): Promise<ActivityView | null> {
   const { data: a } = await supabase
     .from("activities")
-    .select("id, sport, started_at, duration_seconds, distance_m, notes, track")
+    .select("id, sport, started_at, duration_seconds, distance_m, notes, track, source, elevation_gain_m")
     .eq("id", id)
     .eq("user_id", userId)
     .maybeSingle();
@@ -71,6 +77,8 @@ export async function getActivity(
     distanceM: a.distance_m,
     notes: a.notes ?? "",
     track: parseTrack(a.track),
+    source: a.source,
+    elevationGainM: a.elevation_gain_m,
   };
 }
 
