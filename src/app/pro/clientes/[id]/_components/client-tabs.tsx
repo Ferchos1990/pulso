@@ -10,6 +10,7 @@ const TABS = [
   { seg: "nutricion", label: "Nutrición", color: "var(--food)" },
   { seg: "cuerpo", label: "Cuerpo", color: "var(--body)" },
   { seg: "actividad", label: "Actividad", color: "var(--move)" },
+  { seg: "metas", label: "Metas", color: "var(--ink)" },
   { seg: "notas", label: "Notas privadas", color: "var(--ink)" },
   { seg: "comentarios", label: "Comentarios", color: "var(--ink)" },
 ] as const;

@@ -560,6 +560,135 @@ export type Database = {
           },
         ]
       }
+      goal_events: {
+        Row: {
+          achieved_at: string
+          goal_id: string
+          id: string
+          period_key: string
+          seen_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_at?: string
+          goal_id: string
+          id?: string
+          period_key: string
+          seen_at?: string | null
+          user_id: string
+        }
+        Update: {
+          achieved_at?: string
+          goal_id?: string
+          id?: string
+          period_key?: string
+          seen_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goal_events_goal_id_fkey"
+            columns: ["goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goal_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      goals: {
+        Row: {
+          achieved_at: string | null
+          baseline: number | null
+          block: string | null
+          copied_from: string | null
+          created_at: string
+          exercise_id: string | null
+          exercise_name: string | null
+          id: string
+          kind: string
+          measure: string | null
+          method: string | null
+          period: string
+          scope: string | null
+          sport: string | null
+          target: number
+          updated_at: string
+          user_id: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_at?: string | null
+          baseline?: number | null
+          block?: never
+          copied_from?: string | null
+          created_at?: string
+          exercise_id?: string | null
+          exercise_name?: string | null
+          id?: string
+          kind: string
+          measure?: string | null
+          method?: string | null
+          period?: string
+          scope?: string | null
+          sport?: string | null
+          target: number
+          updated_at?: string
+          user_id: string
+          year: number
+        }
+        Update: {
+          achieved_at?: string | null
+          baseline?: number | null
+          block?: never
+          copied_from?: string | null
+          created_at?: string
+          exercise_id?: string | null
+          exercise_name?: string | null
+          id?: string
+          kind?: string
+          measure?: string | null
+          method?: string | null
+          period?: string
+          scope?: string | null
+          sport?: string | null
+          target?: number
+          updated_at?: string
+          user_id?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goals_copied_from_fkey"
+            columns: ["copied_from"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_exercise_id_fkey"
+            columns: ["exercise_id"]
+            isOneToOne: false
+            referencedRelation: "exercises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           code: string
@@ -970,6 +1099,42 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       routine_items: {
         Row: {
           alternative: string | null
@@ -1136,6 +1301,7 @@ export type Database = {
           checkin_measures: string
           checkin_weight: string
           free_meals_per_week: number
+          goal_push: boolean
           rest_default_seconds: number
           updated_at: string
           user_id: string
@@ -1147,6 +1313,7 @@ export type Database = {
           checkin_measures?: string
           checkin_weight?: string
           free_meals_per_week?: number
+          goal_push?: boolean
           rest_default_seconds?: number
           updated_at?: string
           user_id: string
@@ -1157,6 +1324,7 @@ export type Database = {
           checkin_measures?: string
           checkin_weight?: string
           free_meals_per_week?: number
+          goal_push?: boolean
           rest_default_seconds?: number
           updated_at?: string
           user_id?: string
@@ -1322,6 +1490,10 @@ export type Database = {
       }
       pro_can: { Args: { p_client: string; p_scope: string }; Returns: boolean }
       revoke_link: { Args: { p_link: string }; Returns: undefined }
+      save_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
+        Returns: undefined
+      }
       set_link_permissions: {
         Args: { p_link: string; p_perms: Json }
         Returns: undefined

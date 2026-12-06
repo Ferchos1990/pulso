@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { signOut } from "@/app/(auth)/actions";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import Link from "next/link";
 import { LEGAL_DOCS, WELLNESS_NOTICE } from "@/lib/legal";
 import { DeleteAccount } from "./delete-account";
+import { GoalPush } from "./goal-push";
+import { SignOutForm } from "./sign-out";
 import { InstallInstructions } from "./install-instructions";
 import { getFoodCatalog, getNutritionContext } from "../comida/data";
 import { madridToday } from "@/lib/logic/dates";
@@ -56,6 +56,21 @@ export default function AjustesPage() {
           </Link>
         </Section>
 
+        <Section title="Metas" id="metas">
+          <p className="text-[15px] text-muted-foreground">
+            Tus metas del año (entrenos, distancia, fuerza, cuerpo y nutrición) y la revisión anual.
+          </p>
+          <Link
+            href="/metas"
+            className="mt-3 mb-4 inline-flex h-12 w-full items-center justify-center rounded-xl border border-line text-base font-semibold hover:bg-surface-2"
+          >
+            Abrir metas
+          </Link>
+          <Suspense fallback={<BlockSkeleton />}>
+            <GoalPushLoader />
+          </Suspense>
+        </Section>
+
         <Section title="Entrenamiento" id="entrenamiento">
           <Suspense fallback={<BlockSkeleton />}>
             <Training />
@@ -99,11 +114,7 @@ export default function AjustesPage() {
         </Section>
 
         <Section title="Sesión">
-          <form action={signOut}>
-            <Button type="submit" variant="outline" className="h-12 w-full rounded-xl text-base font-semibold">
-              Cerrar sesión
-            </Button>
-          </form>
+          <SignOutForm />
         </Section>
 
         <Section title="Borrar mi cuenta">
@@ -159,6 +170,12 @@ async function Plan() {
   const { supabase, userId } = await requireUser();
   const [ctx, catalog] = await Promise.all([getNutritionContext(supabase, userId), getFoodCatalog(supabase, userId, madridToday())]);
   return <MealPlanEditor goals={ctx.goals} plan={ctx.plan} foods={catalog.foods} />;
+}
+
+async function GoalPushLoader() {
+  const { supabase, userId } = await requireUser();
+  const { data } = await supabase.from("user_settings").select("goal_push").eq("user_id", userId).maybeSingle();
+  return <GoalPush serverOn={!!data?.goal_push} />;
 }
 
 async function Training() {

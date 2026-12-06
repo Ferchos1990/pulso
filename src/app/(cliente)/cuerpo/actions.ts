@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { checkGoals } from "@/lib/goals-server";
 import { madridToday } from "@/lib/logic/dates";
 import { bodyEntrySchema, bodyRow, checkinSchema, firstError } from "@/lib/validation/body";
 
@@ -37,6 +38,7 @@ export async function saveBodyEntry(input: unknown): Promise<ActionResult> {
     const { error } = await supabase.from("body_measurements").insert({ ...row, user_id: userId, created_by: userId });
     if (error) return { ok: false, error: GENERIC };
   }
+  await checkGoals(supabase, userId, ["body"]);
   return done();
 }
 

@@ -10,6 +10,8 @@ import { activityKcal, formatKm, sportOf, workoutKcal } from "@/lib/logic/activi
 import { checkinReminder, latestWeight } from "@/lib/logic/body";
 import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey, weekdayIndex } from "@/lib/logic/dates";
 import { getWeeklyReport } from "@/lib/weekly-report";
+import { getGoalsWithProgress, getGoalYears } from "@/lib/goals-server";
+import { GoalCard } from "../metas/_components/goal-card";
 import { WeeklySummaryCard } from "@/components/weekly-summary-card";
 import { adjustedTarget, evaluateDay, periodSummary } from "@/lib/logic/nutrition";
 import { dayOf } from "@/lib/logic/periods";
@@ -202,6 +204,10 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
         </div>
       </section>
 
+      <Suspense fallback={<BlockSkeleton />}>
+        <GoalsLoader supabase={supabase} userId={userId} today={today} />
+      </Suspense>
+
       <h2 className={h2}>Empezar</h2>
       <QuickActions userId={userId} lastWeight={weight} />
 
@@ -268,6 +274,48 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
         </p>
       )}
     </>
+  );
+}
+
+/** Tarjeta de metas (tanda 6): progreso de las metas activas del año. */
+async function GoalsLoader({ supabase, userId, today }: { supabase: Parameters<typeof getWeeklyReport>[0]; userId: string; today: string }) {
+  const year = Number(today.slice(0, 4));
+  const [items, years] = await Promise.all([getGoalsWithProgress(supabase, userId, year, today), getGoalYears(supabase, userId)]);
+  const review = today.slice(5, 7) === "01" && years.includes(year - 1);
+  const active = items.filter((i) => !i.progress.done);
+  const shown = (active.length ? active : items).slice(0, 3);
+  return (
+    <section aria-labelledby="metas-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="metas-title" className="font-heading text-2xl font-bold">
+          Metas {year}
+        </h2>
+        <Link href="/metas" className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">
+          {items.length ? "Ver todas" : "Crear metas"}
+        </Link>
+      </div>
+      {review ? (
+        <Link href={`/metas/revision?anio=${year - 1}`} className="mt-1 block rounded-xl bg-food/10 p-3 font-semibold text-food hover:bg-food/15">
+          Revisa tus metas de {year - 1} y cópialas a {year} →
+        </Link>
+      ) : null}
+      {items.length ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {items.filter((i) => i.progress.done).length} de {items.length} cumplidas
+          </p>
+          <div className="mt-2 flex flex-col gap-2">
+            {shown.map(({ goal, progress }) => (
+              <GoalCard key={goal.id} goal={goal} progress={progress} compact />
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Ponte metas para este año: entrenar X veces por semana, recorrer X km, llegar a un peso… Pulso calcula el progreso con lo que ya registras.
+        </p>
+      )}
+    </section>
   );
 }
 

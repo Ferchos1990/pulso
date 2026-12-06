@@ -65,3 +65,48 @@ const serwist: Serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// ─────────────────────────────────────────────
+// Notificaciones push de metas (tanda 6)
+// El servidor envía {title, body, url, tag}; el texto es genérico (sin valores de salud).
+// ─────────────────────────────────────────────
+declare const self: ServiceWorkerGlobalScope;
+
+type PushPayload = { title?: string; body?: string; url?: string; tag?: string };
+
+self.addEventListener("push", (event) => {
+  let data: PushPayload = {};
+  try {
+    data = (event.data?.json() as PushPayload) ?? {};
+  } catch {
+    data = { body: event.data?.text() };
+  }
+  const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/metas";
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Pulso", {
+      body: data.body || "Tienes novedades en tus metas.",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag || "pulso",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data as { url?: string } | null)?.url ?? "/metas";
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const w of windows) {
+        if (new URL(w.url).origin === self.location.origin) {
+          await w.focus();
+          await w.navigate(url).catch(() => undefined);
+          return;
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});

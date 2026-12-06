@@ -254,3 +254,15 @@
   background: color-mix(in srgb, var(--ink) 55%, transparent);
   font: inherit;
 }
+
+/* Celebración de metas (tanda 6): confeti que cae. Sin animación si el sistema pide menos movimiento. */
+@keyframes pulso-fall {
+  from { transform: translateY(-120%) rotate(0deg); opacity: 1; }
+  to { transform: translateY(110px) rotate(200deg); opacity: 0; }
+}
+.pulso-confetti > span:not(:last-child) {
+  animation: pulso-fall 1.6s ease-in 2 both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulso-confetti > span:not(:last-child) { animation: none; opacity: 0; }
+}
