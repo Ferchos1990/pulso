@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { checkGoals } from "@/lib/goals-server";
+import { insertEntries } from "@/lib/food-entries-server";
 import { resolvePlanOptions } from "@/lib/meal-options-server";
 import { addDays, madridToday } from "@/lib/logic/dates";
 import { parseOptions } from "@/lib/logic/meal-options";
@@ -130,39 +131,6 @@ export async function deleteEntry(id: string): Promise<ActionResult> {
 // ─────────────────────────────────────────────
 // Comida rápida (tanda 4)
 // ─────────────────────────────────────────────
-
-type NewEntry = { name: string; food_id: string | null; grams: number; kcal: number; protein: number; carbs: number; fat: number };
-
-/** Inserta varias entradas en una toma. food_id solo si el usuario puede ver ese alimento. */
-async function insertEntries(
-  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
-  userId: string,
-  day: string,
-  meal: string,
-  rows: NewEntry[],
-): Promise<boolean> {
-  const ids = [...new Set(rows.map((r) => r.food_id).filter((x): x is string => !!x))];
-  let visible = new Set<string>();
-  if (ids.length) {
-    const { data } = await supabase.from("foods").select("id").in("id", ids);
-    visible = new Set((data ?? []).map((f) => f.id));
-  }
-  const { error } = await supabase.from("food_entries").insert(
-    rows.map((r) => ({
-      user_id: userId,
-      day,
-      meal,
-      name: r.name,
-      food_id: r.food_id && visible.has(r.food_id) ? r.food_id : null,
-      grams: r.grams,
-      kcal: Math.round(r.kcal),
-      protein: r.protein,
-      carbs: r.carbs,
-      fat: r.fat,
-    })),
-  );
-  return !error;
-}
 
 /** Anota con un toque una opción entera del plan activo («Desayuno · Opción 2»). */
 export async function logPlanOption(input: unknown): Promise<ActionResult<{ count: number }>> {

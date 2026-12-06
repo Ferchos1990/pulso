@@ -37,7 +37,10 @@ export function SummaryCard({
   adherenceTarget,
   basePath = "/comida",
   forPro = false,
+  prep = null,
 }: {
+  /** Meal prep de la semana (tanda 7): «Meal prep seguido: X de Y». null si no hay nada planificado. */
+  prep?: { followed: number; planned: number } | null;
   /** Ruta de los enlaces (el panel profesional usa la ficha del cliente). */
   basePath?: string;
   /** Vista del profesional: sin el consejo en segunda persona para cerrar la semana. */
@@ -109,6 +112,15 @@ export function SummaryCard({
           </Link>
         )}
       </div>
+
+      {prep && period.kind === "week" ? (
+        <p className="mb-2.5 rounded-xl bg-food/10 px-3 py-2 text-[15px]">
+          <b>Meal prep seguido:</b>{" "}
+          <span className="tabular-nums">
+            {prep.followed} de {prep.planned} {prep.planned === 1 ? "comida planificada" : "comidas planificadas"}
+          </span>
+        </p>
+      ) : null}
 
       <dl className="grid grid-cols-2 gap-2.5">
         <Kpi

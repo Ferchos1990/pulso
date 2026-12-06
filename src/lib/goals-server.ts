@@ -8,6 +8,7 @@ import {
   bodyCurrent,
   celebratableKeys,
   goalProgress,
+  goalSeries,
   GOAL_KINDS,
   yearDataEnd,
   type BodyMeasure,
@@ -17,6 +18,7 @@ import {
   type GoalKind,
   type GoalPeriod,
   type GoalProgress,
+  type GoalSeries,
   type StrengthMethod,
 } from "@/lib/logic/goals";
 import { dayOf } from "@/lib/logic/periods";
@@ -161,16 +163,34 @@ export async function loadGoalData(
   return { workouts: w, activities: a, sets: s, body: b, nutrition: nu };
 }
 
-export type GoalWithProgress = { goal: Goal; progress: GoalProgress };
+export type GoalWithProgress = {
+  goal: Goal;
+  progress: GoalProgress;
+  /** Evolución para el gráfico del detalle (solo si se pide con `series: true`). */
+  series?: GoalSeries | null;
+};
 
-/** Metas de un año con su progreso calculado. */
-export async function getGoalsWithProgress(supabase: DB, userId: string, year: number, today = madridToday()): Promise<GoalWithProgress[]> {
+/**
+ * Metas de un año con su progreso calculado. Con `series: true` añade la evolución de cada meta
+ * (pantalla de Metas) con los mismos datos leídos, sin consultas extra.
+ */
+export async function getGoalsWithProgress(
+  supabase: DB,
+  userId: string,
+  year: number,
+  today = madridToday(),
+  opts: { series?: boolean } = {},
+): Promise<GoalWithProgress[]> {
   const goals = await getGoals(supabase, userId, year);
   if (!goals.length) return [];
   const end = yearDataEnd(year);
   const tomorrow = addDays(today, 1);
   const data = await loadGoalData(supabase, userId, goals, `${year}-01-01`, end < tomorrow ? end : tomorrow);
-  return goals.map((goal) => ({ goal, progress: goalProgress(goal, data, today) }));
+  return goals.map((goal) => ({
+    goal,
+    progress: goalProgress(goal, data, today),
+    ...(opts.series ? { series: goalSeries(goal, data, today) } : {}),
+  }));
 }
 
 /** Valor de partida al crear una meta de fuerza o de cuerpo (para la barra y el ritmo). */

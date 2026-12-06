@@ -1,6 +1,6 @@
 # 03 · Modelo de datos
 
-> Actualizado el 06-12-2026: 28 tablas, migraciones 0001–0014 aplicadas en pulso-dev. Las tandas 2 a 6 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`; la tanda 5 añade `activities.source` y `activities.elevation_gain_m`; la tanda 6 añade `goals`, `goal_events`, `push_subscriptions` y `user_settings.goal_push`).
+> Actualizado el 06-12-2026: 31 tablas, migraciones 0001–0017 aplicadas en pulso-dev. Las tandas 2 a 6 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`; la tanda 5 añade `activities.source` y `activities.elevation_gain_m`; la tanda 6 añade `goals`, `goal_events`, `push_subscriptions` y `user_settings.goal_push`; la tanda 7 añade `prep_batches`, `prep_slots` y `prep_answers` para el meal prep).
 
 El esquema completo está en `supabase/migrations/`. Este documento explica para qué sirve cada tabla.
 
@@ -22,6 +22,8 @@ El esquema completo está en `supabase/migrations/`. Este documento explica para
 | 0012 | `20261201000012_tanda4.sql` | `meal_plan_items.options`, `foods.barcode`, `workouts.client_ref` (índice único por usuario) y tabla `deload_weeks` con RLS | Tanda 4 |
 | 0014 | `20261201000014_tanda6_metas.sql` | Tablas `goals` (metas anuales; bloque calculado), `goal_events` (metas o periodos cumplidos) y `push_subscriptions` con RLS; función `save_push_subscription`; `user_settings.goal_push` (apagado por defecto) | Tanda 6 |
 | 0015 | `20261201000015_metas_libres.sql` | `goals.kind` admite `free` (meta libre) con `title`, `deadline` y `steps_done`; el profesional no ve las metas libres (política `goals_v_select`) | Metas como pestaña |
+| 0016 | `20261201000016_meal_prep.sql` | Tablas `prep_batches` (lotes) y `prep_slots` (plan de la semana) con RLS; trigger `prep_slots_guard` | Tanda 7 |
+| 0017 | `20261201000017_meal_prep_answers.sql` | Respuesta del cliente («seguido» / «comió otra cosa») en tabla propia `prep_answers`, que solo ve el profesional con permiso de **ver** nutrición; función `prep_slot_answered`; quita `prep_slots.status` (aún sin datos) | Tanda 7 |
 | 0013 | `20261201000013_tanda5.sql` | `activities.source` (gps/manual/file/v1; las existentes se clasifican sin borrar nada) y `activities.elevation_gain_m`; trigger que marca `v1` al importar del v1; `free_meals_per_week` comentado como obsoleto | Tanda 5 |
 
 Nunca se edita una migración aplicada: cada cambio va en una nueva. La tabla `subscriptions` (Stripe) existe pero **no se usa** todavía (fase 2).
@@ -89,6 +91,22 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 - Plan por comidas: se edita el plan activo (`meal_plans.active`) y sus tres filas de `meal_plan_items` con upsert. Al crear el plan, el `id` se genera en el servidor y se inserta sin `RETURNING` (misma razón que en las rutinas: `can_view_plan`). «Quitar plan» lo desactiva (`active = false`), no lo borra.
 - Alimentos propios: al borrarlos, los registros que los usaban se conservan (`food_id` pasa a nulo).
 - Los resúmenes leen `food_entries` y `meal_marks` del periodo por páginas de 1000 filas (límite de la API).
+
+## Meal prep (tanda 7, migraciones 0016 y 0017)
+
+| Tabla | Para qué |
+|---|---|
+| `prep_batches` | Lotes cocinados de una vez: `name`, `servings` (1–50) e `ingredients` (jsonb, máx. 30: `{food_id, name, grams, kcal, protein, carbs, fat}` del lote **entero**, misma forma que las opciones del plan). Las kcal y macros por ración se calculan (total ÷ raciones), no se guardan. `created_by` = quien lo creó (el cliente o su profesional; nulo si el profesional borró su cuenta) |
+| `prep_slots` | Plan de la semana: una fila por `user_id` + `day` + `meal` (desayuno, comida, cena; única). Raciones de un lote (`batch_id`, `servings` 0,25–10) o comida suelta (`batch_id` nulo, `servings` 1). `name` y `foods` (jsonb) guardan **una copia** de lo planificado ya multiplicado por las raciones, para que el historial no cambie si luego se edita o se borra el lote (`batch_id` pasa a nulo). `created_by` ≠ cliente = **propuesto** por el profesional |
+| `prep_answers` | Respuesta del cliente a una toma planificada: `status` `followed` (cumplió el meal prep) o `skipped` (comió otra cosa) y `answered_at`. Una por toma (`slot_id` es la clave); se borra con la toma |
+
+**Permisos:** el cliente ve, crea, cambia y borra todo lo suyo. El profesional **ve** lotes y plan con permiso de ver nutrición o de asignar nutrición, y los **propone** (crea y cambia) solo con permiso de asignar nutrición (`pro_can`). Solo cambia o borra los lotes que creó él y las tomas que el cliente **aún no ha respondido** (`prep_slot_answered`, security definer). Las **respuestas** solo las ve el profesional con permiso de **ver** nutrición (son datos de cumplimiento, como `meal_marks`) y solo las escribe el cliente. Cambiar lo planificado de una toma (lote, raciones, nombre o alimentos) la pasa a nombre de quien la cambia y borra su respuesta (trigger `prep_slots_guard`); no se puede mover una toma a otro cliente, día o toma. Probado en `rls_checks.sql`, sección 18.
+
+**Notas de uso:**
+- Los valores de los alimentos los recalcula el servidor con el catálogo (`resolveFoods`, como las opciones del plan); el navegador solo elige alimentos y gramos.
+- Editar un lote actualiza las tomas **de hoy en adelante** que lo usan y aún no se han respondido; lo pasado y lo respondido no cambia.
+- «Cumplí el meal prep» (`followSlot`) lee los alimentos de la toma guardada (no del navegador; el navegador solo puede cambiar los gramos), los anota como `food_entries` normales en esa toma y guarda la respuesta. «Comí otra cosa» (`skipSlot`) solo guarda la respuesta. «Deshacer» borra la respuesta, no lo anotado.
+- «Copiar semana anterior» rellena solo las tomas vacías; si el lote ya no existe, la toma se copia como comida suelta. «Vaciar semana» borra las tomas sin responder y conserva las respondidas.
 
 ## Metas (tanda 6, migración 0014)
 

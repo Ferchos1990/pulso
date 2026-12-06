@@ -14,6 +14,8 @@ import { DayTotals } from "./_components/day-totals";
 import { MealsSection } from "./_components/meals-section";
 import { SummaryCard } from "./_components/summary-card";
 import { getDayEntries, getFoodCatalog, getNutritionContext, getRangeData, planTargets } from "./data";
+import { getSlots } from "@/lib/meal-prep-server";
+import { prepAdherence } from "@/lib/logic/meal-prep";
 import { comidaHref, type ComidaParams } from "./href";
 import { ScreenSkeleton } from "@/components/skeleton";
 
@@ -21,13 +23,17 @@ export const metadata: Metadata = { title: "Comida" };
 
 const KINDS: Record<string, PeriodKind> = { semana: "week", mes: "month", anio: "year" };
 
+const headerLink = "inline-flex min-h-11 items-center justify-center rounded-full border border-food/40 px-4 text-[15px] font-semibold text-food hover:bg-food/10";
+
 const FOODS_LINK = (
-  <Link
-    href="/comida/alimentos"
-    className="inline-flex min-h-11 items-center rounded-full border border-food/40 px-4 text-[15px] font-semibold text-food hover:bg-food/10"
-  >
-    Alimentos
-  </Link>
+  <div className="flex flex-col items-stretch gap-1.5">
+    <Link href="/comida/meal-prep" className={headerLink}>
+      Meal prep
+    </Link>
+    <Link href="/comida/alimentos" className={headerLink}>
+      Alimentos
+    </Link>
+  </div>
 );
 
 export default function ComidaPage({ searchParams }: PageProps<"/comida">) {
@@ -62,7 +68,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
   cacheLife(PRIVATE_SCREEN);
   const data = await loadComida(rawDay, rawVista, rawPeriodo);
   if (!data) redirect("/login");
-  const { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal, adjusted } = data;
+  const { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal, adjusted, daySlots, prep } = data;
 
   return (
     <>
@@ -110,6 +116,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         goals={ctx.goals}
         plan={plan}
         adherenceTarget={ctx.adherenceTarget}
+        prep={prep}
       />
 
       <MealsSection
@@ -120,6 +127,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         recentIds={catalog.recentIds}
         defaultMeal={defaultMeal}
         yesterday={yesterday}
+        prepSlots={daySlots}
       />
       </DayProvider>
     </>
@@ -143,7 +151,7 @@ async function loadComida(rawDay: string, rawVista: string, rawPeriodo: string) 
   const weekStart = startOfWeekKey(today);
   const monthStart = startOfMonthKey(today);
   const budgetFrom = weekStart < monthStart ? weekStart : monthStart;
-  const [ctx, entries, yesterday, dayData, rangeData, catalog, budgetData] = await Promise.all([
+  const [ctx, entries, yesterday, dayData, rangeData, catalog, budgetData, weekSlots] = await Promise.all([
     getNutritionContext(supabase, userId),
     getDayEntries(supabase, userId, day),
     getDayEntries(supabase, userId, addDays(day, -1)),
@@ -151,12 +159,19 @@ async function loadComida(rawDay: string, rawVista: string, rawPeriodo: string) 
     getRangeData(supabase, userId, period.from, period.to),
     getFoodCatalog(supabase, userId, today),
     day === today && budgetFrom < today ? getRangeData(supabase, userId, budgetFrom, today) : Promise.resolve({}),
+    // Meal prep (tanda 7): las tomas de la semana del resumen (o solo las del día, en mes y año).
+    kind === "week" ? getSlots(supabase, userId, period.from, period.to) : getSlots(supabase, userId, day, addDays(day, 1)),
   ]);
+  const daySlots = kind === "week" && (day < period.from || day >= period.to)
+    ? await getSlots(supabase, userId, day, addDays(day, 1))
+    : weekSlots.filter((s) => s.day === day);
+  const adh = kind === "week" ? prepAdherence(weekSlots, today) : null;
+  const prep = adh && adh.planned ? adh : null;
   const plan = planTargets(ctx.plan);
   const marks = dayData[day]?.marks ?? {};
   const isToday = day === today;
   const adjusted = isToday ? adjustedTarget({ today, data: budgetData, goals: ctx.goals, plan }) : null;
-  return { adjusted, params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal: isToday ? currentMeal() : MEALS[1] };
+  return { adjusted, params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal: isToday ? currentMeal() : MEALS[1], daySlots, prep };
 }
 
 /** Toma por defecto según la hora de Madrid (como en v1). */

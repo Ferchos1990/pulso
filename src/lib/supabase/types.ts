@@ -917,6 +917,157 @@ export type Database = {
           },
         ]
       }
+      prep_answers: {
+        Row: {
+          answered_at: string
+          slot_id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string
+          slot_id: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          answered_at?: string
+          slot_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prep_answers_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: true
+            referencedRelation: "prep_slots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_answers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prep_batches: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          ingredients: NonNullable<Json>
+          name: string
+          servings: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ingredients?: NonNullable<Json>
+          name: string
+          servings: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          ingredients?: NonNullable<Json>
+          name?: string
+          servings?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prep_batches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_batches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prep_slots: {
+        Row: {
+          batch_id: string | null
+          created_at: string
+          created_by: string | null
+          day: string
+          foods: NonNullable<Json>
+          id: string
+          meal: string
+          name: string
+          servings: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day: string
+          foods?: NonNullable<Json>
+          id?: string
+          meal: string
+          name: string
+          servings?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          batch_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          foods?: NonNullable<Json>
+          id?: string
+          meal?: string
+          name?: string
+          servings?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prep_slots_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "prep_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_slots_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prep_slots_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pro_archived_measurements: {
         Row: {
           archived_at: string
@@ -1497,6 +1648,7 @@ export type Database = {
           status: string
         }[]
       }
+      prep_slot_answered: { Args: { p_slot: string }; Returns: boolean }
       pro_can: { Args: { p_client: string; p_scope: string }; Returns: boolean }
       revoke_link: { Args: { p_link: string }; Returns: undefined }
       save_push_subscription: {

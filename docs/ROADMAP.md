@@ -26,10 +26,11 @@
 | Tanda 5 | Barras por toma, «Desde» en Cuerpo, sin comidas libres, pantalla Alimentos, importar recorridos GPX/TCX | ✅ Hecha | #21 |
 | Tanda 6 | Metas anuales con celebración, notificaciones push y revisión anual; rango aceptable y objetivo ajustado en Comida | ✅ Hecha | #22 |
 | Metas propia | Metas como 6.ª pestaña, «Objetivos nutricionales» en Ajustes, tipos con ejemplos, «bajar 2 kg», meta libre | ✅ Hecha | #23 |
+| Tanda 7 | Meal prep semanal (lotes, plan de la semana, «Cumplí el meal prep», propuesta del profesional) y rediseño de la pestaña Metas | ✅ Hecha | #24 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
-Comprobado el 06-12-2026 (Metas como pestaña propia): las 15 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
-lint, typecheck, 343 tests, build y Playwright (90) en verde.
+Comprobado el 07-12-2026 (tanda 7): las 17 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde (sección 18 nueva),
+lint, typecheck, 367 tests, build y Playwright en verde.
 
 ## Pendientes
 
@@ -104,6 +105,15 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] Metas libres: no avisan con push al cumplirlas (se marcan a mano dentro de la app y la celebración sale allí mismo).
 - [ ] Las metas antiguas de tipo «Nutrición» se siguen viendo, pero ya no se pueden crear. Si se quieren retirar del todo, decidir qué hacer con las existentes.
 - [ ] Objetivo ajustado: solo kcal (las macros de las tomas que faltan no se ajustan).
+
+### 4e. Pendientes de la tanda 7
+
+- [ ] Meal prep: sin lista de la compra (sumar los ingredientes de los lotes de la semana sería el siguiente paso natural).
+- [ ] Meal prep: una sola cosa planificada por toma (un lote **o** una comida suelta). Si hace falta combinar, se puede crear un lote o una comida suelta con todo.
+- [ ] Meal prep: «Copiar semana anterior» solo rellena las tomas vacías (no sustituye). Las raciones de un lote se cuentan en todas las semanas: si se copia una semana entera, el lote puede quedar en «faltan N» (aviso, no bloqueo).
+- [ ] Meal prep: sin aviso push cuando el profesional propone una semana.
+- [ ] Metas: «Bajar 2 kg» con un toque necesita un peso registrado; si no hay, se muestra el error (no abre el formulario relleno).
+- [ ] Metas: una meta anual recién creada con 0 sale «Por detrás» desde el primer día (regla de ritmo de la tanda 6 sin cambios).
 
 ### 5. Fase 2 (después del piloto)
 

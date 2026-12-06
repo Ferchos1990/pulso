@@ -35,9 +35,10 @@ test("Metas: crea una meta semanal, se celebra al cumplirla, se cambia y se borr
   await form.getByRole("button", { name: "Crear meta" }).click();
   await expect(form).toBeHidden();
   await expect(page.getByText("Meta creada.")).toBeVisible();
-  const goal = page.getByRole("article", { name: "Entrenar (todo): 1 sesión por semana" });
+  // Lista compacta (tanda 7): nombre corto, valor sobre objetivo y barra.
+  const goal = page.getByRole("button", { name: /^Entrenar 1 vez por semana/ });
   await expect(goal).toBeVisible();
-  await expect(goal.getByText("Esta semana: 0 de 1 sesiones", { exact: true })).toBeVisible();
+  await expect(goal).toContainText("0 / 1");
 
   // Una actividad hoy cumple la semana: celebración dentro de la app (una sola vez).
   await page.goto("/actividad");
@@ -57,31 +58,41 @@ test("Metas: crea una meta semanal, se celebra al cumplirla, se cambia y se borr
   await expect(party).toBeHidden();
 
   await page.goto("/metas");
-  await expect(goal.getByText("Esta semana: 1 de 1 sesiones", { exact: true })).toBeVisible();
-  await expect(goal.getByText("Cumplida 1 de 1 semana (100 %).", { exact: false })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "¡Periodo cumplido!" })).toBeHidden();
+  await expect(goal).toContainText("1 / 1");
+
+  // Detalle: historial de semanas y acciones
+  await goal.click();
+  const detail = page.getByRole("dialog", { name: "Entrenar 1 vez por semana" });
+  await expect(detail.getByText(/1 de 1 semanas cumplidas/)).toBeVisible();
+  await expect(detail.getByRole("region", { name: "Evolución" })).toBeVisible();
 
   // Cambiar el objetivo y borrar
-  await goal.getByRole("button", { name: "Cambiar o borrar" }).click();
+  await detail.getByRole("button", { name: "Cambiar", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Cambiar meta" });
   await edit.getByLabel("Nuevo objetivo (sesiones)").fill("3");
   await edit.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByText("Meta actualizada.")).toBeVisible();
-  const goal3 = page.getByRole("article", { name: "Entrenar (todo): 3 sesiones por semana" });
-  await expect(goal3.getByText("Esta semana: 1 de 3 sesiones", { exact: true })).toBeVisible();
-  await goal3.getByRole("button", { name: "Cambiar o borrar" }).click();
-  await edit.getByRole("button", { name: "Borrar meta" }).click();
-  await edit.getByRole("button", { name: "Borrar meta" }).click();
+  const detail3 = page.getByRole("dialog", { name: "Entrenar 3 veces por semana" });
+  await expect(detail3.getByText("Meta actualizada.")).toBeVisible();
+  await expect(detail3.getByText("Esta semana te faltan 2 sesiones.")).toBeVisible();
+  await detail3.getByRole("button", { name: "Borrar", exact: true }).click();
+  await detail3.getByRole("button", { name: "Borrar meta" }).click();
   await expect(page.getByText("Meta borrada.")).toBeVisible();
-  await expect(goal3).toBeHidden();
+  await expect(page.getByRole("heading", { name: /^Aún no tienes metas en/ })).toBeVisible();
 
-  // Revisión anual y avisos (ahora en la pestaña Metas, no en Ajustes)
-  await page.getByRole("link", { name: "Revisión anual" }).click();
+  // Sin metas: ejemplos de un toque
+  await page.getByRole("button", { name: /Correr 100 km este año/ }).click();
+  await expect(page.getByText("Meta creada: Correr 100 km este año.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Correr 100 km/ })).toContainText("0 / 100 km");
+
+  // Revisión anual y avisos (discretos, al final de Metas)
+  await page.getByRole("link", { name: /Revisión anual/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Revisión ${year}` })).toBeVisible();
   await page.goto("/ajustes");
   await expect(page.getByRole("heading", { name: "Objetivos nutricionales" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Abrir metas" })).toHaveCount(0);
   await page.goto("/metas");
+  await page.getByText("Avisos al cumplir una meta").click();
   await expect(page.getByRole("switch", { name: "Avisarme al cumplir una meta" })).toHaveAttribute("aria-checked", "false");
   await expect(page.getByText(/En iPhone solo funcionan con Pulso añadida a la pantalla de inicio/)).toBeVisible();
 });
@@ -104,7 +115,7 @@ test("Metas: «bajar 2 kg» con la media de 7 días y meta libre con pasos", asy
   await expect(form.getByText("Objetivo: 78 kg")).toBeVisible();
   await form.getByRole("button", { name: "Crear meta" }).click();
   await expect(form).toBeHidden();
-  await expect(page.getByRole("article", { name: "Peso: bajar 2 kg, hasta 78 kg (media de 7 días)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Bajar 2 kg/ })).toContainText("0 / 2 kg");
 
   // Meta libre con 2 pasos: al completar el último se marca como cumplida.
   await page.getByRole("button", { name: "Nueva meta" }).click();
@@ -114,18 +125,25 @@ test("Metas: «bajar 2 kg» con la media de 7 días y meta libre con pasos", asy
   await form.getByLabel("Número de pasos").fill("2");
   await form.getByRole("button", { name: "Crear meta" }).click();
   await expect(form).toBeHidden();
-  const free = page.getByRole("article", { name: "Correr una media maratón" });
-  await expect(free.getByText("0 de 2 pasos")).toBeVisible();
-  await free.getByRole("button", { name: "+ 1 paso" }).click();
-  await expect(free.getByText("1 de 2 pasos")).toBeVisible();
-  await free.getByRole("button", { name: "+ 1 paso" }).click();
-  await expect(free.getByText("✓ Cumplida")).toBeVisible();
+  const free = page.getByRole("button", { name: /^Correr una media maratón/ });
+  await expect(free).toContainText("0 / 2 pasos");
+  await free.click();
+  const detail = page.getByRole("dialog", { name: "Correr una media maratón" });
+  await detail.getByRole("button", { name: "+ 1 paso" }).click();
+  await expect(detail.getByText("Paso apuntado.")).toBeVisible();
+  await expect(detail.getByText("Te falta 1 paso.")).toBeVisible();
+  await detail.getByRole("button", { name: "+ 1 paso" }).click();
+  await expect(detail.getByText("✓ Cumplida")).toBeVisible();
   const party = page.getByRole("dialog", { name: "¡Meta cumplida!" });
   await page.goto("/metas");
   await expect(party).toBeVisible();
   await party.getByRole("button", { name: "¡Genial!" }).click();
-  await free.getByRole("button", { name: "Desmarcar" }).click();
-  await expect(free.getByText("1 de 2 pasos")).toBeVisible();
+  // Las cumplidas van plegadas debajo de «En curso».
+  await page.getByText(/Cumplidas · 1/).click();
+  await free.click();
+  await detail.getByRole("button", { name: "Desmarcar como cumplida" }).click();
+  await expect(detail.getByText("Meta marcada como no cumplida.")).toBeVisible();
+  await expect(detail.getByText("1 / 2 pasos")).toBeVisible();
 });
 
 test("Comida y Hoy: objetivo ajustado junto al fijo y franja del rango", async ({ page }) => {

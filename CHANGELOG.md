@@ -3,6 +3,15 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Tanda 7 · Meal prep semanal y rediseño de Metas — 07-12-2026
+- **Meal prep** (botón en la cabecera de Comida, `/comida/meal-prep`): **lotes** con ingredientes de la base de alimentos y raciones, con kcal y macros por ración (editar, duplicar, borrar); **plan de la semana** (lunes a domingo × desayuno, comida, cena) con raciones de un lote o una comida suelta, raciones que quedan de cada lote, kcal y macros planificadas de cada día frente al objetivo y su rango aceptable, «Copiar semana anterior» y «Vaciar semana».
+- **En el día a día:** cada toma con meal prep muestra lo planificado con **«Cumplí el meal prep»** (anota sus alimentos con un toque; cantidad ajustable antes) y **«Comí otra cosa»** (abre el añadido manual y la marca como no seguida). El cumplimiento se sigue calculando con lo anotado.
+- **Resumen:** «Meal prep seguido: X de Y comidas planificadas» en el resumen semanal de Comida y en Hoy.
+- **Profesional:** en *Ficha › Nutrición › Meal prep de la semana*, con permiso de asignar nutrición, crea lotes y propone tomas; el cliente las ve «Propuesto por …». Si el cliente ya respondió una toma, no la puede tocar. Ver si el cliente lo siguió exige el permiso de ver nutrición.
+- **Metas rediseñada:** cabecera con año ‹ › y resumen en una línea con barra; lista compacta (icono por tipo, nombre corto, barra verde/naranja, «62 / 100 km», ✓), agrupada en «En curso» y «Cumplidas» (plegable); detalle con gráfico de evolución, ritmo necesario («te faltan 38 km: unos 3 km por semana»), historial y botones; «+ Nueva meta» fijo; estado vacío con tres ejemplos de un toque. La tarjeta de Hoy usa las mismas filas con las 3 metas más cerca de cumplirse.
+- Migraciones **0016** (`prep_batches`, `prep_slots`) y **0017** (`prep_answers`: la respuesta del cliente en tabla propia, solo visible con permiso de ver nutrición) aplicadas en pulso-dev sin tocar datos existentes; `rls_checks.sql` ampliado (sección 18) y en verde. Tipos regenerados.
+- Tests: Vitest con `meal-prep.test.ts` y `tanda7-metas.test.ts`; nuevo `e2e/tanda7.spec.ts` y e2e de Metas reescritos; lint, typecheck, build y Playwright en verde.
+
 ## Metas como pestaña propia y meta libre — 06-12-2026
 - **Metas es la 6.ª pestaña** de la barra inferior (Hoy, Entrenar, Actividad, Comida, Cuerpo, Metas), con icono de diana. Sale de Ajustes; la tarjeta de progreso de Hoy se mantiene. El interruptor de avisos al cumplir una meta pasa al final de la pantalla Metas («Avisos»).
 - **Ajustes:** «Objetivos diarios» pasa a llamarse **«Objetivos nutricionales»**, para no confundirlo con las metas.

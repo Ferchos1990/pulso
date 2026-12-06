@@ -25,6 +25,8 @@
 | Comidas y marcas | `share_nutrition` | No |
 | Objetivos (incluido el tipo de objetivo, 0011) y plan por comidas | `share_nutrition` o `can_assign_nutrition` | `can_assign_nutrition` |
 | Ajustes de adherencia (objetivo de cumplimiento, comidas libres) | `share_nutrition` o `can_assign_nutrition` | No |
+| Meal prep: lotes y plan de la semana (0016) | `share_nutrition` o `can_assign_nutrition` | `can_assign_nutrition` (lo crea como «propuesto»). Solo cambia o borra los lotes que creó él y las tomas que el cliente aún no ha respondido |
+| Meal prep: si lo siguió o no (`prep_answers`, 0017) | Solo `share_nutrition` (dato de cumplimiento, como las marcas) | Nunca (solo el cliente responde) |
 | Medidas y pliegues | `share_body` | Insertar mediciones de consulta con `share_body` |
 | Actividades y recorridos | `share_activity` | No |
 | Notas privadas | Solo las suyas | Con vínculo activo. Archivadas (cliente borrado): solo leer y eliminar |

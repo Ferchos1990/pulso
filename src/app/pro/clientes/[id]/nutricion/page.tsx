@@ -7,7 +7,9 @@ import { mealStatusColor, MEAL_STATUS_LABEL, DAY_STATUS } from "@/app/(cliente)/
 import { SummaryCard } from "@/app/(cliente)/comida/_components/summary-card";
 import { getDayEntries, getFoodCatalog, getNutritionContext, getRangeData, planTargets, type PlanView } from "@/app/(cliente)/comida/data";
 import { comidaHref, type ComidaParams } from "@/app/(cliente)/comida/href";
-import { addDays, formatKeyLong, isDayKey, madridToday } from "@/lib/logic/dates";
+import { addDays, formatKeyLong, isDayKey, madridToday, startOfWeekKey } from "@/lib/logic/dates";
+import { MealPrepBoard } from "@/app/(cliente)/comida/meal-prep/_components/meal-prep-board";
+import { getBatches, getBatchUsage, getSlots } from "@/lib/meal-prep-server";
 import { evaluateDay, GOAL_TYPE_LABEL, goalTypeOf, MEAL_LABEL, MEALS, periodRange, type Goals, type PeriodKind } from "@/lib/logic/nutrition";
 import { formatFixed } from "@/lib/logic/training";
 import { clearClientMealPlan, saveClientGoals, saveClientMealPlan } from "../../../_lib/actions";
@@ -37,7 +39,7 @@ async function Content({
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   await connection();
-  const { supabase, client } = await requireProClient(id);
+  const { supabase, client, userId: proId } = await requireProClient(id);
   const { share_nutrition: shares, can_assign_nutrition: canAssign } = client.perms;
   if (!shares && !canAssign) return <NotShared />;
   if (shares && !(await logAccess(supabase, client.clientId, "nutrition"))) return <AccessError />;
@@ -53,10 +55,16 @@ async function Content({
   const period = periodRange(KINDS[vista]!, off, today);
 
   // Objetivos y plan: los puede leer con nutrición o con permiso de asignar (RLS).
-  const [ctx, catalog] = await Promise.all([
+  const rawWeek = typeof sp.semana === "string" ? sp.semana : "";
+  const monday = startOfWeekKey(isDayKey(rawWeek) ? rawWeek : today);
+  const [ctx, catalog, prepSlots, batches, usage] = await Promise.all([
     getNutritionContext(supabase, clientId),
     // Catálogo para las opciones del plan: alimentos base y los propios del cliente (RLS: is_linked).
     canAssign ? getFoodCatalog(supabase, clientId, today) : Promise.resolve({ foods: [], recentIds: [] }),
+    // Meal prep (tanda 7): lo ve con nutrición o asignar; si solo asigna, sin las respuestas (RLS).
+    getSlots(supabase, clientId, monday, addDays(monday, 7)),
+    getBatches(supabase, clientId, proId),
+    getBatchUsage(supabase, clientId),
   ]);
 
   return (
@@ -113,6 +121,29 @@ async function Content({
           El cliente no te permite fijar sus objetivos ni su plan por comidas: solo puedes verlos.
         </p>
       ) : null}
+
+      <h2 className={h2} id="meal-prep">
+        Meal prep de la semana
+      </h2>
+      <p className="-mt-1 mb-3 text-[15px] text-muted-foreground">
+        {canAssign
+          ? "Lo que planifiques aparece al cliente marcado como «Propuesto». No puedes cambiar las tomas que ya ha marcado."
+          : "Solo puedes verlo: proponer el meal prep requiere el permiso de asignar nutrición."}
+        {!shares ? " Sin el permiso de ver nutrición no verás si lo ha seguido." : ""}
+      </p>
+      <MealPrepBoard
+        clientId={clientId}
+        monday={monday}
+        today={today}
+        slots={prepSlots}
+        batches={batches}
+        usage={usage}
+        goals={ctx.goals}
+        foods={catalog.foods}
+        basePath={basePath}
+        editable={canAssign}
+        forPro
+      />
     </div>
   );
 }
