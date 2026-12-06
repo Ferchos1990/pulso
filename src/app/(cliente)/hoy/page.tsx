@@ -11,7 +11,7 @@ import { checkinReminder, latestWeight } from "@/lib/logic/body";
 import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey, weekdayIndex } from "@/lib/logic/dates";
 import { getWeeklyReport } from "@/lib/weekly-report";
 import { WeeklySummaryCard } from "@/components/weekly-summary-card";
-import { evaluateDay, periodSummary } from "@/lib/logic/nutrition";
+import { adjustedTarget, evaluateDay, periodSummary } from "@/lib/logic/nutrition";
 import { dayOf } from "@/lib/logic/periods";
 import { activeDays, parseMonthParam, rangeTotals } from "@/lib/logic/reports";
 import { formatDuration, formatFixed } from "@/lib/logic/training";
@@ -83,11 +83,15 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
   const from = month < weekStart ? month : weekStart;
   const to = monthEnd > tomorrow ? monthEnd : tomorrow;
 
+  // Comidas desde el lunes o el día 1 (lo que sea antes): semana y objetivo ajustado (tanda 6).
+  const thisMonth = startOfMonthKey(today);
+  const foodFrom = thisMonth < weekStart ? thisMonth : weekStart;
+
   const { supabase, userId } = await requireSessionUser();
   const [profile, ctx, food, body, checkin, workouts, activities, lastW, lastA] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     getNutritionContext(supabase, userId),
-    getRangeData(supabase, userId, weekStart, tomorrow),
+    getRangeData(supabase, userId, foodFrom, tomorrow),
     getBodyEntries(supabase, userId),
     getCheckinSettings(supabase, userId),
     getWorkoutsLite(supabase, userId, from, to),
@@ -99,6 +103,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
   const plan = planTargets(ctx.plan);
   const day = evaluateDay(food[today] ?? { entries: [], marks: {} }, ctx.goals, plan);
   const t = day.totals;
+  const adjusted = adjustedTarget({ today, data: food, goals: ctx.goals, plan });
   const left = ctx.goals.kcal - t.kcal;
   const weight = latestWeight(body);
   const burned =
@@ -180,6 +185,17 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
           <p className="text-sm text-muted-foreground">
             {formatFixed(t.kcal)} de {formatFixed(ctx.goals.kcal)} kcal{burned ? ` · ~${formatFixed(burned)} quemadas` : ""}
           </p>
+          <p className="text-sm">
+            <b>Objetivo de hoy: {formatFixed(adjusted.kcal)} kcal</b>{" "}
+            <span className="text-muted-foreground">
+              {adjusted.kcal !== adjusted.fixed ? `(ajustado; fijo ${formatFixed(adjusted.fixed)})` : "(igual que el fijo)"}
+            </span>
+          </p>
+          {adjusted.warning ? (
+            <p className="text-sm" style={{ color: "var(--warn)" }}>
+              {adjusted.warning}
+            </p>
+          ) : null}
           <Macro label="Proteína" value={t.protein} goal={ctx.goals.protein} color="var(--gym)" />
           <Macro label="Hidratos" value={t.carbs} goal={ctx.goals.carbs} color="var(--food)" />
           <Macro label="Grasa" value={t.fat} goal={ctx.goals.fat} color="var(--body)" />

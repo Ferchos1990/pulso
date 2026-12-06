@@ -7,8 +7,8 @@ import { PageHeader } from "@/components/page-header";
 import { SECTION_TABS, SectionTabs } from "@/components/section-tabs";
 import { getSessionUser } from "@/lib/auth/session";
 import { PRIVATE_SCREEN } from "@/lib/cache";
-import { addDays, formatKeyLong, formatKeyShort, isDayKey, madridToday } from "@/lib/logic/dates";
-import { MEALS, periodRange, type PeriodKind } from "@/lib/logic/nutrition";
+import { addDays, formatKeyLong, formatKeyShort, isDayKey, madridToday, startOfMonthKey, startOfWeekKey } from "@/lib/logic/dates";
+import { adjustedTarget, MEALS, periodRange, type PeriodKind } from "@/lib/logic/nutrition";
 import { DayProvider } from "./_components/day-state";
 import { DayTotals } from "./_components/day-totals";
 import { MealsSection } from "./_components/meals-section";
@@ -62,7 +62,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
   cacheLife(PRIVATE_SCREEN);
   const data = await loadComida(rawDay, rawVista, rawPeriodo);
   if (!data) redirect("/login");
-  const { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal } = data;
+  const { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal, adjusted } = data;
 
   return (
     <>
@@ -100,7 +100,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         )}
       </nav>
 
-      <DayProvider key={day} entries={entries} marks={marks} goals={ctx.goals} plan={plan}>
+      <DayProvider key={day} entries={entries} marks={marks} goals={ctx.goals} plan={plan} adjusted={adjusted}>
       <DayTotals />
 
       <SummaryCard
@@ -139,18 +139,24 @@ async function loadComida(rawDay: string, rawVista: string, rawPeriodo: string) 
   const params: ComidaParams = { dia: day, vista, periodo: off, today };
 
   const period = periodRange(kind, off, today);
-  const [ctx, entries, yesterday, dayData, rangeData, catalog] = await Promise.all([
+  // Objetivo ajustado (tanda 6): días pasados de la semana y del mes actuales.
+  const weekStart = startOfWeekKey(today);
+  const monthStart = startOfMonthKey(today);
+  const budgetFrom = weekStart < monthStart ? weekStart : monthStart;
+  const [ctx, entries, yesterday, dayData, rangeData, catalog, budgetData] = await Promise.all([
     getNutritionContext(supabase, userId),
     getDayEntries(supabase, userId, day),
     getDayEntries(supabase, userId, addDays(day, -1)),
     getRangeData(supabase, userId, day, addDays(day, 1)),
     getRangeData(supabase, userId, period.from, period.to),
     getFoodCatalog(supabase, userId, today),
+    day === today && budgetFrom < today ? getRangeData(supabase, userId, budgetFrom, today) : Promise.resolve({}),
   ]);
   const plan = planTargets(ctx.plan);
   const marks = dayData[day]?.marks ?? {};
   const isToday = day === today;
-  return { params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal: isToday ? currentMeal() : MEALS[1] };
+  const adjusted = isToday ? adjustedTarget({ today, data: budgetData, goals: ctx.goals, plan }) : null;
+  return { adjusted, params, day, isToday, ctx, entries, yesterday, marks, plan, period, rangeData, catalog, defaultMeal: isToday ? currentMeal() : MEALS[1] };
 }
 
 /** Toma por defecto según la hora de Madrid (como en v1). */
