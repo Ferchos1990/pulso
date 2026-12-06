@@ -1,91 +1,137 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { Sheet } from "@/components/sheet";
-import type { Goal, GoalProgress } from "@/lib/logic/goals";
-import { freeSteps, goalTitle, goalUnit } from "@/lib/logic/goals";
-import { parseDecimal } from "@/lib/logic/training";
+import { goalShortTitle, type GoalKind } from "@/lib/logic/goals";
 import { cn } from "@/lib/utils";
-import { NumField, TextField, numText } from "../../comida/_components/fields";
-import { dangerBtn, ghostBtn, inputClass, labelClass, primaryBtn } from "../../comida/_components/ui";
-import { deleteGoal, setFreeGoalState, updateFreeGoal, updateGoalTarget } from "../actions";
-import { GoalCard } from "./goal-card";
+import { panelClass, primaryBtn } from "../../comida/_components/ui";
+import { createExampleGoal } from "../actions";
+import { EditFreeGoal, EditGoal, GoalDetail, type GoalItem } from "./goal-detail";
 import { GoalForm, type BodyNow, type ExerciseOption } from "./goal-form";
+import { GoalIcon, GoalRowContent, goalListClass, goalRowClass } from "./goal-row";
 
-type Item = { goal: Goal; progress: GoalProgress };
+type SheetState = { kind: "new" } | { kind: "detail"; id: string } | { kind: "edit"; id: string } | null;
 
-const linkBtn = "inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline";
+const sectionTitle = "mb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase";
 
-/** Lista de metas de un año con «Nueva meta» y, si el año no está archivado, editar y borrar. */
+/**
+ * Lista compacta de las metas de un año («En curso» y «Cumplidas»), detalle en una hoja,
+ * «Nueva meta» fija sobre la barra de pestañas y ejemplos de un toque si no hay ninguna.
+ */
 export function GoalsScreen({
   items,
   editable,
+  year,
   newYears,
   exercises,
   bodyNow,
   today,
+  openId,
 }: {
-  items: Item[];
+  items: GoalItem[];
   /** false en años pasados (archivo de solo lectura). */
   editable: boolean;
+  year: number;
   /** Años en los que se puede crear una meta. */
   newYears: number[];
   exercises: ExerciseOption[];
   bodyNow: BodyNow;
   today: string;
+  /** Meta que se abre al llegar (desde Hoy: /metas?meta=…). */
+  openId?: string;
 }) {
-  const [sheet, setSheet] = useState<{ kind: "new" } | { kind: "edit"; goal: Goal } | null>(null);
+  const [sheet, setSheet] = useState<SheetState>(() => (openId && items.some((i) => i.goal.id === openId) ? { kind: "detail", id: openId } : null));
   const [notice, setNotice] = useState<string>();
+  const [sheetNotice, setSheetNotice] = useState<string>();
+
+  const current = sheet && sheet.kind !== "new" ? items.find((i) => i.goal.id === sheet.id) : undefined;
+  const active = items.filter((i) => !i.progress.done);
+  const done = items.filter((i) => i.progress.done);
+
+  const open = (s: SheetState) => {
+    setNotice(undefined);
+    setSheetNotice(undefined);
+    setSheet(s);
+  };
+  const close = () => {
+    setSheet(null);
+    // Quita ?meta= de la dirección para que no se vuelva a abrir al recargar.
+    if (openId && typeof window !== "undefined" && window.location.search.includes("meta=")) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("meta");
+      window.history.replaceState(null, "", url);
+    }
+  };
+
+  const back = (msg: string) => {
+    if (sheet && sheet.kind !== "new") {
+      setSheet({ kind: "detail", id: sheet.id });
+      setSheetNotice(msg);
+    }
+  };
+
+  const row = (item: GoalItem) => (
+    <li key={item.goal.id}>
+      <button type="button" className={goalRowClass} onClick={() => open({ kind: "detail", id: item.goal.id })} aria-haspopup="dialog">
+        <GoalRowContent goal={item.goal} progress={item.progress} />
+      </button>
+    </li>
+  );
 
   return (
-    <div className="flex flex-col gap-3">
-      {editable ? (
-        <button
-          type="button"
-          className={cn(primaryBtn, "h-14 text-lg")}
-          onClick={() => {
-            setNotice(undefined);
-            setSheet({ kind: "new" });
-          }}
-        >
-          <span aria-hidden="true" className="mr-1.5 text-2xl leading-none">
-            +
-          </span>
-          Nueva meta
-        </button>
-      ) : null}
+    <div className="flex flex-col gap-4">
       <FormMessage message={notice} ok />
 
       {items.length ? (
-        items.map(({ goal, progress }) => (
-          <GoalCard key={goal.id} goal={goal} progress={progress}>
-            {editable ? (
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                {goal.kind === "free" ? <FreeActions goal={goal} onNotice={setNotice} /> : null}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotice(undefined);
-                    setSheet({ kind: "edit", goal });
-                  }}
-                  className={linkBtn}
-                >
-                  Cambiar o borrar
-                </button>
-              </div>
-            ) : null}
-          </GoalCard>
-        ))
+        <>
+          <section aria-labelledby="en-curso">
+            <h2 id="en-curso" className={sectionTitle}>
+              En curso · {active.length}
+            </h2>
+            {active.length ? (
+              <ul className={goalListClass}>{active.map(row)}</ul>
+            ) : (
+              <p className={cn(panelClass, "text-muted-foreground")}>¡Has cumplido todas tus metas de {year}!</p>
+            )}
+          </section>
+          {done.length ? (
+            <details className="group" open={!active.length}>
+              <summary className={cn(sectionTitle, "mb-0 flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden")}>
+                <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
+                  ›
+                </span>
+                Cumplidas · {done.length}
+              </summary>
+              <ul className={cn(goalListClass, "mt-1")}>{done.map(row)}</ul>
+            </details>
+          ) : null}
+        </>
+      ) : editable ? (
+        <EmptyState year={year} onNotice={setNotice} />
       ) : (
-        <p className="rounded-[18px] border border-line bg-surface p-4 text-muted-foreground">
-          {editable
-            ? "Aún no tienes metas este año. Crea la primera con «Nueva meta»: bajar 2 kg, correr 100 km, levantar 80 kg en press banca…"
-            : "No hubo metas ese año."}
-        </p>
+        <p className={cn(panelClass, "text-muted-foreground")}>No hubo metas en {year}.</p>
       )}
 
-      <Sheet open={sheet !== null} onClose={() => setSheet(null)} title={sheet?.kind === "edit" ? "Cambiar meta" : "Nueva meta"}>
+      {editable ? (
+        // Fija sobre la barra de pestañas (56 px + zona segura del iPhone).
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-30">
+          <div className="mx-auto flex max-w-160 justify-end px-4">
+            <button type="button" className={cn(primaryBtn, "pointer-events-auto rounded-full px-5 shadow-lg")} onClick={() => open({ kind: "new" })}>
+              <span aria-hidden="true" className="mr-1.5 text-2xl leading-none">
+                +
+              </span>
+              Nueva meta
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <Sheet
+        open={sheet !== null && (sheet.kind === "new" || !!current)}
+        onClose={close}
+        title={sheet?.kind === "new" ? "Nueva meta" : sheet?.kind === "edit" ? "Cambiar meta" : current ? goalShortTitle(current.goal) : "Meta"}
+      >
         {sheet?.kind === "new" ? (
           <GoalForm
             years={newYears}
@@ -94,206 +140,99 @@ export function GoalsScreen({
             today={today}
             onDone={() => {
               setNotice("Meta creada.");
-              setSheet(null);
+              close();
             }}
           />
         ) : null}
-        {sheet?.kind === "edit" ? (
-          sheet.goal.kind === "free" ? (
-            <EditFreeGoal
-              key={sheet.goal.id}
-              goal={sheet.goal}
-              onDone={(msg) => {
+        {sheet?.kind === "detail" && current ? (
+          <div className="flex flex-col gap-3">
+            <FormMessage message={sheetNotice} ok />
+            <GoalDetail
+              key={current.goal.id}
+              item={current}
+              editable={editable}
+              today={today}
+              onEdit={() => open({ kind: "edit", id: current.goal.id })}
+              onNotice={setSheetNotice}
+              onDeleted={(msg) => {
                 setNotice(msg);
-                setSheet(null);
+                close();
               }}
             />
-          ) : (
-            <EditGoal
-              key={sheet.goal.id}
-              goal={sheet.goal}
-              onDone={(msg) => {
-                setNotice(msg);
-                setSheet(null);
-              }}
-            />
-          )
+          </div>
+        ) : null}
+        {sheet?.kind === "edit" && current ? (
+          <div className="flex flex-col gap-3">
+            {current.goal.kind === "free" ? (
+              <EditFreeGoal key={current.goal.id} goal={current.goal} onDone={(msg) => back(msg)} />
+            ) : (
+              <EditGoal key={current.goal.id} goal={current.goal} onDone={(msg) => back(msg)} />
+            )}
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center font-semibold underline-offset-4 hover:underline"
+              onClick={() => open({ kind: "detail", id: current.goal.id })}
+            >
+              ‹ Volver
+            </button>
+          </div>
         ) : null}
       </Sheet>
     </div>
   );
+
 }
 
-/** Meta libre: sumar o quitar un paso y marcar o desmarcar como cumplida. */
-function FreeActions({ goal, onNotice }: { goal: Goal; onNotice: (msg: string | undefined) => void }) {
+const EXAMPLES: { id: "lose2kg" | "run100" | "train3"; kind: GoalKind; title: string; sub: string }[] = [
+  { id: "lose2kg", kind: "body", title: "Bajar 2 kg", sub: "Con la media de 7 días de tu peso" },
+  { id: "run100", kind: "distance", title: "Correr 100 km este año", sub: "Suma tus actividades de correr" },
+  { id: "train3", kind: "frequency", title: "Entrenar 3 veces por semana", sub: "Gimnasio y actividades" },
+];
+
+/** Sin metas: mensaje corto y tres ejemplos que se crean con un toque. */
+function EmptyState({ year, onNotice }: { year: number; onNotice: (msg: string) => void }) {
   const [pending, start] = useTransition();
+  const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
-  const steps = freeSteps(goal);
-  const doneSteps = Math.min(steps, goal.stepsDone ?? 0);
-  const done = goal.achievedAt != null;
-  const run = (input: { stepsDone: number | null; done: boolean }, msg: string) =>
-    start(async () => {
-      setError(undefined);
-      onNotice(undefined);
-      const r = await setFreeGoalState({ id: goal.id, ...input });
-      if (!r.ok) return setError(r.error);
-      onNotice(msg);
-    });
   return (
-    <>
-      {steps && !done ? (
-        <>
-          <button
-            type="button"
-            disabled={pending}
-            className={cn(ghostBtn, "h-11 px-4")}
-            onClick={() => run({ stepsDone: doneSteps + 1, done: false }, doneSteps + 1 >= steps ? "¡Último paso! Meta cumplida." : "Paso apuntado.")}
-          >
-            + 1 paso
-          </button>
-          {doneSteps > 0 ? (
-            <button type="button" disabled={pending} className={linkBtn} onClick={() => run({ stepsDone: doneSteps - 1, done: false }, "Paso quitado.")}>
-              Quitar un paso
-            </button>
-          ) : null}
-        </>
-      ) : null}
-      {done ? (
-        <button
-          type="button"
-          disabled={pending}
-          className={linkBtn}
-          onClick={() => run({ stepsDone: steps ? Math.max(0, steps - 1) : null, done: false }, "Meta marcada como no cumplida.")}
-        >
-          Desmarcar
-        </button>
-      ) : (
-        <button type="button" disabled={pending} className={cn(ghostBtn, "h-11 px-4")} onClick={() => run({ stepsDone: steps || null, done: true }, "¡Meta cumplida!")}>
-          ✓ Marcar como cumplida
-        </button>
-      )}
-      {error ? (
-        <div className="w-full">
-          <FormMessage message={error} />
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-function DeleteGoal({ goal, pending, start, onDone, setError }: {
-  goal: Goal;
-  pending: boolean;
-  start: (fn: () => Promise<void>) => void;
-  onDone: (msg: string) => void;
-  setError: (e: string) => void;
-}) {
-  const [confirm, setConfirm] = useState(false);
-  return confirm ? (
-    <div className="flex flex-col gap-2 rounded-xl border border-warn/40 p-3">
-      <p className="text-sm">
-        ¿Seguro? Se borrará la meta.{goal.kind === "free" ? "" : " Tus entrenos, comidas y medidas no cambian."}
+    <section aria-labelledby="sin-metas" className={panelClass}>
+      <h2 id="sin-metas" className="text-lg font-semibold">
+        Aún no tienes metas en {year}
+      </h2>
+      <p className="mt-1 text-[15px] text-muted-foreground">
+        Empieza con un ejemplo o crea la tuya con «Nueva meta». Pulso calcula el progreso con lo que ya registras.
       </p>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className={ghostBtn} onClick={() => setConfirm(false)}>
-          Cancelar
-        </button>
-        <button
-          type="button"
-          className={dangerBtn}
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await deleteGoal(goal.id);
-              if (!r.ok) return setError(r.error);
-              onDone("Meta borrada.");
-            })
-          }
-        >
-          Borrar meta
-        </button>
+      <ul className="mt-3 flex flex-col gap-2">
+        {EXAMPLES.map((e) => (
+          <li key={e.id}>
+            <button
+              type="button"
+              disabled={pending}
+              className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-line px-3 py-2 text-left hover:bg-surface-2 disabled:opacity-60"
+              onClick={() => {
+                setError(undefined);
+                setBusy(e.id);
+                start(async () => {
+                  const r = await createExampleGoal({ example: e.id, year });
+                  setBusy(undefined);
+                  if (!r.ok) return setError(r.error);
+                  onNotice(`Meta creada: ${e.title}.`);
+                });
+              }}
+            >
+              <GoalIcon kind={e.kind} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-semibold">{e.title}</span>
+                <span className="text-sm text-muted-foreground">{e.sub}</span>
+              </span>
+              <span className="shrink-0 font-semibold text-food">{busy === e.id ? "Creando…" : "+ Crear"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3">
+        <FormMessage message={error} />
       </div>
-    </div>
-  ) : (
-    <button type="button" className={cn(ghostBtn, "text-warn")} onClick={() => setConfirm(true)}>
-      Borrar meta
-    </button>
-  );
-}
-
-function EditGoal({ goal, onDone }: { goal: Goal; onDone: (msg: string) => void }) {
-  const [target, setTarget] = useState(numText(goal.target));
-  const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="font-semibold">{goalTitle(goal)}</p>
-      <NumField label={`Nuevo objetivo (${goalUnit(goal)})`} value={target} onChange={setTarget} integer={goal.kind === "frequency"} />
-      <FormMessage message={error} />
-      <button
-        type="button"
-        className={primaryBtn}
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await updateGoalTarget({ id: goal.id, target: parseDecimal(target) });
-            if (!r.ok) return setError(r.error);
-            onDone("Meta actualizada.");
-          })
-        }
-      >
-        Guardar
-      </button>
-      <DeleteGoal goal={goal} pending={pending} start={start} onDone={onDone} setError={setError} />
-    </div>
-  );
-}
-
-function EditFreeGoal({ goal, onDone }: { goal: Goal; onDone: (msg: string) => void }) {
-  const [title, setTitle] = useState(goal.title ?? "");
-  const [deadline, setDeadline] = useState(goal.deadline ?? "");
-  const initialSteps = freeSteps(goal);
-  const [withSteps, setWithSteps] = useState(initialSteps > 0);
-  const [steps, setSteps] = useState(initialSteps ? String(initialSteps) : "");
-  const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
-  const deadlineId = useId();
-  return (
-    <div className="flex flex-col gap-3">
-      <TextField label="Tu meta" value={title} onChange={setTitle} maxLength={120} />
-      <div className={labelClass}>
-        <label htmlFor={deadlineId}>Fecha límite (opcional)</label>
-        <input
-          id={deadlineId}
-          type="date"
-          className={inputClass}
-          value={deadline}
-          min={`${goal.year}-01-01`}
-          max={`${goal.year}-12-31`}
-          onChange={(e) => setDeadline(e.target.value)}
-        />
-      </div>
-      <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
-        <input type="checkbox" className="size-5 accent-[var(--caution)]" checked={withSteps} onChange={(e) => setWithSteps(e.target.checked)} />
-        Seguir el progreso por pasos
-      </label>
-      {withSteps ? <NumField label="Número de pasos" value={steps} onChange={setSteps} integer /> : null}
-      <FormMessage message={error} />
-      <button
-        type="button"
-        className={primaryBtn}
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await updateFreeGoal({ id: goal.id, title, deadline: deadline || null, steps: withSteps ? parseDecimal(steps) : 0 });
-            if (!r.ok) return setError(r.error);
-            onDone("Meta actualizada.");
-          })
-        }
-      >
-        Guardar
-      </button>
-      <DeleteGoal goal={goal} pending={pending} start={start} onDone={onDone} setError={setError} />
-    </div>
+    </section>
   );
 }

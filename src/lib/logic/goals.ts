@@ -10,7 +10,7 @@
  */
 import { sportOf, type SportId } from "./activity";
 import { dailyWeights, measureValue, movingAverage7, type BodyEntry } from "./body";
-import { addDays, daysBetween, formatKeyMonth, formatKeyShort, startOfMonthKey, startOfWeekKey } from "./dates";
+import { addDays, daysBetween, formatKeyMonth, formatKeyShort, isoToMadrid, startOfMonthKey, startOfWeekKey } from "./dates";
 import { periodSummary, type DayData, type Goals, type MealPlan } from "./nutrition";
 import { estimatedOneRepMax, formatFixed } from "./training";
 
@@ -192,9 +192,17 @@ export function yearDataEnd(year: number): string {
   return addDays(last, 7);
 }
 
+/** Día de Madrid de un momento (timestamptz); si ya es un día "yyyy-MM-dd", se deja igual. */
+export function madridDay(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : isoToMadrid(d).date;
+}
+
 /** Primer día que cuenta para la meta: el 1 de enero o el día en que se creó. */
 export function goalStartDay(g: Pick<Goal, "year" | "createdAt">): string {
-  const created = g.createdAt.slice(0, 10);
+  // Día de Madrid (no UTC): una meta creada a las 00:30 cuenta desde ese día, no desde el anterior.
+  const created = madridDay(g.createdAt);
   return created > yearStart(g.year) ? created : yearStart(g.year);
 }
 
@@ -574,4 +582,313 @@ export function progressLine(g: Goal, p: GoalProgress): string {
   }
   if (g.kind === "nutrition") return `${dec(p.current)} % de ${dec(g.target)} %`;
   return `${dec(p.current)} de ${dec(g.target)} ${p.unit}`;
+}
+
+// ─────────────────────────────────────────────
+// Pantalla de Metas (tanda 7): lista compacta, detalle y Hoy
+// ─────────────────────────────────────────────
+
+/** Verbo corto de cada deporte para los nombres cortos («Correr 100 km»). */
+const SPORT_VERB: Record<SportId, string> = {
+  run: "Correr",
+  row: "Remar",
+  bike: "Ir en bici",
+  walk: "Caminar",
+  sail: "Navegar",
+  padel: "Jugar al pádel",
+  swim: "Nadar",
+  other: "Hacer actividad",
+};
+
+const SHORT_PERIOD: Record<GoalPeriod, string> = { week: " por semana", month: " al mes", year: "" };
+const MEASURE_OF: Record<BodyMeasure, string> = { weight: "", waist: " de cintura", sum: " de pliegues" };
+
+/**
+ * Nombre corto para la lista: «Correr 100 km», «Bajar 2 kg», «Press banca 80 kg»,
+ * «Entrenar 3 veces por semana» o el texto de la meta libre. El año ya se ve en la cabecera,
+ * así que las metas del año no lo repiten.
+ */
+export function goalShortTitle(
+  g: Pick<Goal, "kind" | "period" | "target" | "scope" | "sport" | "exerciseName" | "method" | "measure"> &
+    Partial<Pick<Goal, "baseline" | "title">>,
+): string {
+  switch (g.kind) {
+    case "frequency": {
+      const who = g.scope === "gym" ? "Ir al gimnasio" : g.scope === "sport" ? SPORT_VERB[g.sport ?? "other"] : "Entrenar";
+      return `${who} ${dec(g.target)} ${g.target === 1 ? "vez" : "veces"}${SHORT_PERIOD[g.period]}`;
+    }
+    case "distance":
+      return `${SPORT_VERB[g.sport ?? "other"]} ${dec(g.target)} km${SHORT_PERIOD[g.period]}`;
+    case "strength":
+      return `${g.exerciseName ?? "Ejercicio"} ${dec(g.target)} kg${g.method === "e1rm" ? " (1RM)" : ""}`;
+    case "body": {
+      const measure = g.measure ?? "weight";
+      const unit = MEASURE_LABEL[measure].unit;
+      const diff = g.baseline == null ? 0 : Math.round(Math.abs(g.target - g.baseline) * 10) / 10;
+      if (diff > 0) return `${g.target < g.baseline! ? "Bajar" : "Subir"} ${dec(diff)} ${unit}${MEASURE_OF[measure]}`;
+      return `Llegar a ${dec(g.target)} ${unit}${MEASURE_OF[measure]}`;
+    }
+    case "free":
+      return g.title?.trim() || "Meta libre";
+    default:
+      return `Plan cumplido el ${dec(g.target)} % de ${g.period === "month" ? "los meses" : "las semanas"}`;
+  }
+}
+
+/**
+ * Valor actual sobre el objetivo, a la derecha de la fila: «62 / 100 km», «2 / 3» (constancia:
+ * el periodo en curso), «0,6 / 2 kg» (bajar o subir: lo conseguido desde el valor de partida),
+ * «2 / 4 pasos». Sin datos: «— / 100 km». Meta libre sin pasos: cadena vacía.
+ */
+export function goalValueText(g: Goal, p: GoalProgress): string {
+  const slash = (cur: number | null, target: number, unit: string) => `${cur == null ? "—" : dec(cur)} / ${dec(target)}${unit ? ` ${unit}` : ""}`;
+  switch (g.kind) {
+    case "free": {
+      const steps = freeSteps(g);
+      return steps ? `${Math.min(steps, g.stepsDone ?? 0)} / ${steps} pasos` : "";
+    }
+    case "nutrition":
+      return slash(p.current, g.target, "%");
+    case "frequency":
+    case "distance": {
+      const unit = g.kind === "distance" ? "km" : "";
+      if (g.period === "year") return slash(p.current, g.target, unit);
+      return slash(p.periods?.current?.value ?? 0, g.target, unit);
+    }
+    case "strength":
+      return slash(p.current, g.target, "kg");
+    case "body": {
+      const unit = p.unit;
+      const base = g.baseline;
+      if (base == null || base === g.target) return `${p.current == null ? "—" : dec(p.current)} → ${dec(g.target)} ${unit}`;
+      const goalDiff = Math.round(Math.abs(g.target - base) * 10) / 10;
+      if (p.current == null) return slash(null, goalDiff, unit);
+      const moved = g.target < base ? base - p.current : p.current - base;
+      return slash(Math.max(0, Math.round(moved * 10) / 10), goalDiff, unit);
+    }
+  }
+}
+
+export type GoalStatus = "done" | "onTrack" | "behind" | "pending";
+
+/** Estado para el color de la barra: verde cumplida o a buen ritmo, naranja por detrás, gris si no se sabe. */
+export function goalStatus(p: Pick<GoalProgress, "done" | "onTrack">): GoalStatus {
+  if (p.done) return "done";
+  if (p.onTrack == null) return "pending";
+  return p.onTrack ? "onTrack" : "behind";
+}
+
+export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
+  done: "Cumplida",
+  onTrack: "A buen ritmo",
+  behind: "Por detrás",
+  pending: "En curso",
+};
+
+export type GoalsSummary = { total: number; done: number; onTrack: number; behind: number; fraction: number };
+
+/** Resumen del año: cumplidas, a buen ritmo (sin contar las cumplidas) y progreso medio (0–1). */
+export function goalsSummary(items: readonly { progress: Pick<GoalProgress, "done" | "onTrack" | "fraction"> }[]): GoalsSummary {
+  let done = 0;
+  let onTrack = 0;
+  let behind = 0;
+  let sum = 0;
+  for (const { progress: p } of items) {
+    const st = goalStatus(p);
+    if (st === "done") done++;
+    else if (st === "onTrack") onTrack++;
+    else if (st === "behind") behind++;
+    sum += p.done ? 1 : clamp01(p.fraction);
+  }
+  return { total: items.length, done, onTrack, behind, fraction: items.length ? sum / items.length : 0 };
+}
+
+/** «3 de 8 metas cumplidas · 2 van a buen ritmo». */
+export function goalsSummaryText(s: GoalsSummary): string {
+  const head = `${s.done} de ${s.total} ${s.total === 1 ? "meta cumplida" : "metas cumplidas"}`;
+  if (!s.onTrack) return head;
+  return `${head} · ${s.onTrack} ${s.onTrack === 1 ? "va" : "van"} a buen ritmo`;
+}
+
+/** Las `n` metas sin cumplir más cerca de conseguirse (mayor fracción), para Hoy. */
+export function closestGoals<T extends { progress: Pick<GoalProgress, "done" | "fraction"> }>(items: readonly T[], n = 3): T[] {
+  return items
+    .map((it, i) => ({ it, i }))
+    .filter(({ it }) => !it.progress.done)
+    .sort((a, b) => b.it.progress.fraction - a.it.progress.fraction || a.i - b.i)
+    .slice(0, n)
+    .map(({ it }) => it);
+}
+
+/** Días que quedan del año de la meta contando hoy (0 si ya terminó). */
+function daysLeftInYear(g: Pick<Goal, "year">, today: string): number {
+  const end = yearEnd(g.year);
+  if (today >= end) return 0;
+  const from = today < yearStart(g.year) ? yearStart(g.year) : today;
+  return daysBetween(from, end).length;
+}
+
+const roughly = (v: number) => (v < 1 ? formatFixed(Math.max(0.1, Math.round(v * 10) / 10), 1) : n(Math.round(v)));
+const roughlyDec = (v: number) => formatFixed(Math.max(0.1, Math.round(v * 10) / 10), Math.round(v * 10) % 10 === 0 ? 0 : 1);
+const faltan = (v: number, one: string, many: string) => `${v === 1 ? "Te falta" : "Te faltan"} ${dec(v)} ${v === 1 ? one : many}`;
+
+/**
+ * Ritmo necesario en lenguaje sencillo (detalle de la meta). null si ya está cumplida, el año
+ * terminó o no aplica.
+ * - Acumuladas del año: lo que falta repartido en las semanas que quedan («Te faltan 38 km:
+ *   unos 3 km por semana»). Constancia: sesiones por semana, o al mes si sale menos de 1 por semana.
+ *   En la última semana del año, solo lo que falta.
+ * - Semanales o mensuales: lo que falta en el periodo en curso («Esta semana te faltan 2 sesiones»).
+ * - Fuerza: lo que falta y, si quedan más de 31 días, cuánto al mes.
+ * - Cuerpo: lo que falta y, si quedan más de 14 días, cuánto por semana (en peso, solo si sale
+ *   1 kg por semana o menos: no se propone un ritmo mayor).
+ * - Meta libre con pasos: los pasos que faltan (y la fecha límite si no ha pasado).
+ */
+export function requiredPace(g: Goal, p: GoalProgress, today: string): string | null {
+  if (p.done) return null;
+  const left = daysLeftInYear(g, today);
+  if (!left) return null;
+
+  if (g.kind === "free") {
+    const steps = freeSteps(g);
+    if (!steps) return null;
+    const rest = steps - Math.min(steps, g.stepsDone ?? 0);
+    if (rest <= 0) return null;
+    const by = g.deadline && g.deadline >= today ? ` antes del ${formatKeyShort(g.deadline)}` : "";
+    return `${faltan(rest, "paso", "pasos")}${by}.`;
+  }
+  if (g.kind === "nutrition") return null;
+
+  if ((g.kind === "frequency" || g.kind === "distance") && g.period !== "year") {
+    const cur = p.periods?.current;
+    if (!cur) return null;
+    const when = g.period === "month" ? "Este mes" : "Esta semana";
+    const rest = Math.max(0, Math.round((g.target - (cur.value ?? 0)) * 10) / 10);
+    if (rest <= 0) return `${when} ya la tienes cumplida.`;
+    const what = g.kind === "distance" ? `${dec(rest)} km` : `${dec(rest)} ${rest === 1 ? "sesión" : "sesiones"}`;
+    return `${when} te ${rest === 1 ? "falta" : "faltan"} ${what}.`;
+  }
+
+  if (g.kind === "frequency" || g.kind === "distance") {
+    const rest = p.remaining ?? 0;
+    if (rest <= 0) return null;
+    const head = g.kind === "distance" ? `Te faltan ${dec(rest)} km` : faltan(rest, "sesión", "sesiones");
+    if (left <= 7) return `${head} antes de fin de año.`;
+    const perWeek = rest / (left / 7);
+    if (g.kind === "distance") return `${head}: unos ${roughly(perWeek)} km por semana.`;
+    if (perWeek >= 1) return `${head}: unas ${n(Math.round(perWeek))} por semana.`;
+    return `${head}: unas ${n(Math.max(1, Math.round(rest / (left / 30.4))))} al mes.`;
+  }
+
+  if (p.current == null) {
+    if (g.kind === "strength") return `Registra una serie de ${g.exerciseName ?? "este ejercicio"} para ver cuánto te falta.`;
+    const m = g.measure ?? "weight";
+    return `Registra tu ${m === "weight" ? "peso" : m === "waist" ? "cintura" : "medida de pliegues"} en Cuerpo para ver cuánto te falta.`;
+  }
+  const rest = p.remaining ?? 0;
+  if (rest <= 0) return null;
+  const head = `Te faltan ${dec(rest)} ${p.unit}`;
+  if (g.kind === "strength") {
+    if (left <= 31) return `${head}.`;
+    return `${head}: unos ${roughlyDec(rest / (left / 30.4))} kg al mes.`;
+  }
+  if (left <= 14) return `${head}.`;
+  const perWeek = rest / (left / 7);
+  if ((g.measure ?? "weight") === "weight" && perWeek > 1) return `${head}.`;
+  return `${head}: unos ${roughlyDec(perWeek)} ${p.unit} por semana.`;
+}
+
+export type GoalSeriesPoint = { key: string; label: string; title: string; value: number | null };
+
+/** Serie para el gráfico del detalle de una meta. */
+export type GoalSeries = {
+  type: "line" | "bar";
+  name: string;
+  unit: string;
+  decimals: number;
+  /** Línea discontinua del objetivo (null si no aplica). */
+  goal: number | null;
+  points: GoalSeriesPoint[];
+  /** Acumuladas del año: dónde habría que estar cada semana para llegar a fin de año. */
+  expected: (number | null)[] | null;
+};
+
+/** Máximo de puntos diarios antes de agrupar por semanas (cuerpo y fuerza). */
+const MAX_DAILY_POINTS = 40;
+
+function weekly(points: { date: string; value: number }[], pick: "last" | "max"): GoalSeriesPoint[] {
+  if (points.length <= MAX_DAILY_POINTS) {
+    return points.map((x) => ({ key: x.date, label: formatKeyShort(x.date), title: formatKeyShort(x.date), value: x.value }));
+  }
+  const byWeek = new Map<string, number>();
+  for (const x of points) {
+    const w = startOfWeekKey(x.date);
+    const prev = byWeek.get(w);
+    byWeek.set(w, pick === "max" && prev != null ? Math.max(prev, x.value) : x.value);
+  }
+  return [...byWeek].map(([w, value]) => ({ key: w, label: formatKeyShort(w), title: `Semana del ${formatKeyShort(w)}`, value }));
+}
+
+/**
+ * Evolución de una meta hasta hoy, para el gráfico del detalle. null en metas libres.
+ * - Acumuladas del año (constancia o distancia): total acumulado al final de cada semana desde que
+ *   cuenta la meta, con la línea del ritmo necesario (objetivo × parte del año transcurrida).
+ * - Semanales o mensuales: el valor de cada periodo (barras, hasta las 26 últimas semanas),
+ *   con el objetivo como línea. Nutrición: % de comidas cumplidas por periodo frente al objetivo de adherencia.
+ * - Fuerza: la mejor marca de cada sesión del año (por semanas si hay más de 40).
+ * - Cuerpo: la serie de la medida en el año (peso: media de 7 días; por semanas si hay más de 40).
+ */
+export function goalSeries(g: Goal, d: GoalData, today: string): GoalSeries | null {
+  if (g.kind === "free") return null;
+  const start = goalStartDay(g);
+  const end = yearEnd(g.year);
+  const last = today < end ? today : addDays(end, -1);
+  const unit = goalUnit(g);
+
+  if (g.period !== "year") {
+    const list = goalProgress(g, d, today).periods?.list ?? [];
+    const shown = g.period === "week" ? list.slice(-26) : list;
+    return {
+      type: "bar",
+      name: g.kind === "nutrition" ? "Comidas cumplidas" : g.period === "month" ? "Este mes" : "Esta semana",
+      unit,
+      decimals: g.kind === "distance" ? 1 : 0,
+      goal: g.kind === "nutrition" ? (d.nutrition?.adherenceTarget ?? null) : g.target,
+      points: shown.map((x) => ({
+        key: x.key,
+        label: g.period === "month" ? formatKeyMonth(x.from).slice(0, 3) : formatKeyShort(x.from),
+        title: x.label,
+        value: x.value,
+      })),
+      expected: null,
+    };
+  }
+
+  if (g.kind === "frequency" || g.kind === "distance") {
+    const points: GoalSeriesPoint[] = [];
+    const expected: number[] = [];
+    for (let from = startOfWeekKey(start); from <= last; from = addDays(from, 7)) {
+      const to = addDays(from, 7) < end ? addDays(from, 7) : end;
+      const value = g.kind === "distance" ? distanceKm(g, d, start, to) : sessionCount(g, d, start, to);
+      points.push({ key: from, label: formatKeyShort(from), title: `Semana del ${formatKeyShort(from)}`, value });
+      const share = elapsedShare(g, addDays(to, -1));
+      expected.push(Math.round(g.target * share * 10) / 10);
+    }
+    return { type: "line", name: "Acumulado", unit, decimals: g.kind === "distance" ? 1 : 0, goal: g.target, points, expected };
+  }
+
+  if (g.kind === "strength") {
+    const days = [...new Set(d.sets.map((s) => s.day))].filter((day) => day >= yearStart(g.year) && day <= last).sort();
+    const raw = days
+      .map((day) => ({ date: day, value: strengthBest(g, d.sets, day, addDays(day, 1)) }))
+      .filter((x): x is { date: string; value: number } => x.value != null);
+    return { type: "line", name: "Mejor marca", unit, decimals: 1, goal: g.target, points: weekly(raw, "max"), expected: null };
+  }
+
+  const measure = g.measure ?? "weight";
+  if (g.kind === "body") {
+    const raw = bodySeries(measure, d.body).filter((x) => x.date >= yearStart(g.year) && x.date <= last);
+    return { type: "line", name: MEASURE_LABEL[measure].label, unit, decimals: 1, goal: g.target, points: weekly(raw, "last"), expected: null };
+  }
+  return null;
 }

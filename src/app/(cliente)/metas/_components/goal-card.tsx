@@ -1,5 +1,5 @@
 import { formatKeyShort } from "@/lib/logic/dates";
-import { goalTitle, GOAL_KIND_LABEL, progressLine, type Goal, type GoalKind, type GoalProgress } from "@/lib/logic/goals";
+import { goalTitle, GOAL_KIND_LABEL, madridDay, progressLine, type Goal, type GoalKind, type GoalProgress } from "@/lib/logic/goals";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 
@@ -95,7 +95,7 @@ export function GoalCard({
           <p className="mt-1.5 text-sm text-muted-foreground">{pace}</p>
           {p.periods && p.periods.list.length ? <PeriodStrip progress={p} color={color} period={goal.period} /> : null}
           {goal.achievedAt ? (
-            <p className="mt-1.5 text-sm font-semibold text-food">Cumplida el {formatKeyShort(goal.achievedAt.slice(0, 10))}</p>
+            <p className="mt-1.5 text-sm font-semibold text-food">Cumplida el {formatKeyShort(madridDay(goal.achievedAt))}</p>
           ) : null}
         </>
       )}

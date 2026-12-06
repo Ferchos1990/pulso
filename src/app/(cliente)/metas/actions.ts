@@ -75,6 +75,29 @@ export async function createGoal(input: unknown): Promise<ActionResult<{ id: str
   return done({ id: data.id });
 }
 
+/** Ejemplos que se crean con un toque desde la pantalla vacía de Metas. */
+const EXAMPLE_GOALS = {
+  lose2kg: { kind: "body", target: null, change: -2, measure: "weight" },
+  run100: { kind: "distance", period: "year", target: 100, sport: "run" },
+  train3: { kind: "frequency", period: "week", target: 3, scope: "all", sport: null },
+} as const;
+
+const exampleSchema = z.object({
+  example: z.enum(["lose2kg", "run100", "train3"], { error: "Ejemplo no válido." }),
+  year: z.number().int().min(2020).max(2100),
+});
+
+/**
+ * Crea una meta de ejemplo («Bajar 2 kg», «Correr 100 km este año», «Entrenar 3 veces por
+ * semana») con la misma validación y lógica que «Nueva meta». «Bajar 2 kg» necesita un peso
+ * registrado: si no lo hay, devuelve el mismo error que el formulario.
+ */
+export async function createExampleGoal(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = exampleSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  return createGoal({ ...EXAMPLE_GOALS[parsed.data.example], year: parsed.data.year });
+}
+
 /** Cambia el valor objetivo (solo metas de este año o del siguiente). */
 export async function updateGoalTarget(input: unknown): Promise<ActionResult> {
   const parsed = updateGoalSchema.safeParse(input);
