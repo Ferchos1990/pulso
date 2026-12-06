@@ -37,7 +37,14 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] La tarjeta **Metas** muestra las metas activas con su barra; «Crear metas» o «Ver todas» lleva a Metas. En enero, si tuve metas el año anterior, invita a revisarlas.
 
 ### Metas
-- [ ] Metas es una **pestaña propia** (icono de diana). Arriba, el selector de año; «Nueva meta» bien visible; al final, «Revisión anual» y los «Avisos».
+- [ ] **Diseño nuevo (tanda 7):** arriba, el año con flechas ‹ › y una línea «X de N metas cumplidas · M van a buen ritmo» con una barra. Debajo, «En curso» (una fila por meta: icono del color de su sección, nombre corto como «Correr 100 km», barra y «62 / 100 km» a la derecha; barra verde a buen ritmo, naranja si voy por detrás) y «Cumplidas» plegable, con ✓.
+- [ ] Todas las metas caben en una o dos pantallas del iPhone, en modo claro y oscuro.
+- [ ] Al tocar una fila se abre el detalle: gráfico de evolución, «Te faltan 38 km: unos 3 km por semana», historial y botones Cambiar, Borrar y, en las libres, «+ 1 paso» y «Marcar como cumplida».
+- [ ] «+ Nueva meta» está siempre visible abajo, encima de la barra de pestañas.
+- [ ] Sin metas: mensaje corto y tres ejemplos que se crean con un toque («Bajar 2 kg», «Correr 100 km este año», «Entrenar 3 veces por semana»). «Bajar 2 kg» sin ningún peso registrado avisa de que hace falta un peso.
+- [ ] En Hoy, la tarjeta de Metas usa las mismas filas con las 3 metas más cerca de cumplirse; al tocar una se abre su detalle en Metas.
+- [ ] «Revisión anual» y «Avisos al cumplir una meta» siguen al final (los avisos, plegados).
+- [ ] Metas es una **pestaña propia** (icono de diana).
 - [ ] «Nueva meta» primero pregunta el **tipo** con ejemplos (Cuerpo, Distancia, Fuerza, Constancia, Meta libre) y luego los detalles; «‹ Cambiar tipo» vuelve atrás. Ya no se ofrece «Nutrición».
 - [ ] Creo una meta de cada tipo: constancia (gimnasio 3 por semana), distancia (correr 100 km en el año), fuerza (press banca 80 kg, por peso máximo o 1RM estimado) y cuerpo.
 - [ ] **«Bajar 2 kg»:** en Cuerpo › Peso escribo «bajar 2 kg»: veo mi peso actual (media de 7 días) y «Objetivo: X kg» antes de guardar; la meta sale como «Peso: bajar 2 kg, hasta X kg». También funciona «subir 1 kg» o escribir el peso directamente («75»). Sin ningún peso registrado, me pide escribir el peso al que quiero llegar.
@@ -107,6 +114,16 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] **Repetir lo de ayer:** si ayer anoté algo en una toma, el botón «↻ Repetir lo de ayer» lo copia a hoy.
 - [ ] **Escáner:** en «Añadir a…» toco «Escanear código de barras», Safari pide permiso de cámara, apunto a un envase: aparece el producto con sus valores por 100 g para revisarlos; lo guardo y añado la cantidad. Si vuelvo a escanear el mismo código, va directo a la cantidad.
 - [ ] Un código que no existe dice que no lo encuentra y deja crearlo a mano; también puedo escribir el código a mano.
+- [ ] **Meal prep (tanda 7):** el botón «Meal prep» de la cabecera de Comida abre la semana (lunes a domingo × desayuno, comida, cena) con flechas para cambiar de semana.
+- [ ] Creo un **lote** («Pollo con arroz»: pechuga 600 g, arroz 800 g, 4 raciones): veo las kcal y macros **por ración**. Lo edito, lo duplico y lo borro (al borrarlo, lo ya planificado se conserva).
+- [ ] Toco una toma: elijo «Ración de un lote» (½, 1, 1½ o 2 raciones) o «Comida suelta» (alimentos con gramos). Arriba veo **cuántas raciones quedan** de cada lote (en rojo «faltan N» si planifico más de las que tengo).
+- [ ] Cada día muestra las kcal planificadas frente al objetivo, el **rango aceptable** («aceptable 1600–2200 kcal») y si queda dentro, por debajo o por encima, con las barras de macros.
+- [ ] «Copiar semana anterior» rellena las tomas vacías con lo de la semana pasada; «Vaciar semana» lo quita todo menos lo que ya marqué.
+- [ ] En Comida, la toma con meal prep muestra lo planificado y **«Cumplí el meal prep»**: un toque anota sus alimentos y sale «✓ Meal prep seguido». «Ajustar la cantidad antes de anotar» deja cambiar los gramos (o × ½, × ¾, × 1,5).
+- [ ] **«Comí otra cosa»** abre «Añadir a…» y la toma queda como «Comiste otra cosa». «Deshacer» quita la marca (lo anotado no se borra).
+- [ ] El veredicto de la toma y del día sigue calculándose con lo anotado.
+- [ ] En el resumen **semanal** de Comida y en Hoy: «Meal prep seguido: X de Y comidas planificadas» (cuentan los días pasados y lo que ya marqué hoy).
+- [ ] Si mi profesional me propone el meal prep, lo veo marcado «Propuesto por …».
 - [ ] **Informes**: cumplimiento, días en objetivo, calorías, macros, balance, **«Comida, ejercicio y peso»** (frases, consumidas y quemadas, peso y balance acumulado) y Excel (con la hoja «Con ejercicio y peso»).
 
 ### Cuerpo
@@ -166,6 +183,7 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] La ficha abre en **Resumen**: el mismo resumen semanal que ve el cliente, en tercera persona, solo con los bloques que comparte (y dice cuáles no se incluyen). El cliente ve ese acceso en *Accesos a mis datos*.
 - [ ] **Entrenamiento:** veo sus entrenos; creo y asigno una rutina (si me lo permite).
 - [ ] **Nutrición:** veo comidas y cumplimiento; cambio objetivos, **tipo de objetivo** y plan con **opciones** (si me lo permite); el cliente ve los botones de esas opciones en Comida.
+- [ ] **Meal prep** (Nutrición › «Meal prep de la semana»): con permiso de asignar nutrición creo un lote y planifico tomas; el cliente las ve «Propuesto por …». No puedo cambiar ni quitar una toma que el cliente ya marcó, ni cambiar sus lotes («Duplicar para editar»). Con solo «ver nutrición» lo veo pero no lo cambio; con solo «asignar» no veo si lo siguió.
 - [ ] **Cuerpo:** veo su evolución y registro una **medición en consulta** con pliegues.
 - [ ] **Actividad:** veo sus salidas con mapa.
 - [ ] **Notas privadas:** escribo una; el cliente no la ve.

@@ -1,6 +1,6 @@
 # 05 · Lógica de negocio
 
-> Actualizado el 06-12-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (332 en total). Las añadidas o cambiadas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tandas 4, 5 y 6) están marcadas con su tanda.
+> Actualizado el 06-12-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (367 en total). Las añadidas o cambiadas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tandas 4 a 7) están marcadas con su tanda.
 
 Las reglas de origen están en `legacy/pulso-v1.html` y Fernando las ha validado usándolas. Si una regla parece mejorable, propónla antes de cambiarla y actualiza este documento.
 
@@ -114,6 +114,17 @@ Es una **guía para compensar**; el cumplimiento del día y de cada toma se sigu
 5. **Reparto entre tomas:** lo que queda hoy (objetivo ajustado − kcal ya comidas) se reparte entre las tomas sin alimentos ni marca en la misma proporción que sus objetivos (plan o 20/40/40). Solo kcal.
 6. Se muestra en Comida (junto al total del día, en cada toma que falta y explicado en «Ver plan») y en Hoy, junto al objetivo fijo.
 
+## Meal prep semanal (tanda 7, `meal-prep.ts`)
+- **Lote:** nombre, ingredientes de la base de alimentos con sus gramos (del lote entero, máx. 30) y raciones (1–50). Por ración = total del lote ÷ raciones (`perServing`). Se edita, duplica («… (copia)») y borra; al borrarlo, lo ya planificado se conserva con sus alimentos.
+- **Plan de la semana** (lunes a domingo × desayuno, comida, cena): en cada toma, una cosa: raciones de un lote (½, 1, 1½, 2; los gramos de cada ingrediente = gramos del lote × raciones ÷ raciones del lote, `batchPortion`) o una comida suelta (alimentos con gramos).
+- **Raciones que quedan** (`remainingServings`) = raciones del lote − raciones asignadas en **todas** las semanas. Si es negativo se avisa («faltan N»), no se bloquea.
+- **Cada día:** kcal y macros planificadas frente al objetivo diario y su **rango aceptable** del tipo de objetivo (`kcalBand` del día, `plannedDay`): dentro, por debajo o por encima.
+- **Copiar semana anterior** (`copyWeek`): las tomas de la semana anterior, 7 días después, solo donde esta semana no hay nada. **Vaciar semana:** quita lo no respondido.
+- **Editar un lote** actualiza las tomas de hoy en adelante que lo usan y no se han respondido.
+- **En Comida:** «Cumplí el meal prep» anota los alimentos de esa toma como registros normales (con la cantidad ajustable antes: gramos de cada alimento, en proporción, `withGrams`) y la marca **seguida**; «Comí otra cosa» abre el añadido manual y la marca **no seguida**. «Deshacer» quita la marca, no lo anotado. El cumplimiento de la toma y del día se calcula **igual que siempre**, con lo anotado (el meal prep no cuenta como marca manual).
+- **«Meal prep seguido: X de Y comidas planificadas»** (`prepAdherence`), en el resumen semanal de Comida y en Hoy: Y = tomas planificadas de días ya pasados + las de hoy ya respondidas (las de hoy sin responder y las futuras no cuentan; una toma pasada sin responder cuenta como no seguida); X = las seguidas.
+- **Profesional** con permiso de asignar nutrición: crea lotes y planifica tomas, que el cliente ve como «Propuesto por …». No puede cambiar ni quitar lo que el cliente ya respondió, ni sus lotes. Solo ve si se siguió con el permiso de ver nutrición. Si el cliente cambia una toma propuesta, pasa a ser suya y se borra su respuesta.
+
 ## Metas anuales (tanda 6, `goals.ts`)
 Cada meta pertenece a un **año** y tiene tipo, valor objetivo y periodo. El progreso se calcula siempre con los datos existentes (nada se guarda):
 
@@ -135,6 +146,11 @@ Cada meta pertenece a un **año** y tiene tipo, valor objetivo y periodo. El pro
 - **Celebración y aviso** (`celebratableKeys`): al guardar un entreno, una actividad, una medida o una comida se comprueban las metas de ese tipo. Se celebran solo la meta del año (si aún no lo estaba), el periodo en curso y, en nutrición, el último periodo cerrado; nunca de golpe periodos antiguos. Cada una se apunta una sola vez (`goal_events`), se celebra en la app al cambiar de pantalla y, si el usuario activó los avisos, llega una notificación con texto genérico («Has cumplido tu meta de esta semana»), sin valores de salud.
 - **Revisión anual:** resumen de un año (cumplidas, hasta dónde se llegó) y copiar las elegidas al año siguiente con el valor ajustado (la de fuerza o cuerpo toma un nuevo valor de partida). Las de años pasados quedan archivadas (solo lectura). En enero, Hoy y Metas invitan a revisar el año anterior.
 - **Profesional:** ve las metas de entrenamiento (constancia, distancia, fuerza) con permiso de entrenamiento y las de nutrición y cuerpo con permiso de nutrición; el progreso solo usa los bloques que el cliente comparte. **Las metas libres no las ve nunca** (texto libre que puede decir cualquier cosa). Revisión anual de una meta libre: se copia con el mismo texto y pasos (a cero) y la fecha límite al mismo día del año siguiente.
+
+- **Diseño de la pantalla (tanda 7):** cabecera con el año (‹ ›) y `goalsSummaryText` («3 de 8 metas cumplidas · 2 van a buen ritmo»; la segunda parte solo si no es 0) con una barra global = media de las fracciones (cumplida = 1). Una fila por meta con `goalShortTitle` («Correr 100 km», «Entrenar 3 veces por semana», «Press banca 80 kg», «Bajar 2 kg»; las anuales sin «en el año» porque el año ya está arriba) y `goalValueText` («62 / 100 km»; cuerpo con partida: lo bajado o subido sobre el cambio previsto, «0,6 / 2 kg»; sin datos «— / X»). Estado (`goalStatus`): cumplida (✓), a buen ritmo (verde), por detrás (naranja) o sin saber (gris). Agrupadas en «En curso» y «Cumplidas» (plegable).
+- **Detalle:** `requiredPace`: lo que falta repartido entre las semanas que quedan («Te faltan 38 km: unos 3 km por semana»; constancia en sesiones por semana o, si sale menos de 1, al mes; fuerza por mes si quedan más de 31 días; cuerpo por semana si quedan más de 14, y en peso nunca más de 1 kg por semana); semanales o mensuales, lo que falta en el periodo en curso. Gráfico de evolución (`goalSeries`): acumulado por semana con la línea del ritmo necesario (anuales), barras por periodo (semanales o mensuales, últimas 26), mejor marca por sesión (fuerza) o la medida (cuerpo; peso con media de 7 días).
+- **Hoy:** las 3 metas no cumplidas más cerca de cumplirse (`closestGoals`, mayor fracción).
+- **Ejemplos con un toque** (pantalla vacía): «Bajar 2 kg» (cuerpo, necesita un peso registrado), «Correr 100 km este año» y «Entrenar 3 veces por semana», con las mismas reglas que el formulario.
 
 ## Cuerpo
 - Recordatorios independientes para peso y medidas: semanal (toca si el último registro es anterior al lunes de esta semana) o mensual (anterior al día 1 del mes).
