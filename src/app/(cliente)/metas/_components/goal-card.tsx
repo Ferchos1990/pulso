@@ -10,6 +10,7 @@ export const KIND_COLOR: Record<GoalKind, string> = {
   strength: "var(--gym)",
   body: "var(--body)",
   nutrition: "var(--food)",
+  free: "var(--caution)",
 };
 
 const dec = (v: number) => formatFixed(v, Number.isInteger(v) ? 0 : 1);

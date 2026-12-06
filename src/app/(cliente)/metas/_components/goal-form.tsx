@@ -3,27 +3,50 @@
 import { useId, useState, useTransition } from "react";
 import { FormMessage } from "@/components/form/form-message";
 import { SPORTS, type SportId } from "@/lib/logic/activity";
+import { formatKeyShort } from "@/lib/logic/dates";
 import {
-  GOAL_KIND_HINT,
   GOAL_KIND_LABEL,
-  GOAL_KINDS,
   MEASURE_LABEL,
   METHOD_LABEL,
+  NEW_GOAL_KINDS,
+  parseBodyTarget,
+  resolveBodyTarget,
   type BodyMeasure,
   type FrequencyScope,
-  type GoalKind,
   type GoalPeriod,
   type StrengthMethod,
 } from "@/lib/logic/goals";
-import { parseDecimal } from "@/lib/logic/training";
+import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
-import { NumField } from "../../comida/_components/fields";
+import { NumField, TextField } from "../../comida/_components/fields";
 import { chipClass, inputClass, labelClass, primaryBtn } from "../../comida/_components/ui";
 import { createGoal } from "../actions";
+import { KIND_COLOR } from "./goal-card";
 
 export type ExerciseOption = { id: string; name: string };
+/** Valor actual de cada medida (peso: media de 7 días). */
+export type BodyNow = Record<BodyMeasure, number | null>;
+
+type NewKind = (typeof NEW_GOAL_KINDS)[number];
 
 const on = "border-ink bg-ink text-surface hover:bg-ink";
+
+/** Ejemplos de cada tipo, para elegir sin dudas. */
+const EXAMPLES: Record<NewKind, string[]> = {
+  body: ["Bajar 2 kg", "Subir a 70 kg", "Cintura de 80 cm", "Bajar el sumatorio de pliegues"],
+  distance: ["Correr 100 km este año", "Remar 20 km al mes", "Andar 10 km a la semana"],
+  strength: ["Levantar 80 kg en press banca", "1RM de 120 kg en sentadilla"],
+  frequency: ["Entrenar 3 veces por semana", "12 entrenos al mes", "150 entrenos en el año"],
+  free: ["Correr una maratón", "Aprender a nadar crol", "Hacer el Camino de Santiago"],
+};
+
+const KIND_TEXT: Record<NewKind, string> = {
+  body: "Peso, cintura o pliegues",
+  distance: "Kilómetros en un deporte",
+  strength: "Kilos en un ejercicio",
+  frequency: "Veces que entrenas",
+  free: "Escribe lo que quieras y márcala tú como cumplida",
+};
 
 function Chips<T extends string>({
   label,
@@ -56,49 +79,124 @@ const PERIODS: readonly (readonly [GoalPeriod, string])[] = [
   ["year", "En el año"],
 ];
 
-/** Formulario de una meta nueva. */
-export function GoalForm({ years, exercises, onDone }: { years: number[]; exercises: ExerciseOption[]; onDone: () => void }) {
-  const [kind, setKind] = useState<GoalKind>("frequency");
+const dec = (v: number) => formatFixed(v, Number.isInteger(v) ? 0 : 1);
+
+/** Meta nueva en dos pasos: primero el tipo (con ejemplos), luego los detalles. */
+export function GoalForm({
+  years,
+  exercises,
+  bodyNow,
+  today,
+  onDone,
+}: {
+  years: number[];
+  exercises: ExerciseOption[];
+  bodyNow: BodyNow;
+  today: string;
+  onDone: () => void;
+}) {
+  const [kind, setKind] = useState<NewKind | null>(null);
+
+  if (!kind) {
+    return (
+      <fieldset>
+        <legend className="mb-2 text-[15px] font-semibold">¿Qué tipo de meta?</legend>
+        <div className="flex flex-col gap-2">
+          {NEW_GOAL_KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              className="flex min-h-12 flex-col items-start gap-0.5 rounded-xl border border-line border-l-4 px-3 py-2.5 text-left hover:bg-surface-2"
+              style={{ borderLeftColor: KIND_COLOR[k] }}
+            >
+              <b className="text-base">{GOAL_KIND_LABEL[k]}</b>
+              <span className="text-sm">{KIND_TEXT[k]}</span>
+              <span className="text-sm text-muted-foreground">Ej.: {EXAMPLES[k].join(" · ")}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-lg font-semibold">{GOAL_KIND_LABEL[kind]}</p>
+        <button type="button" onClick={() => setKind(null)} className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">
+          ‹ Cambiar tipo
+        </button>
+      </div>
+      <Details key={kind} kind={kind} years={years} exercises={exercises} bodyNow={bodyNow} today={today} onDone={onDone} />
+    </div>
+  );
+}
+
+function Details({
+  kind,
+  years,
+  exercises,
+  bodyNow,
+  today,
+  onDone,
+}: {
+  kind: NewKind;
+  years: number[];
+  exercises: ExerciseOption[];
+  bodyNow: BodyNow;
+  today: string;
+  onDone: () => void;
+}) {
   const [year, setYear] = useState(years[0]!);
-  const [period, setPeriod] = useState<GoalPeriod>("week");
+  const [period, setPeriod] = useState<GoalPeriod>(kind === "distance" ? "year" : "week");
   const [scope, setScope] = useState<FrequencyScope>("gym");
   const [sport, setSport] = useState<SportId>("run");
   const [exerciseId, setExerciseId] = useState(exercises[0]?.id ?? "");
   const [method, setMethod] = useState<StrengthMethod>("max");
   const [measure, setMeasure] = useState<BodyMeasure>("weight");
-  const [nutPeriod, setNutPeriod] = useState<"week" | "month">("week");
   const [target, setTarget] = useState("");
+  const [bodyText, setBodyText] = useState("");
+  const [title, setTitle] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [withSteps, setWithSteps] = useState(false);
+  const [steps, setSteps] = useState("");
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   const sportId = useId();
   const exId = useId();
   const yearId = useId();
+  const deadlineId = useId();
+  const bodyHint = useId();
 
-  const targetLabel =
-    kind === "frequency"
-      ? "Número de veces"
-      : kind === "distance"
-        ? "Kilómetros"
-        : kind === "strength"
-          ? "Peso objetivo (kg)"
-          : kind === "body"
-            ? `${MEASURE_LABEL[measure].label} objetivo (${MEASURE_LABEL[measure].unit})`
-            : "Porcentaje de " + (nutPeriod === "week" ? "semanas" : "meses") + " (%)";
+  const m = MEASURE_LABEL[measure];
+  const now = bodyNow[measure];
+  const parsedBody = bodyText.trim() ? parseBodyTarget(bodyText) : null;
+  const bodyTarget = parsedBody ? resolveBodyTarget(parsedBody, now) : null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const t = parseDecimal(target);
-    const ex = exercises.find((x) => x.id === exerciseId);
-    const input =
-      kind === "frequency"
-        ? { kind, year, period, target: t, scope, sport: scope === "sport" ? sport : null }
-        : kind === "distance"
-          ? { kind, year, period, target: t, sport }
-          : kind === "strength"
-            ? { kind, year, target: t, exerciseId: ex?.id ?? null, exerciseName: ex?.name ?? "", method }
-            : kind === "body"
-              ? { kind, year, target: t, measure }
-              : { kind, year, period: nutPeriod, target: t };
+    let input: object;
+    if (kind === "body") {
+      if (!parsedBody) {
+        return setError(`No lo entendemos. Escribe, por ejemplo, «bajar 2 ${m.unit}», «subir 1 ${m.unit}» o el valor al que quieres llegar.`);
+      }
+      input =
+        "change" in parsedBody
+          ? { kind, year, target: null, change: parsedBody.change, measure }
+          : { kind, year, target: parsedBody.value, change: null, measure };
+    } else if (kind === "free") {
+      input = { kind, year, title, deadline: deadline || null, steps: withSteps ? parseDecimal(steps) : 0 };
+    } else {
+      const t = parseDecimal(target);
+      const ex = exercises.find((x) => x.id === exerciseId);
+      input =
+        kind === "frequency"
+          ? { kind, year, period, target: t, scope, sport: scope === "sport" ? sport : null }
+          : kind === "distance"
+            ? { kind, year, period, target: t, sport }
+            : { kind, year, target: t, exerciseId: ex?.id ?? null, exerciseName: ex?.name ?? "", method };
+    }
     setError(undefined);
     start(async () => {
       const r = await createGoal(input);
@@ -107,36 +205,22 @@ export function GoalForm({ years, exercises, onDone }: { years: number[]; exerci
     });
   }
 
+  const minDeadline = String(year) === today.slice(0, 4) ? today : `${year}-01-01`;
+
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
-      <fieldset>
-        <legend className="mb-1.5 text-[15px] font-semibold">Tipo de meta</legend>
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          {GOAL_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={kind === k}
-              onClick={() => {
-                setKind(k);
-                setTarget("");
-              }}
-              className={cn(
-                "flex min-h-12 flex-col items-start rounded-xl border border-line px-3 py-2 text-left hover:bg-surface-2",
-                kind === k && "border-ink bg-surface-2",
-              )}
-            >
-              <b>{GOAL_KIND_LABEL[k]}</b>
-              <span className="text-sm text-muted-foreground">{GOAL_KIND_HINT[k]}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
       {years.length > 1 ? (
         <div className={labelClass}>
           <label htmlFor={yearId}>Año</label>
-          <select id={yearId} className={inputClass} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          <select
+            id={yearId}
+            className={inputClass}
+            value={year}
+            onChange={(e) => {
+              setYear(Number(e.target.value));
+              setDeadline("");
+            }}
+          >
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}
@@ -207,6 +291,15 @@ export function GoalForm({ years, exercises, onDone }: { years: number[]; exerci
         </>
       ) : null}
 
+      {kind === "frequency" || kind === "distance" || kind === "strength" ? (
+        <NumField
+          label={kind === "frequency" ? "Número de veces" : kind === "distance" ? "Kilómetros" : "Peso objetivo (kg)"}
+          value={target}
+          onChange={setTarget}
+          integer={kind === "frequency"}
+        />
+      ) : null}
+
       {kind === "body" ? (
         <>
           <Chips
@@ -219,30 +312,71 @@ export function GoalForm({ years, exercises, onDone }: { years: number[]; exerci
               ["sum", "Σ pliegues"],
             ]}
           />
-          {measure === "weight" ? (
-            <p className="-mt-2 text-sm text-muted-foreground">Se usa la media de 7 días para que un día suelto no cuente.</p>
-          ) : null}
+          <div className={labelClass}>
+            <label htmlFor={`${bodyHint}-in`}>¿Qué quieres conseguir?</label>
+            <input
+              id={`${bodyHint}-in`}
+              aria-describedby={bodyHint}
+              className={inputClass}
+              value={bodyText}
+              maxLength={40}
+              autoComplete="off"
+              placeholder={measure === "weight" ? "bajar 2 kg" : measure === "waist" ? "bajar 3 cm" : "bajar 10 mm"}
+              onChange={(e) => setBodyText(e.target.value)}
+            />
+          </div>
+          <div id={bodyHint} className="-mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
+            <p>
+              Escribe «bajar 2 {m.unit}», «subir 1 {m.unit}» o el valor al que quieres llegar (
+              {measure === "weight" ? "«75»" : measure === "waist" ? "«80»" : "«60»"}).
+            </p>
+            <p>
+              {now != null
+                ? `${m.label} actual${measure === "weight" ? " (media de 7 días)" : ""}: ${dec(now)} ${m.unit}`
+                : `Aún no tienes ${measure === "weight" ? "pesos" : "esta medida"} registrados: escribe el valor al que quieres llegar.`}
+            </p>
+            {bodyTarget != null ? (
+              <p className="font-semibold text-foreground" aria-live="polite">
+                Objetivo: {dec(bodyTarget)} {m.unit}
+              </p>
+            ) : null}
+          </div>
         </>
       ) : null}
 
-      {kind === "nutrition" ? (
+      {kind === "free" ? (
         <>
-          <Chips
-            label="Medir por"
-            value={nutPeriod}
-            onChange={setNutPeriod}
-            options={[
-              ["week", "Semanas"],
-              ["month", "Meses"],
-            ]}
-          />
-          <p className="-mt-2 text-sm text-muted-foreground">
-            {nutPeriod === "week" ? "Una semana cuenta como cumplida" : "Un mes cuenta como cumplido"} si llegas a tu objetivo de comidas cumplidas (Ajustes).
-          </p>
+          <TextField label="Tu meta" value={title} onChange={setTitle} maxLength={120} placeholder="Correr una maratón" />
+          <div className={labelClass}>
+            <label htmlFor={deadlineId}>Fecha límite (opcional)</label>
+            <input
+              id={deadlineId}
+              type="date"
+              className={inputClass}
+              value={deadline}
+              min={minDeadline}
+              max={`${year}-12-31`}
+              onChange={(e) => setDeadline(e.target.value)}
+            />
+          </div>
+          {deadline ? <p className="-mt-2 text-sm text-muted-foreground">Antes del {formatKeyShort(deadline)}.</p> : null}
+          <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+            <input type="checkbox" className="size-5 accent-[var(--caution)]" checked={withSteps} onChange={(e) => setWithSteps(e.target.checked)} />
+            Seguir el progreso por pasos
+          </label>
+          {withSteps ? (
+            <>
+              <NumField label="Número de pasos" value={steps} onChange={setSteps} integer placeholder="4" />
+              <p className="-mt-2 text-sm text-muted-foreground">
+                Por ejemplo, 4 pasos: apuntarte, entrenar 10 km, la media maratón y la maratón. Irás sumando pasos a mano; al completar el último se marca
+                como cumplida.
+              </p>
+            </>
+          ) : (
+            <p className="-mt-2 text-sm text-muted-foreground">La marcarás tú como cumplida cuando la consigas.</p>
+          )}
         </>
       ) : null}
-
-      <NumField label={targetLabel} value={target} onChange={setTarget} integer={kind === "frequency"} />
 
       <FormMessage message={error} />
       <button type="submit" className={primaryBtn} disabled={pending || (kind === "strength" && !exercises.length)}>

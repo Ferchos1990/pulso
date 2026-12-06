@@ -47,7 +47,7 @@ export function CopyGoalsForm({ goals, fromYear }: { goals: Goal[]; fromYear: nu
               />
               {goalTitle(g)}
             </label>
-            {picked[g.id] ? (
+            {picked[g.id] && g.kind !== "free" ? (
               <div className="mt-2">
                 <NumField
                   label={`Objetivo para ${fromYear + 1} (${goalUnit(g)})`}
