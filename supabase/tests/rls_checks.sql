@@ -814,5 +814,105 @@ do $$ begin
 end $$;
 reset role;
 
+-- 16. Tanda 6 (0014): metas, celebraciones y suscripciones push
+-- Estado de partida: D–P activo con share_training (14); Q sin vínculo con D.
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.goals (id, user_id, year, kind, period, target, scope)
+values ('cccccccc-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', 2026, 'frequency', 'week', 3, 'gym');
+insert into public.goals (id, user_id, year, kind, target, measure, baseline)
+values ('cccccccc-0000-4000-8000-000000000002', '44444444-4444-4444-4444-444444444444', 2026, 'body', 75, 'weight', 80);
+insert into public.goal_events (goal_id, user_id, period_key)
+values ('cccccccc-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', 'W:2026-12-07');
+do $$ begin
+  assert (select block from public.goals where id = 'cccccccc-0000-4000-8000-000000000002') = 'nutrition',
+    'FALLO 16a: una meta de cuerpo debería ser del bloque de nutrición';
+  assert (select goal_push from public.user_settings where user_id = '44444444-4444-4444-4444-444444444444') is not true,
+    'FALLO 16b: las notificaciones deberían estar apagadas por defecto';
+  begin
+    insert into public.goals (user_id, year, kind, period, target) values ('44444444-4444-4444-4444-444444444444', 2026, 'strength', 'year', 100);
+    raise exception 'FALLO 16c: se acepta una meta de fuerza sin ejercicio';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.goals (user_id, year, kind, period, target) values ('44444444-4444-4444-4444-444444444444', 2026, 'nutrition', 'week', 150);
+    raise exception 'FALLO 16d: se acepta una meta de nutrición de más del 100 por cien';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.goals (user_id, year, kind, period, target, scope) values ('11111111-1111-1111-1111-111111111111', 2026, 'frequency', 'week', 3, 'gym');
+    raise exception 'FALLO 16e: D crea metas en la cuenta de C';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.goal_events (goal_id, user_id, period_key)
+    values ('cccccccc-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', 'W:2026-12-07');
+    raise exception 'FALLO 16f: la misma celebración se apunta dos veces';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+    values ('44444444-4444-4444-4444-444444444444', 'https://push.example.com/x', 'k', 'a');
+    raise exception 'FALLO 16g: se insertan suscripciones sin la función';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select public.save_push_subscription('https://push.example.com/dispositivo-1', 'clave', 'auth');
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 1, 'FALLO 16h: D no ve su suscripción';
+end $$;
+reset role;
+
+-- P (entrenamiento) ve solo la meta de entrenamiento, no la cambia y no ve celebraciones ni suscripciones
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+update public.goals set target = 99;
+do $$ begin
+  assert (select count(*) from public.goals where user_id = '44444444-4444-4444-4444-444444444444') = 1,
+    'FALLO 16i: P debería ver solo la meta del bloque compartido';
+  assert (select kind from public.goals where user_id = '44444444-4444-4444-4444-444444444444') = 'frequency',
+    'FALLO 16j: P ve una meta de un bloque no compartido';
+  assert (select count(*) from public.goal_events) = 0, 'FALLO 16k: P ve las celebraciones de D';
+  assert (select count(*) from public.push_subscriptions) = 0, 'FALLO 16l: P ve suscripciones de D';
+  begin
+    insert into public.goal_events (goal_id, user_id, period_key)
+    values ('cccccccc-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', 'Y:2026');
+    raise exception 'FALLO 16m: P apunta celebraciones en la cuenta de D';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  assert (select target from public.goals where id = 'cccccccc-0000-4000-8000-000000000001') = 3, 'FALLO 16n: P ha cambiado una meta de D';
+end $$;
+
+-- Sin MFA, P no ve metas; Q (sin vínculo con D) tampoco
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222', 'aal1');
+do $$ begin
+  assert (select count(*) from public.goals where user_id = '44444444-4444-4444-4444-444444444444') = 0, 'FALLO 16o: metas sin MFA';
+end $$;
+reset role;
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.goals where user_id = '44444444-4444-4444-4444-444444444444') = 0, 'FALLO 16p: Q ve metas de D';
+end $$;
+-- El mismo dispositivo se suscribe con la cuenta de Q: deja de estar a nombre de D.
+select public.save_push_subscription('https://push.example.com/dispositivo-1', 'clave2', 'auth2');
+reset role;
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 0, 'FALLO 16q: el dispositivo sigue a nombre de D';
+end $$;
+reset role;
+
+-- anon no puede guardar suscripciones
+set local role anon;
+do $$ begin
+  begin
+    perform public.save_push_subscription('https://push.example.com/anon', 'k', 'a');
+    raise exception 'FALLO 16r: anon guarda suscripciones';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

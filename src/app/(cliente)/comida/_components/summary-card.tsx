@@ -4,6 +4,8 @@ import {
   balanceTooHigh,
   dailyBars,
   evaluateDay,
+  goalTypeOf,
+  kcalBand,
   MEALS,
   periodSummary,
   weekRemaining,
@@ -55,6 +57,7 @@ export function SummaryCard({
       ? yearBars({ today, data, goals, plan }, Number(period.from.slice(0, 4)))
       : dailyBars(s, period.kind);
   const remaining = !forPro && period.kind === "week" && period.current ? weekRemaining(s, today, goals) : null;
+  const band = kcalBand(goals.kcal, goalTypeOf(goals), "day");
   const good = (pct: number | null) => (pct == null ? undefined : pct >= adherenceTarget ? "var(--food)" : "var(--warn)");
 
   return (
@@ -146,6 +149,7 @@ export function SummaryCard({
           bars={bars.map((b) => ({ ...b, color: TONE_COLOR[b.tone] }))}
           goal={goals.kcal}
           kind={period.kind}
+          band={band}
         />
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -155,6 +159,10 @@ export function SummaryCard({
         <li className="flex items-center gap-1.5">
           <i aria-hidden className="inline-block w-4 border-t-2 border-dashed border-ink" />
           Objetivo {formatFixed(goals.kcal)} kcal
+        </li>
+        <li className="flex items-center gap-1.5">
+          <i aria-hidden className="inline-block h-2.5 w-4 rounded-sm bg-food/20" />
+          Cumple entre {formatFixed(band.min)} y {formatFixed(band.max)}
         </li>
       </ul>
 

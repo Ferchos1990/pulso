@@ -1,6 +1,6 @@
 # 05 · Lógica de negocio
 
-> Actualizado el 06-12-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (313 en total). Las añadidas o cambiadas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tandas 4 y 5) están marcadas con su tanda.
+> Actualizado el 06-12-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (332 en total). Las añadidas o cambiadas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tandas 4, 5 y 6) están marcadas con su tanda.
 
 Las reglas de origen están en `legacy/pulso-v1.html` y Fernando las ha validado usándolas. Si una regla parece mejorable, propónla antes de cambiarla y actualiza este documento.
 
@@ -100,6 +100,38 @@ Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre
 - Media diaria de kcal y macros de los días con registros.
 - Gráfico: kcal por día (semana, mes) o media mensual (año) con línea del objetivo y colores dentro / fuera / incompleto.
 - **Semana actual:** kcal que quedan para cerrar la semana en objetivo = objetivo × (días completos pasados + días restantes) − kcal de días completos − kcal de hoy si aún no está completo; dividido entre los días restantes (hoy incluido si no está completo). Si la media resultante < mínimo diario del tipo de objetivo (80 % en mantenimiento), avisar "compensa poco a poco". En el gráfico del año, un mes está fuera si su media supera el máximo diario del tipo.
+
+### Rango aceptable (tanda 6, `kcalBand`)
+- El rango con el que cumple el día o una toma es el de `KCAL_RANGES` según el tipo de objetivo (tabla de arriba): p. ej. con 2000 kcal en mantenimiento, el día cumple entre 1600 y 2200; un desayuno de 400 kcal, entre 280 y 460.
+- Se dibuja como **franja sombreada** en el gráfico del resumen (junto a la línea del objetivo), en la barra de calorías del total del día y en la de cada toma (con el rango de esa toma). La barra marca el objetivo con una línea y se pone roja si pasa del máximo.
+
+### Objetivo ajustado de hoy (tanda 6, `adjustedTarget` y `adjustedMeals`)
+Es una **guía para compensar**; el cumplimiento del día y de cada toma se sigue evaluando con el objetivo fijo. Solo se calcula para hoy.
+1. **Semana** (lunes a domingo) y **mes**: para cada periodo, balance = Σ (objetivo − kcal) de los **días pasados completos** del periodo (los incompletos o sin registros se toman como «en objetivo» y no cuentan). Objetivo del periodo para hoy = objetivo + balance ÷ días que faltan (hoy incluido).
+2. Se usa **el más restrictivo** (el menor) de los dos.
+3. Límites: nunca por debajo del **mínimo seguro** (75 % del objetivo en déficit, 80 % en mantenimiento y superávit) ni por encima del **máximo del día** del tipo de objetivo (105 % déficit, 110 % mantenimiento, 120 % superávit).
+4. Si hace falta salir de los límites, aviso: «Esta semana no llegas al objetivo sin bajar del mínimo; repártelo en la siguiente» (o «Este mes… en el siguiente»); si falta mucho, «Esta semana no recuperas lo que falta sin pasar del máximo del día; repártelo en la siguiente».
+5. **Reparto entre tomas:** lo que queda hoy (objetivo ajustado − kcal ya comidas) se reparte entre las tomas sin alimentos ni marca en la misma proporción que sus objetivos (plan o 20/40/40). Solo kcal.
+6. Se muestra en Comida (junto al total del día, en cada toma que falta y explicado en «Ver plan») y en Hoy, junto al objetivo fijo.
+
+## Metas anuales (tanda 6, `goals.ts`)
+Cada meta pertenece a un **año** y tiene tipo, valor objetivo y periodo. El progreso se calcula siempre con los datos existentes (nada se guarda):
+
+| Tipo | Qué cuenta | Periodo |
+|---|---|---|
+| Frecuencia | Sesiones: entrenos de gimnasio, actividades de un deporte o todo (entrenos + actividades) | Semana, mes o año |
+| Distancia | km de las actividades de un deporte | Semana, mes o año |
+| Fuerza | Mejor marca del año en un ejercicio: **peso máximo** levantado (kg > 0, reps ≥ 1) o **1RM estimado** (Epley). Si el ejercicio tiene id, por id; si no, por nombre | Año |
+| Cuerpo | Peso (**media de 7 días**), cintura o Σ pliegues: el último valor. Sube o baja según el valor de partida (`baseline`, guardado al crearla; si no había, el primero del año) | Año |
+| Nutrición | % de semanas o meses **cerrados** con el plan cumplido (% de comidas cumplidas ≥ objetivo de adherencia de Ajustes; sin registros = no cumplido) | Semanas o meses |
+
+- **Semanas del año:** las que empiezan (lunes) dentro del año. Las semanas o meses cuentan desde el periodo en que se creó la meta (o desde el 1 de enero si se creó antes, p. ej. al copiarla).
+- **Barra y lo que falta:** valor actual ÷ objetivo (cuerpo: avance desde el valor de partida). En metas semanales o mensuales, la barra es la del periodo en curso y se muestra «Cumplida N de M semanas (X %)» y una tira con los últimos periodos.
+- **Ritmo («¿vas a buen ritmo?»):** parte del año transcurrida desde que cuenta la meta = *t*. Acumuladas (frecuencia o distancia en el año): actual ≥ objetivo × *t*; se muestra la proyección a fin de año (actual ÷ *t*). Fuerza y cuerpo: actual frente a partida + (objetivo − partida) × *t*. Semanales o mensuales: % de periodos cumplidos ≥ 80 %. Nutrición: % ≥ objetivo.
+- **Cumplida en el año:** acumuladas, fuerza y cuerpo al llegar al objetivo (cuerpo: si en algún momento del año se llegó); semanales o mensuales, al cumplir el **80 %** de sus semanas o meses (`PERIODIC_YEAR_SHARE`); nutrición, al terminar el año con el % pedido.
+- **Celebración y aviso** (`celebratableKeys`): al guardar un entreno, una actividad, una medida o una comida se comprueban las metas de ese tipo. Se celebran solo la meta del año (si aún no lo estaba), el periodo en curso y, en nutrición, el último periodo cerrado; nunca de golpe periodos antiguos. Cada una se apunta una sola vez (`goal_events`), se celebra en la app al cambiar de pantalla y, si el usuario activó los avisos, llega una notificación con texto genérico («Has cumplido tu meta de esta semana»), sin valores de salud.
+- **Revisión anual:** resumen de un año (cumplidas, hasta dónde se llegó) y copiar las elegidas al año siguiente con el valor ajustado (la de fuerza o cuerpo toma un nuevo valor de partida). Las de años pasados quedan archivadas (solo lectura). En enero, Hoy y Metas invitan a revisar el año anterior.
+- **Profesional:** ve las metas de entrenamiento (frecuencia, distancia, fuerza) con permiso de entrenamiento y las de nutrición y cuerpo con permiso de nutrición; el progreso solo usa los bloques que el cliente comparte.
 
 ## Cuerpo
 - Recordatorios independientes para peso y medidas: semanal (toca si el último registro es anterior al lunes de esta semana) o mensual (anterior al día 1 del mes).

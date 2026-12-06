@@ -468,6 +468,129 @@ export function weekRemaining(s: PeriodSummary, today: string, goals: Goals): We
 }
 
 // ─────────────────────────────────────────────
+// Rango aceptable y objetivo ajustado (tanda 6)
+// ─────────────────────────────────────────────
+
+/** Rango de kcal (absoluto) con el que cumple el día o una toma según el tipo de objetivo. */
+export function kcalBand(targetKcal: number, goalType: GoalType, scope: "day" | "meal"): { min: number; max: number } {
+  const r = KCAL_RANGES[goalType][scope];
+  return { min: Math.round(targetKcal * r.min), max: Math.round(targetKcal * r.max) };
+}
+
+/** Mínimo seguro del objetivo ajustado: 75 % del objetivo en déficit y 80 % en los demás tipos. */
+export const ADJUSTED_SAFE_MIN: Record<GoalType, number> = { deficit: 0.75, maintenance: 0.8, surplus: 0.8 };
+
+export type AdjustedPeriod = {
+  kind: "week" | "month";
+  /** kcal al día que harían falta (sin límites) para cerrar el periodo en el objetivo. */
+  perDay: number;
+  /** Días que faltan, hoy incluido. */
+  daysLeft: number;
+  /** Días pasados completos que cuentan en el presupuesto. */
+  closedDays: number;
+  /** Diferencia acumulada (objetivo − comido) de esos días: positiva si sobra, negativa si te pasaste. */
+  balance: number;
+};
+
+export type AdjustedTarget = {
+  /** Objetivo de hoy, ya dentro de los límites. */
+  kcal: number;
+  /** Objetivo fijo. */
+  fixed: number;
+  week: AdjustedPeriod;
+  month: AdjustedPeriod;
+  /** Periodo que manda (el más restrictivo) o null si no hay nada que compensar. */
+  binding: "week" | "month" | null;
+  min: number;
+  max: number;
+  /** Aviso si no se puede compensar dentro de los límites. */
+  warning: string | null;
+};
+
+function adjustedPeriod(
+  kind: "week" | "month",
+  today: string,
+  data: Record<string, DayData>,
+  goals: Goals,
+  plan?: MealPlan | null,
+): AdjustedPeriod {
+  const from = kind === "week" ? startOfWeekKey(today) : startOfMonthKey(today);
+  const to = kind === "week" ? addDays(from, 7) : startOfMonthKey(today, 1);
+  let balance = 0;
+  let closedDays = 0;
+  for (const k of daysBetween(from, today)) {
+    const d = data[k];
+    if (!d) continue;
+    const ev = evaluateDay(d, goals, plan);
+    // Solo los días completos: los incompletos o sin registros se toman como «en objetivo».
+    if (ev.status !== "ok" && ev.status !== "no") continue;
+    closedDays++;
+    balance += goals.kcal - ev.totals.kcal;
+  }
+  const daysLeft = daysBetween(today, to).length;
+  return { kind, perDay: goals.kcal + balance / Math.max(1, daysLeft), daysLeft, closedDays, balance };
+}
+
+/**
+ * Objetivo de hoy para compensar lo comido en la semana y en el mes (tanda 6, docs/05):
+ * - Para cada periodo: (presupuesto que queda) ÷ (días que faltan, hoy incluido). El presupuesto
+ *   cuenta solo los días pasados completos; los demás se toman como «en objetivo».
+ * - Se usa el más restrictivo (el menor) de los dos.
+ * - Nunca por debajo del mínimo seguro (75 % en déficit, 80 % en los demás) ni por encima del
+ *   máximo del día del tipo de objetivo. Si hace falta salir de esos límites, se avisa.
+ * Es solo una guía: el cumplimiento se sigue evaluando con el objetivo fijo.
+ */
+export function adjustedTarget({
+  today,
+  data,
+  goals,
+  plan,
+}: {
+  today: string;
+  data: Record<string, DayData>;
+  goals: Goals;
+  plan?: MealPlan | null;
+}): AdjustedTarget {
+  const type = goalTypeOf(goals);
+  const week = adjustedPeriod("week", today, data, goals, plan);
+  const month = adjustedPeriod("month", today, data, goals, plan);
+  const min = Math.round(goals.kcal * ADJUSTED_SAFE_MIN[type]);
+  const max = Math.round(goals.kcal * KCAL_RANGES[type].day.max);
+  const raw = Math.min(week.perDay, month.perDay);
+  const binding = Math.round(raw) === Math.round(goals.kcal) ? null : week.perDay <= month.perDay ? "week" : "month";
+  let warning: string | null = null;
+  const low = (p: AdjustedPeriod) => p.perDay < min;
+  const high = (p: AdjustedPeriod) => p.perDay > max;
+  if (low(week)) warning = "Esta semana no llegas al objetivo sin bajar del mínimo; repártelo en la siguiente.";
+  else if (low(month)) warning = "Este mes no llegas al objetivo sin bajar del mínimo; repártelo en el siguiente.";
+  else if (binding === "week" && high(week))
+    warning = "Esta semana no recuperas lo que falta sin pasar del máximo del día; repártelo en la siguiente.";
+  else if (binding === "month" && high(month))
+    warning = "Este mes no recuperas lo que falta sin pasar del máximo del día; repártelo en el siguiente.";
+  return { kcal: Math.round(Math.min(max, Math.max(min, raw))), fixed: goals.kcal, week, month, binding, min, max, warning };
+}
+
+/**
+ * Reparte lo que queda del objetivo ajustado entre las tomas que faltan (sin alimentos ni marca),
+ * en la misma proporción que sus objetivos del plan (o el 20/40/40).
+ */
+export function adjustedMeals(adjusted: Pick<AdjustedTarget, "kcal">, day: DayEval): { left: number; meals: Partial<Record<Meal, number>> } {
+  const left = Math.max(0, adjusted.kcal - day.totals.kcal);
+  const pending = MEALS.filter((m) => !day.meals[m].mark && !day.meals[m].count);
+  const total = pending.reduce((a, m) => a + day.meals[m].target.kcal, 0);
+  const meals: Partial<Record<Meal, number>> = {};
+  for (const m of pending) meals[m] = Math.round(total ? (left * day.meals[m].target.kcal) / total : left / pending.length);
+  return { left: Math.round(left), meals };
+}
+
+/** Explicación del objetivo ajustado para «Ver plan». */
+export function adjustedRuleText(type: GoalType): string {
+  const pct = Math.round(ADJUSTED_SAFE_MIN[type] * 100);
+  const maxPct = Math.round(KCAL_RANGES[type].day.max * 100);
+  return `El objetivo de hoy mira lo que has comido esta semana y este mes. Si te has pasado, baja un poco; si te has quedado corto, sube. Se reparte lo que queda del presupuesto entre los días que faltan (hoy incluido) y se usa el más estricto de los dos. Nunca baja del ${pct} % de tu objetivo ni sube del ${maxPct} %. Los días sin completar no cuentan. Es solo una guía: el cumplimiento se sigue midiendo con el objetivo fijo.`;
+}
+
+// ─────────────────────────────────────────────
 // Alimentos
 // ─────────────────────────────────────────────
 

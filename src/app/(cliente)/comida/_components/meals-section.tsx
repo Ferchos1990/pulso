@@ -6,15 +6,19 @@ import { FormMessage } from "@/components/form/form-message";
 import { Sheet } from "@/components/sheet";
 import {
   MARK_LABEL,
+  adjustedMeals,
+  adjustedRuleText,
   GOAL_TYPE_LABEL,
   goalRuleText,
   goalTypeOf,
   KCAL_RANGES,
+  kcalBand,
   MARKS,
   MEAL_LABEL,
   MEALS,
   macrosForGrams,
   per100FromEntry,
+  type AdjustedTarget,
   type DayEval,
   type EntryMeal,
   type GoalType,
@@ -64,7 +68,8 @@ export function MealsSection({
 }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [pickerMeal, setPickerMeal] = useState<Meal>(defaultMeal);
-  const { entries, evalDay, goals, error, run } = useDay();
+  const { entries, evalDay, goals, adjusted, error, run } = useDay();
+  const adjMeals = adjusted ? adjustedMeals(adjusted, evalDay).meals : {};
 
   const hasSnack = entries.some((e) => e.meal === "snack");
   const cards: EntryMeal[] = hasSnack ? [...MEALS, "snack"] : [...MEALS];
@@ -98,6 +103,8 @@ export function MealsSection({
                 onMark={(mark) => toggleMark(m, mark, evalDay.meals[m].mark)}
                 onPlan={() => setSheet({ kind: "plan", meal: m })}
                 meal={m}
+                goalType={goalTypeOf(goals)}
+                adjustedKcal={adjMeals[m] ?? null}
               />
             )}
 
@@ -200,7 +207,14 @@ export function MealsSection({
         onClose={() => setSheet(null)}
         title={sheet?.kind === "plan" ? `${MEAL_LABEL[sheet.meal]} · ${plan?.name ?? "tu plan"}` : "Plan"}
       >
-        {sheet?.kind === "plan" ? <PlanInfo ev={evalDay.meals[sheet.meal]} plan={plan} meal={sheet.meal} goalType={goalTypeOf(goals)} /> : null}
+        {sheet?.kind === "plan" ? <PlanInfo
+            ev={evalDay.meals[sheet.meal]}
+            plan={plan}
+            meal={sheet.meal}
+            goalType={goalTypeOf(goals)}
+            adjusted={adjusted}
+            adjustedKcal={adjMeals[sheet.meal] ?? null}
+          /> : null}
       </Sheet>
     </>
   );
@@ -259,12 +273,17 @@ function MealVerdict({
   onMark,
   onPlan,
   meal,
+  goalType,
+  adjustedKcal,
 }: {
   ev: DayEval["meals"][Meal];
   pendingMark: string | null;
   onMark: (m: Mark) => void;
   onPlan: () => void;
   meal: Meal;
+  goalType: GoalType;
+  /** Parte del objetivo ajustado de hoy para esta toma (solo si aún falta). */
+  adjustedKcal: number | null;
 }) {
   const tg = ev.target;
   const color = mealStatusColor(ev.status);
@@ -275,7 +294,17 @@ function MealVerdict({
       <p className="mt-0.5 text-sm text-muted-foreground">
         Objetivo: {tg.kcal} kcal · P {tg.protein} · H {tg.carbs} · G {tg.fat} g
       </p>
-      <MacroBars totals={ev.totals} target={tg} label={`de ${MEAL_LABEL[meal].toLowerCase()}`} showKcal className="mt-2.5" />
+      {adjustedKcal != null && adjustedKcal !== tg.kcal ? (
+        <p className="mt-0.5 text-sm font-semibold text-food">Para compensar hoy: unas {formatFixed(adjustedKcal)} kcal</p>
+      ) : null}
+      <MacroBars
+        totals={ev.totals}
+        target={tg}
+        label={`de ${MEAL_LABEL[meal].toLowerCase()}`}
+        showKcal
+        band={kcalBand(tg.kcal, goalType, "meal")}
+        className="mt-2.5"
+      />
       <p className="mt-1.5 text-sm text-muted-foreground">Proteína mínima: {tg.proteinMin} g</p>
       <p className="mt-1.5" style={{ color }}>
         <b>{label}</b> <span className="text-sm text-muted-foreground">· {detail}</span>
@@ -307,11 +336,15 @@ function PlanInfo({
   plan,
   meal,
   goalType,
+  adjusted,
+  adjustedKcal,
 }: {
   ev: DayEval["meals"][Meal];
   plan: PlanView | null;
   meal: Meal;
   goalType: GoalType;
+  adjusted: AdjustedTarget | null;
+  adjustedKcal: number | null;
 }) {
   const tg = ev.target;
   const range = KCAL_RANGES[goalType].meal;
@@ -340,6 +373,19 @@ function PlanInfo({
         <p className="mt-1 text-sm text-muted-foreground">{rule.day}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Si una toma no cumple sola pero el día sí, cuenta como compensada.
+        </p>
+      </div>
+      <div className="rounded-xl border border-line p-3">
+        <b>Objetivo ajustado de hoy</b>
+        {adjusted ? (
+          <p className="mt-1 text-sm">
+            Hoy: <b className="tabular-nums">{formatFixed(adjusted.kcal)} kcal</b> (fijo {formatFixed(adjusted.fixed)}).
+            {adjustedKcal != null ? ` Para esta toma: unas ${formatFixed(adjustedKcal)} kcal.` : ""}
+          </p>
+        ) : null}
+        <p className="mt-1 text-sm text-muted-foreground">{adjustedRuleText(goalType)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Lo que queda del día se reparte entre las tomas que faltan en la misma proporción que tu plan.
         </p>
       </div>
       {p?.items.length ? (

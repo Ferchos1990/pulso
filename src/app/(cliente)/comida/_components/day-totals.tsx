@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { GOAL_TYPE_LABEL, goalTypeOf, type Goals, type Macros } from "@/lib/logic/nutrition";
+import { adjustedMeals, GOAL_TYPE_LABEL, goalTypeOf, kcalBand, type AdjustedTarget, type Goals, type Macros } from "@/lib/logic/nutrition";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { useDay } from "./day-state";
@@ -9,11 +9,19 @@ import { DAY_STATUS, panelClass } from "./ui";
 
 /** Total del día: se actualiza al instante con los cambios optimistas (useDay). */
 export function DayTotals() {
-  const { evalDay, goals } = useDay();
-  return <DayTotalsView evalDay={evalDay} goals={goals} />;
+  const { evalDay, goals, adjusted } = useDay();
+  return <DayTotalsView evalDay={evalDay} goals={goals} adjusted={adjusted} />;
 }
 
-function DayTotalsView({ evalDay, goals }: { evalDay: ReturnType<typeof useDay>["evalDay"]; goals: Goals }) {
+function DayTotalsView({
+  evalDay,
+  goals,
+  adjusted,
+}: {
+  evalDay: ReturnType<typeof useDay>["evalDay"];
+  goals: Goals;
+  adjusted: AdjustedTarget | null;
+}) {
   const t = evalDay.totals;
   const over = t.kcal > goals.kcal;
   const st = evalDay.status ? DAY_STATUS[evalDay.status] : null;
@@ -37,7 +45,8 @@ function DayTotalsView({ evalDay, goals }: { evalDay: ReturnType<typeof useDay>[
           <div className="text-[15px] text-muted-foreground">{over ? "por encima" : "restantes"}</div>
         </div>
       </div>
-      <MacroBars totals={t} target={goals} className="mt-3" />
+      {adjusted ? <AdjustedBox adjusted={adjusted} evalDay={evalDay} /> : null}
+      <MacroBars totals={t} target={goals} band={kcalBand(goals.kcal, goalTypeOf(goals), "day")} className="mt-3" />
       {st ? (
         <p className="mt-3" style={{ color: st.color }}>
           <b>{st.label}</b>{" "}
@@ -59,10 +68,13 @@ export function MacroBars({
   target,
   label = "del día",
   showKcal = false,
+  band,
   className,
 }: {
   totals: Macros;
   target: Macros;
+  /** Rango de kcal con el que cumple (tanda 6): se sombrea en la barra de calorías. */
+  band?: { min: number; max: number };
   /** Para las etiquetas accesibles: «del día», «del desayuno»… */
   label?: string;
   /** Muestra encima de la barra «X / Y kcal» (en el total del día ya está en grande). */
@@ -79,7 +91,16 @@ export function MacroBars({
           </span>
         </div>
       ) : null}
-      <Bar value={totals.kcal} max={target.kcal} color="var(--food)" className={showKcal ? "mb-2.5" : "mb-3"} label={`Calorías ${label}`} />
+      {band ? (
+        <KcalRangeBar value={totals.kcal} target={target.kcal} band={band} className={showKcal ? "mb-1" : "mb-1"} label={`Calorías ${label}`} />
+      ) : (
+        <Bar value={totals.kcal} max={target.kcal} color="var(--food)" className={showKcal ? "mb-2.5" : "mb-3"} label={`Calorías ${label}`} />
+      )}
+      {band ? (
+        <p className="mb-2.5 text-xs text-muted-foreground tabular-nums">
+          Franja sombreada: cumple entre {formatFixed(band.min)} y {formatFixed(band.max)} kcal
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2.5">
         <MacroBar label="Proteína" a11y={`Proteína ${label}`} value={totals.protein} goal={target.protein} color="var(--gym)" />
         <MacroBar label="Hidratos" a11y={`Hidratos ${label}`} value={totals.carbs} goal={target.carbs} color="var(--food)" />
@@ -115,6 +136,70 @@ function Bar({ value, max, color, className, label }: { value: number; max: numb
       className={cn("h-2.5 overflow-hidden rounded-full bg-surface-2", className)}
     >
       <i className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+    </div>
+  );
+}
+
+/**
+ * Barra de calorías con el rango que cumple sombreado y una marca en el objetivo (tanda 6).
+ * Se pinta en rojo si pasa del máximo del rango.
+ */
+function KcalRangeBar({
+  value,
+  target,
+  band,
+  className,
+  label,
+}: {
+  value: number;
+  target: number;
+  band: { min: number; max: number };
+  className?: string;
+  label: string;
+}) {
+  const scale = Math.max(band.max * 1.12, target, value, 1);
+  const at = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
+  const over = value > band.max;
+  return (
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(target)}
+      aria-valuenow={Math.round(value)}
+      aria-valuetext={`${formatFixed(value)} de ${formatFixed(target)} kcal; cumple entre ${formatFixed(band.min)} y ${formatFixed(band.max)}`}
+      className={cn("relative h-3 overflow-hidden rounded-full bg-surface-2", className)}
+    >
+      <i aria-hidden className="absolute inset-y-0 bg-food/25" style={{ left: at(band.min), width: `calc(${at(band.max)} - ${at(band.min)})` }} />
+      <i aria-hidden className="absolute inset-y-0 left-0 rounded-full" style={{ width: at(value), background: over ? "var(--warn)" : "var(--food)" }} />
+      <i aria-hidden className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: at(target) }} />
+    </div>
+  );
+}
+
+/** Objetivo ajustado de hoy junto al fijo (tanda 6). Es una guía; el cumplimiento usa el fijo. */
+function AdjustedBox({ adjusted, evalDay }: { adjusted: AdjustedTarget; evalDay: ReturnType<typeof useDay>["evalDay"] }) {
+  const diff = adjusted.kcal - adjusted.fixed;
+  const { left } = adjustedMeals(adjusted, evalDay);
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2 p-3" aria-label="Objetivo ajustado de hoy">
+      <div className="flex items-baseline justify-between gap-2">
+        <b>Objetivo de hoy (ajustado)</b>
+        <span className="text-xl font-semibold tabular-nums">{formatFixed(adjusted.kcal)} kcal</span>
+      </div>
+      <p className="mt-0.5 text-sm text-muted-foreground">
+        {diff === 0
+          ? `Igual que tu objetivo fijo (${formatFixed(adjusted.fixed)} kcal): no hay nada que compensar.`
+          : `${diff > 0 ? "+" : "−"}${formatFixed(Math.abs(diff))} kcal sobre tu objetivo fijo de ${formatFixed(adjusted.fixed)} para compensar ${
+              adjusted.binding === "month" ? "el mes" : "la semana"
+            }.`}{" "}
+        {left > 0 ? `Te quedan ${formatFixed(left)} kcal hoy.` : "Ya has llegado al objetivo ajustado de hoy."}
+      </p>
+      {adjusted.warning ? (
+        <p className="mt-1 text-sm font-semibold" style={{ color: "var(--warn)" }}>
+          {adjusted.warning}
+        </p>
+      ) : null}
     </div>
   );
 }

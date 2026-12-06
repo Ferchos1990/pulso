@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { checkGoals } from "@/lib/goals-server";
 import { trackDistance, type TrackPoint } from "@/lib/logic/activity";
 import { DUP_START_MS, isDuplicateActivity } from "@/lib/logic/track-import";
 import { madridToIso } from "@/lib/logic/dates";
@@ -51,6 +52,7 @@ export async function saveRecordedActivity(
     source: "gps",
   });
   if (error) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["frequency", "distance"]);
   refresh();
   return { ok: true, id };
 }
@@ -114,6 +116,7 @@ export async function saveImportedActivity(input: unknown): Promise<ActionResult
     source: "file",
   });
   if (error) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["frequency", "distance"]);
   refresh();
   return { ok: true, id };
 }
@@ -145,6 +148,7 @@ export async function saveManualActivity(
       .eq("user_id", userId)
       .select("id");
     if (error || !data?.length) return { ok: false, error: GENERIC };
+    await checkGoals(supabase, userId, ["frequency", "distance"]);
     refresh();
     return { ok: true, id: a.id };
   }
@@ -153,6 +157,7 @@ export async function saveManualActivity(
     .from("activities")
     .insert({ ...row, id, user_id: userId });
   if (error) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["frequency", "distance"]);
   refresh();
   return { ok: true, id };
 }

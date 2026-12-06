@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { checkGoals } from "@/lib/goals-server";
 import { resolvePlanOptions } from "@/lib/meal-options-server";
 import { addDays, madridToday } from "@/lib/logic/dates";
 import { parseOptions } from "@/lib/logic/meal-options";
@@ -69,6 +70,7 @@ export async function addFoodEntry(input: unknown): Promise<ActionResult<{ name:
     fat: v.fat,
   });
   if (error) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["nutrition"]);
   return done({ name: food.name });
 }
 
@@ -90,6 +92,7 @@ export async function quickAdd(input: unknown): Promise<ActionResult> {
     fat: d.fat,
   });
   if (error) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["nutrition"]);
   return done();
 }
 
@@ -186,6 +189,7 @@ export async function logPlanOption(input: unknown): Promise<ActionResult<{ coun
     option.foods.map((f) => ({ name: f.name, food_id: f.foodId, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat })),
   );
   if (!ok) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["nutrition"]);
   return done({ count: option.foods.length });
 }
 
@@ -221,6 +225,7 @@ export async function repeatYesterday(input: unknown): Promise<ActionResult<{ co
     })),
   );
   if (!ok) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["nutrition"]);
   return done({ count: data.length });
 }
 
@@ -285,6 +290,7 @@ export async function setMealMark(input: unknown): Promise<ActionResult> {
     ? await supabase.from("meal_marks").upsert({ user_id: userId, day, meal, status }, { onConflict: "user_id,day,meal" })
     : await supabase.from("meal_marks").delete().eq("user_id", userId).eq("day", day).eq("meal", meal);
   if (error) return { ok: false, error: GENERIC };
+  await checkGoals(supabase, userId, ["nutrition"]);
   return done();
 }
 

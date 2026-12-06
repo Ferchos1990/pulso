@@ -10,8 +10,10 @@ import { activityKcal, formatKm, sportOf, workoutKcal } from "@/lib/logic/activi
 import { checkinReminder, latestWeight } from "@/lib/logic/body";
 import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey, weekdayIndex } from "@/lib/logic/dates";
 import { getWeeklyReport } from "@/lib/weekly-report";
+import { getGoalsWithProgress, getGoalYears } from "@/lib/goals-server";
+import { GoalCard } from "../metas/_components/goal-card";
 import { WeeklySummaryCard } from "@/components/weekly-summary-card";
-import { evaluateDay, periodSummary } from "@/lib/logic/nutrition";
+import { adjustedTarget, evaluateDay, periodSummary } from "@/lib/logic/nutrition";
 import { dayOf } from "@/lib/logic/periods";
 import { activeDays, parseMonthParam, rangeTotals } from "@/lib/logic/reports";
 import { formatDuration, formatFixed } from "@/lib/logic/training";
@@ -83,11 +85,15 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
   const from = month < weekStart ? month : weekStart;
   const to = monthEnd > tomorrow ? monthEnd : tomorrow;
 
+  // Comidas desde el lunes o el día 1 (lo que sea antes): semana y objetivo ajustado (tanda 6).
+  const thisMonth = startOfMonthKey(today);
+  const foodFrom = thisMonth < weekStart ? thisMonth : weekStart;
+
   const { supabase, userId } = await requireSessionUser();
   const [profile, ctx, food, body, checkin, workouts, activities, lastW, lastA] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     getNutritionContext(supabase, userId),
-    getRangeData(supabase, userId, weekStart, tomorrow),
+    getRangeData(supabase, userId, foodFrom, tomorrow),
     getBodyEntries(supabase, userId),
     getCheckinSettings(supabase, userId),
     getWorkoutsLite(supabase, userId, from, to),
@@ -99,6 +105,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
   const plan = planTargets(ctx.plan);
   const day = evaluateDay(food[today] ?? { entries: [], marks: {} }, ctx.goals, plan);
   const t = day.totals;
+  const adjusted = adjustedTarget({ today, data: food, goals: ctx.goals, plan });
   const left = ctx.goals.kcal - t.kcal;
   const weight = latestWeight(body);
   const burned =
@@ -180,11 +187,26 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
           <p className="text-sm text-muted-foreground">
             {formatFixed(t.kcal)} de {formatFixed(ctx.goals.kcal)} kcal{burned ? ` · ~${formatFixed(burned)} quemadas` : ""}
           </p>
+          <p className="text-sm">
+            <b>Objetivo de hoy: {formatFixed(adjusted.kcal)} kcal</b>{" "}
+            <span className="text-muted-foreground">
+              {adjusted.kcal !== adjusted.fixed ? `(ajustado; fijo ${formatFixed(adjusted.fixed)})` : "(igual que el fijo)"}
+            </span>
+          </p>
+          {adjusted.warning ? (
+            <p className="text-sm" style={{ color: "var(--warn)" }}>
+              {adjusted.warning}
+            </p>
+          ) : null}
           <Macro label="Proteína" value={t.protein} goal={ctx.goals.protein} color="var(--gym)" />
           <Macro label="Hidratos" value={t.carbs} goal={ctx.goals.carbs} color="var(--food)" />
           <Macro label="Grasa" value={t.fat} goal={ctx.goals.fat} color="var(--body)" />
         </div>
       </section>
+
+      <Suspense fallback={<BlockSkeleton />}>
+        <GoalsLoader supabase={supabase} userId={userId} today={today} />
+      </Suspense>
 
       <h2 className={h2}>Empezar</h2>
       <QuickActions userId={userId} lastWeight={weight} />
@@ -252,6 +274,48 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
         </p>
       )}
     </>
+  );
+}
+
+/** Tarjeta de metas (tanda 6): progreso de las metas activas del año. */
+async function GoalsLoader({ supabase, userId, today }: { supabase: Parameters<typeof getWeeklyReport>[0]; userId: string; today: string }) {
+  const year = Number(today.slice(0, 4));
+  const [items, years] = await Promise.all([getGoalsWithProgress(supabase, userId, year, today), getGoalYears(supabase, userId)]);
+  const review = today.slice(5, 7) === "01" && years.includes(year - 1);
+  const active = items.filter((i) => !i.progress.done);
+  const shown = (active.length ? active : items).slice(0, 3);
+  return (
+    <section aria-labelledby="metas-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="metas-title" className="font-heading text-2xl font-bold">
+          Metas {year}
+        </h2>
+        <Link href="/metas" className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">
+          {items.length ? "Ver todas" : "Crear metas"}
+        </Link>
+      </div>
+      {review ? (
+        <Link href={`/metas/revision?anio=${year - 1}`} className="mt-1 block rounded-xl bg-food/10 p-3 font-semibold text-food hover:bg-food/15">
+          Revisa tus metas de {year - 1} y cópialas a {year} →
+        </Link>
+      ) : null}
+      {items.length ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {items.filter((i) => i.progress.done).length} de {items.length} cumplidas
+          </p>
+          <div className="mt-2 flex flex-col gap-2">
+            {shown.map(({ goal, progress }) => (
+              <GoalCard key={goal.id} goal={goal} progress={progress} compact />
+            ))}
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Ponte metas para este año: entrenar X veces por semana, recorrer X km, llegar a un peso… Pulso calcula el progreso con lo que ya registras.
+        </p>
+      )}
+    </section>
   );
 }
 

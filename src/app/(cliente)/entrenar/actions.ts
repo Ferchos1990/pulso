@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { checkGoals } from "@/lib/goals-server";
 import { isDayKey, startOfWeekKey } from "@/lib/logic/dates";
 import type { LoggedSet } from "@/lib/logic/training";
 import {
@@ -232,6 +233,7 @@ export async function saveWorkout(input: unknown): Promise<ActionResult<{ id: st
   }
   if (oldSetIds.length) await supabase.from("workout_sets").delete().in("id", oldSetIds);
 
+  await checkGoals(supabase, userId, ["frequency", "strength"]);
   revalidatePath("/", "layout");
   return { ok: true, id: workoutId };
 }

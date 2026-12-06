@@ -12,8 +12,8 @@
 |---|---|
 | `pro_can(cliente, alcance)` | Devuelve `true` si el usuario actual es profesional con vínculo **activo**, ha verificado **MFA** (`aal2`) y el cliente activó ese alcance (`training`, `nutrition`, `body`, `activity`, `assign_training`, `assign_nutrition`, `any`) |
 | `is_linked(otro)` | Hay vínculo activo en cualquier sentido. Solo para ver nombres y ejercicios o alimentos personalizados |
-| Políticas RLS | En las 24 tablas (23 de 0001 + `pro_archived_measurements` de 0008). Patrón: "es mío" **o** `pro_can(dueño, bloque)`. Única lectura sin sesión: el catálogo base de alimentos y ejercicios (0009), sin datos personales |
-| RPC | `create_invitation`, `accept_invitation`, `set_link_permissions`, `revoke_link`, `log_access`. Son la única forma de crear o cambiar vínculos y permisos. `assign_routine_template` (0007) copia plantillas con los permisos del profesional (SECURITY INVOKER) |
+| Políticas RLS | En las 28 tablas (23 de 0001 + `pro_archived_measurements` de 0008 + `deload_weeks` de 0012 + `goals`, `goal_events` y `push_subscriptions` de 0014). Patrón: "es mío" **o** `pro_can(dueño, bloque)`. Única lectura sin sesión: el catálogo base de alimentos y ejercicios (0009), sin datos personales |
+| RPC | `create_invitation`, `accept_invitation`, `set_link_permissions`, `revoke_link`, `log_access`. `save_push_subscription` (0014) guarda la suscripción push del dispositivo para el usuario actual (si el dispositivo era de otra cuenta, pasa a la actual). Son la única forma de crear o cambiar vínculos y permisos. `assign_routine_template` (0007) copia plantillas con los permisos del profesional (SECURITY INVOKER) |
 
 ## Matriz de acceso del profesional
 
@@ -29,6 +29,8 @@
 | Actividades y recorridos | `share_activity` | No |
 | Notas privadas | Solo las suyas | Con vínculo activo. Archivadas (cliente borrado): solo leer y eliminar |
 | Mediciones en consulta archivadas (`pro_archived_measurements`) | Solo las suyas | No (solo eliminar) |
+| Metas (0014) | Las de frecuencia, distancia y fuerza con `share_training`; las de cuerpo y nutrición con `share_nutrition` (columna `block` + `pro_can`). El progreso solo usa los bloques que también se comparten (Cuerpo, Actividad) | No |
+| Celebraciones de metas y suscripciones push | Nunca | No |
 | Comentarios | Solo su conversación con el cliente (`pro_id`), con vínculo activo | En su conversación, con vínculo activo |
 
 ## Ciclo de vida del vínculo
@@ -41,6 +43,8 @@
 ## Registro de accesos
 
 Cada vez que el panel profesional carga un bloque de un cliente, el servidor llama a `log_access(cliente, bloque)` (como mucho un registro cada 30 minutos por bloque). El cliente lo ve en *Ajustes › Accesos a mis datos*.
+
+La pestaña **Metas** (tanda 6) registra `training` y/o `nutrition` según los bloques que muestra, y además `body` o `activity` si lee esos datos para calcular el progreso.
 
 En el panel (H9): la lista de clientes registra los bloques que usa para el semáforo (nutrición, entrenamiento, cuerpo y actividad, si se comparten) y cada pestaña de la ficha registra el suyo. Se registra **antes** de leer los datos; si el registro falla, no se muestran. Los enlaces a las pestañas no se precargan y el registro espera a la navegación real.
 

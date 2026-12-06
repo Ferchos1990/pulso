@@ -33,6 +33,17 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] **Resumen de la semana pasada**: frases sencillas (entrenos, cumplimiento, kcal medias, peso medio y cambio, cintura si la medí). El **lunes** sale arriba con la etiqueta «Nuevo»; el resto de días, más abajo.
 - [ ] En la tarjeta: «Peso y cumplimiento del plan» y «Calorías consumidas y gastadas», cada una con su frase y su mini gráfico (al tocar veo el valor).
 - [ ] La barra de abajo tiene **5 pestañas** (Hoy, Entrenar, Actividad, Comida, Cuerpo); ya no hay Informes.
+- [ ] Junto a las kcal sale **«Objetivo de hoy: X kcal»** (ajustado o «igual que el fijo») y, si toca, el aviso de que no se puede compensar.
+- [ ] La tarjeta **Metas** muestra las metas activas con su barra; «Crear metas» o «Ver todas» lleva a Metas. En enero, si tuve metas el año anterior, invita a revisarlas.
+
+### Metas
+- [ ] Creo una meta de cada tipo: frecuencia (p. ej. gimnasio 3 por semana), distancia (correr 500 km en el año), fuerza (press banca 100 kg, por peso máximo o 1RM estimado), cuerpo (peso 75 kg) y nutrición (80 % de las semanas).
+- [ ] Cada una muestra la barra, el valor actual, lo que falta y si voy a buen ritmo; las semanales o mensuales, cuántas semanas o meses he cumplido (cuadritos verdes y rojos).
+- [ ] Al guardar el registro que cumple una meta o una semana (p. ej. el 3.er entreno de la semana) aparece la **celebración**, una sola vez.
+- [ ] Cambio el objetivo de una meta y la borro.
+- [ ] **Avisos:** con Pulso **añadida a la pantalla de inicio**, en *Ajustes › Metas* activo «Avisarme al cumplir una meta», doy permiso y pulso «Enviar una notificación de prueba»: llega al iPhone. Al cumplir una meta llega «¡Meta cumplida! 🎉» y al tocarla se abre Metas. El aviso no enseña pesos ni medidas.
+- [ ] Desactivo el interruptor (o cierro sesión) y ya no llegan avisos a ese iPhone.
+- [ ] **Revisión anual** («Revisión anual» al final de Metas): veo cuántas cumplí y hasta dónde llegué; copio algunas al año siguiente cambiando el valor. Los años pasados salen como «archivo» y no se pueden cambiar.
 
 ### Entrenar
 - [ ] Creo una rutina con varios ejercicios (series, reps, descanso, superserie, nota).
@@ -82,6 +93,11 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] La etiqueta del **tipo de objetivo** (mantenimiento, déficit o superávit) sale en Comida y «Ver plan» explica la regla.
 - [ ] Cambio el tipo en *Ajustes › Objetivos diarios* y los veredictos cambian.
 - [ ] Resumen semana / mes / año y kcal que quedan para cerrar la semana.
+- [ ] El gráfico del resumen tiene una **franja sombreada** con el rango que cumple el día (más estrecha en déficit y superávit), y la leyenda dice entre qué kcal.
+- [ ] La barra de calorías del día y la de cada toma tienen su franja sombreada (rango de ese día o toma) y una marca en el objetivo; se pone roja si paso del máximo.
+- [ ] **Objetivo ajustado (hoy):** si los días anteriores de la semana o del mes me pasé, el «Objetivo de hoy (ajustado)» baja; si me quedé corto, sube. Nunca baja del 80 % (75 % en déficit) ni pasa del máximo del día; si no llega, sale el aviso («esta semana no llegas al objetivo sin bajar del mínimo; repártelo en la siguiente»).
+- [ ] Las tomas que me faltan muestran «Para compensar hoy: unas X kcal», repartidas según mi plan. «Ver plan» explica cómo se calcula. El veredicto del día sigue usando el objetivo fijo.
+- [ ] En días pasados no sale el objetivo ajustado.
 - [ ] **Opciones del plan:** en *Ajustes › Plan por comidas*, añado a Desayuno una opción con dos alimentos y sus gramos; veo el total. Guardo.
 - [ ] En Comida, Desayuno muestra «+ Opción 1 · X kcal»: al tocarlo se anotan los dos alimentos al instante y el veredicto cambia. «Ver plan» muestra las opciones.
 - [ ] **Repetir lo de ayer:** si ayer anoté algo en una toma, el botón «↻ Repetir lo de ayer» lo copia a hoy.
@@ -112,6 +128,7 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Campana y descanso por defecto.
 - [ ] Importar desde Pulso v1 con un archivo de prueba: resumen, importación y, al repetir, **no duplica**.
 - [ ] Las páginas legales se abren y el aviso de bienestar está visible.
+- [ ] *Ajustes › Metas*: «Abrir metas» y el interruptor de avisos (apagado al principio) con la explicación del iPhone.
 - [ ] Borrar cuenta (**solo con una cuenta de prueba**): hay que escribir BORRAR y después no se puede entrar.
 
 ### Profesionales (como cliente)
@@ -149,6 +166,7 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] **Actividad:** veo sus salidas con mapa.
 - [ ] **Notas privadas:** escribo una; el cliente no la ve.
 - [ ] **Comentarios:** escribo uno y el cliente lo ve en Hoy.
+- [ ] **Metas:** con permiso de entrenamiento veo sus metas de frecuencia, distancia y fuerza; con nutrición, las de nutrición y cuerpo. Sin esos permisos: «El cliente no comparte este bloque». Si falta el permiso de Cuerpo o Actividad, la meta avisa de que el progreso no se puede calcular. El cliente ve el acceso en *Accesos a mis datos*.
 
 ### Plantillas
 - [ ] Creo una plantilla de rutina y la asigno a uno o varios clientes; solo se asigna a quien lo permite.

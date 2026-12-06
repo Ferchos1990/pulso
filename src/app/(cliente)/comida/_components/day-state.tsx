@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, use, useOptimistic, useState, useTransition } from "react";
-import { evaluateDay, type DayEval, type Goals, type Mark, type Meal, type MealPlan } from "@/lib/logic/nutrition";
+import { evaluateDay, type AdjustedTarget, type DayEval, type Goals, type Mark, type Meal, type MealPlan } from "@/lib/logic/nutrition";
 import { applyDayChange, type DayChange, type DayState } from "@/lib/logic/optimistic";
 import type { EntryView } from "../data";
 
@@ -19,6 +19,8 @@ type Ctx = {
   entries: EntryView[];
   evalDay: DayEval;
   goals: Goals;
+  /** Objetivo ajustado de hoy (tanda 6); null en días pasados. */
+  adjusted: AdjustedTarget | null;
   error?: string;
   clearError: () => void;
   /** Aplica el cambio al momento y guarda en segundo plano. */
@@ -40,8 +42,10 @@ export function DayProvider({
   marks,
   goals,
   plan,
+  adjusted = null,
   children,
 }: {
+  adjusted?: AdjustedTarget | null;
   entries: EntryView[];
   marks: Partial<Record<Meal, Mark>>;
   goals: Goals;
@@ -67,7 +71,7 @@ export function DayProvider({
 
   const evalDay = evaluateDay(state, goals, plan);
   return (
-    <DayCtx value={{ entries: state.entries, evalDay, goals, error, clearError: () => setError(undefined), run }}>
+    <DayCtx value={{ entries: state.entries, evalDay, goals, adjusted, error, clearError: () => setError(undefined), run }}>
       {children}
     </DayCtx>
   );
