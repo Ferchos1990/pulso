@@ -3,6 +3,16 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Tanda 5 · Barras por toma, «Desde» en Cuerpo, sin comidas libres, Alimentos e importar recorridos — 06-12-2026
+- **Barras por toma:** desayuno, comida y cena muestran las mismas barras que el total del día (kcal, proteína, hidratos y grasa, con los mismos colores) frente al objetivo de esa toma.
+- **«Desde» en Cuerpo:** fecha de inicio de los gráficos, la tabla, las variaciones y el Excel, con accesos rápidos «Última medición del entrenador», «Último mes», «Últimos 3 meses» y «Todo». Tarjetas con la variación de peso, % graso, cintura y Σ pliegues desde esa fecha. Se recuerda la última elección en el dispositivo. También en el panel del profesional.
+- **Sin comidas libres:** desaparece la marca «Libre» y la regla de libres por semana. Las marcas «Libre» de días pasados cuentan como no marcadas (cálculo automático); los datos no se borran. La importación del v1 ya no trae las marcas «libre».
+- **Alimentos** (`/comida/alimentos`, desde la cabecera de Comida y desde Ajustes): lista con buscador, filtros por categoría y por origen, valores por 100 g; crear, editar y borrar los propios (al borrar avisa de cuántos registros lo usan y los conserva); «Duplicar y editar» para los base.
+- **Importar recorrido** en Actividad: uno o varios archivos GPX o TCX desde Archivos del iPhone; Pulso lee fecha, duración, distancia, recorrido y desnivel en el propio teléfono, aplica los filtros de GPS de la grabación, muestra un resumen, evita duplicados (misma hora de inicio y duración parecida) y guarda con origen «archivo». Se ve con el mismo mapa.
+- Migración **0013** (`activities.source` y `activities.elevation_gain_m`; las actividades existentes se clasifican sin borrar nada) aplicada en pulso-dev; `rls_checks.sql` ampliado (sección 15) y en verde. Tipos regenerados.
+- Tests: 313 de Vitest (nuevo `tanda5.test.ts`), nuevo `e2e/tanda5.spec.ts`; lint, typecheck, build y Playwright en verde (0 usuarios de prueba al terminar).
+- Limpieza: borradas las copias « 2» de `e2e/global-setup` y `global-teardown` (idénticas) y apartada una carpeta `src/app/(cliente)/informes/` que la sincronización del Escritorio había resucitado (la pestaña se eliminó en la tanda 4).
+
 ## Limpieza de usuarios de los tests — 29-11-2026
 - **Borrados 15 usuarios** que habían dejado los tests de Entrenar en pulso-dev («Entrenar E2E», `e2e-…@example.com`), con todos sus datos (15 rutinas y 2 entrenos, en cascada). Solo emails `@example.com`; ningún otro usuario tocado. No tenían vínculos, notas ni invitaciones con otros usuarios.
 - **Tests:** todos los usuarios de prueba son `test+…@example.com` y llevan la marca de su ejecución. Limpieza en tres capas: `afterEach` en cada spec (sin fallar si el usuario no llegó a crearse), `e2e/global-teardown.ts` al terminar (borra todos los de la ejecución aunque fallen tests) y `e2e/global-setup.ts` al empezar (borra los de ejecuciones cortadas hace más de 2 h). `deleteTestUser` se niega a borrar cualquier email que no sea `test+…@example.com`. Comprobado con un test que falla a propósito.

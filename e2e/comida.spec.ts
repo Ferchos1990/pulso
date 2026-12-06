@@ -67,11 +67,17 @@ test("anota un día: buscador, añadido rápido, alimento propio, marcas, editar
   // El desayuno corto queda compensado
   await expect(breakfast.getByText("✓ Compensada")).toBeVisible();
 
-  // Marca manual y quitarla
-  await breakfast.getByRole("button", { name: "Libre" }).click();
-  await expect(breakfast.getByText("Comida libre")).toBeVisible();
-  await expect(page.getByText("Día con comida libre")).toBeVisible();
-  await breakfast.getByRole("button", { name: "Libre" }).click();
+  // Barras de kcal y macros en cada toma, como en el total del día (tanda 5)
+  await expect(breakfast.getByRole("meter", { name: "Calorías de desayuno" })).toBeVisible();
+  await expect(breakfast.getByRole("meter", { name: "Proteína de desayuno" })).toBeVisible();
+  await expect(breakfast.getByRole("meter", { name: "Hidratos de desayuno" })).toBeVisible();
+  await expect(breakfast.getByRole("meter", { name: "Grasa de desayuno" })).toBeVisible();
+
+  // Marca manual y quitarla. Ya no existe la marca «Libre» (tanda 5).
+  await expect(breakfast.getByRole("button", { name: "Libre" })).toHaveCount(0);
+  await breakfast.getByRole("button", { name: "✗ No" }).click();
+  await expect(breakfast.getByText("✗ No cumple")).toBeVisible();
+  await breakfast.getByRole("button", { name: "✗ No" }).click();
   await expect(breakfast.getByText("✓ Compensada")).toBeVisible();
 
   // Ver plan

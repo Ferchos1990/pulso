@@ -60,6 +60,11 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Las actividades antiguas con recorrido siguen mostrando su mapa.
 - [ ] Edito y borro una actividad; al editar se conserva el recorrido.
 - [ ] **Informes**: por deporte (sesiones, horas, km, kcal) y Excel.
+- [ ] **Importar recorrido:** grabo una salida con Open GPX Tracker (o Strava) con el iPhone bloqueado y exporto el GPX a Archivos. En Actividad toco «Importar recorrido (GPX o TCX)», leo la ayuda y elijo el archivo (puedo elegir varios).
+- [ ] El resumen muestra fecha y hora, km, duración y desnivel de cada archivo; el deporte se propone solo (si el archivo lo dice) y puedo cambiarlo.
+- [ ] Guardo: se abre la actividad con su **mapa**, «Desnivel positivo» e «Importada de un archivo».
+- [ ] Si vuelvo a elegir el mismo archivo, dice «Ya tienes esta actividad en Pulso» y no deja guardarla otra vez.
+- [ ] Un archivo que no es GPX/TCX, o sin horas, muestra un mensaje claro y no se importa.
 
 ### Comida
 - [ ] Solo hay **tres tomas**: desayuno, comida y cena (sin merienda).
@@ -67,7 +72,12 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Al poner gramos veo las kcal en vivo; al añadir se ve **al instante**.
 - [ ] Añadido rápido (solo kcal y macros) y crear un alimento propio con categoría.
 - [ ] Cada toma muestra su veredicto con motivo («Te pasaste…», «Falta proteína»…).
-- [ ] Marcas manuales: Cumplida, Ayuno, No, Libre; quitar la marca vuelve al cálculo automático.
+- [ ] Cada toma muestra **cuatro barras** (calorías, proteína, hidratos y grasa) frente al objetivo de esa toma, con los mismos colores que el total del día.
+- [ ] Marcas manuales: Cumplida, Ayuno y No (**ya no hay «Libre»**); quitar la marca vuelve al cálculo automático.
+- [ ] Un día pasado que tenía una toma marcada como «Libre» ahora se calcula solo (como si no tuviera marca).
+- [ ] **Alimentos:** el botón «Alimentos» de la cabecera de Comida (y *Ajustes › Alimentos*) abre la lista con buscador, filtros por categoría y «Todos / Míos / Base», con valores por 100 g.
+- [ ] Creo un alimento, lo edito y lo borro. Si lo había usado en una comida, al borrar me dice cuántos registros lo usan, y esos registros siguen en Comida.
+- [ ] Un alimento base no se puede editar: «Duplicar y editar» crea una copia mía («… (mío)») que puedo cambiar.
 - [ ] Un día completo dentro del objetivo convierte en **compensada** una toma que no cumplía.
 - [ ] La etiqueta del **tipo de objetivo** (mantenimiento, déficit o superávit) sale en Comida y «Ver plan» explica la regla.
 - [ ] Cambio el tipo en *Ajustes › Objetivos diarios* y los veredictos cambian.
@@ -88,6 +98,9 @@ Si algo falla, apunta qué hiciste, qué pasó y qué esperabas, y pásaselo a C
 - [ ] Tocar una fila abre el registro para editarlo o borrarlo.
 - [ ] Gráficos: al tocar veo el valor; la línea de tendencia y comparar dos medidas funcionan.
 - [ ] **Descargar en Excel** funciona.
+- [ ] **«Desde»:** en Registro (encima del histórico) y en Informes elijo «Último mes», «Últimos 3 meses», «Todo» o una fecha: la tabla, los gráficos, las variaciones y el Excel empiezan en esa fecha. Las tarjetas de variación muestran el cambio desde el primer registro del periodo.
+- [ ] «Última medición del entrenador» empieza en la última medición que registró mi entrenador (si no hay ninguna, el botón sale desactivado).
+- [ ] Cierro la app y vuelvo: sigue elegida la última opción.
 - [ ] Cambio la frecuencia de aviso de peso y de medidas.
 
 ### ~~Informes (consolidado)~~

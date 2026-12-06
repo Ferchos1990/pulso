@@ -1,6 +1,6 @@
 # ROADMAP · Pulso
 
-> Estado a **29-11-2026**. Lo hecho, en detalle, está en [`CHANGELOG.md`](../CHANGELOG.md).
+> Estado a **06-12-2026**. Lo hecho, en detalle, está en [`CHANGELOG.md`](../CHANGELOG.md).
 > Cuando se termine o aparezca un pendiente, se actualiza este archivo.
 
 ## Estado de las entregas
@@ -23,10 +23,11 @@
 | GPS | GPS de vuelta como opción principal en Actividad, aviso previo, huecos por bloqueo, pantalla encendida | ✅ Hecha | #18 |
 | Datos de prueba | Reglas para los usuarios de prueba reales de pulso-dev; tests solo con emails `test+` | ✅ Hecha | #19 |
 | Limpieza e2e | Borrados 15 usuarios huérfanos de los tests; limpieza garantizada aunque fallen | ✅ Hecha | #20 |
+| Tanda 5 | Barras por toma, «Desde» en Cuerpo, sin comidas libres, pantalla Alimentos, importar recorridos GPX/TCX | ✅ Hecha | #21 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
-Comprobado el 29-11-2026 (tanda 4): las 12 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
-lint, typecheck, 293 tests y build en verde.
+Comprobado el 06-12-2026 (tanda 5): las 13 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
+lint, typecheck, 313 tests, build y Playwright en verde.
 
 ## Pendientes
 
@@ -82,6 +83,14 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] Open Food Facts: los valores vienen de una base abierta; valorar aviso de atribución en la página legal y revisar la licencia ODbL en la revisión legal.
 - [ ] Resumen semanal: sin aviso push (llegará con las notificaciones, fase 2).
 
+### 4c. Pendientes de la tanda 5
+
+- [ ] **Importar FIT** (el formato binario de Garmin y Coros): de momento solo GPX y TCX.
+- [ ] Importar recorrido: el deporte se elige para todos los archivos de una vez (no uno por archivo). No se leen pulsaciones ni cadencia.
+- [ ] El desnivel solo se calcula en actividades importadas con altitud (la grabación propia no guarda altitud).
+- [ ] «Desde» en Cuerpo se recuerda en cada dispositivo (no se sincroniza entre el iPhone y el ordenador).
+- [ ] `user_settings.free_meals_per_week` y las marcas `free` antiguas siguen en la base de datos sin uso; se pueden borrar en una migración futura si Fernando lo aprueba.
+
 ### 5. Fase 2 (después del piloto)
 
 - [ ] Pagos con Stripe para profesionales (tabla `subscriptions` ya creada, sin usar).
@@ -95,7 +104,7 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 Objetivo: que las actividades de Garmin, Coros, Polar, Suunto, Apple Watch, etc. lleguen a Pulso
 y **el entrenador pueda verlas** (con el permiso de actividad del cliente).
 
-1. [ ] **Importar archivos FIT, GPX y TCX** desde Actividad. Funciona con cualquier marca, sin acuerdos con terceros, y encaja con `activities.track`. Es el primer paso.
+1. [x] **Importar archivos GPX y TCX** desde Actividad (tanda 5). Funciona con cualquier marca, sin acuerdos con terceros, y encaja con `activities.track`. [ ] Falta **FIT**.
 2. [ ] **Agregador europeo** (un servicio que conecta con muchas marcas a la vez, con servidores en la UE) para sincronizar sin subir archivos. Requiere contrato de encargo y actualizar privacidad/EIPD.
 3. [ ] **Apple Salud (HealthKit) y Health Connect (Android)**: solo con **app nativa** (Expo), que también da GPS en segundo plano.
 4. ❌ **Strava: evitar.** Sus condiciones de API no permiten mostrar los datos de un usuario a otras personas, así que el entrenador no podría verlos.

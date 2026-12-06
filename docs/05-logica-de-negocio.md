@@ -1,6 +1,6 @@
 # 05 · Lógica de negocio
 
-> Actualizado el 29-11-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (293 en total). Las añadidas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tanda 4) están marcadas con su tanda.
+> Actualizado el 06-12-2026. Todas las reglas del Pulso v1 están **portadas** a funciones puras en `src/lib/logic/` con tests de Vitest (313 en total). Las añadidas o cambiadas después del v1 (tipo de objetivo, informes por sección, consolidado, tabla de Cuerpo, tandas 4 y 5) están marcadas con su tanda.
 
 Las reglas de origen están en `legacy/pulso-v1.html` y Fernando las ha validado usándolas. Si una regla parece mejorable, propónla antes de cambiarla y actualiza este documento.
 
@@ -41,6 +41,14 @@ Con las series de la última sesión del ejercicio y el rango objetivo `lo-hi`:
 - Ritmo: correr y caminar en min/km; remo en min/500 m; natación en min/100 m; bici, vela y otros en km/h.
 - GPS: descartar lecturas con precisión > 40 m, desplazamientos < 4 m y velocidades > 25 m/s. Al reanudar tras una pausa se empieza un segmento nuevo (no se suma la distancia del hueco).
 - **Huecos por bloqueo (nuevo, `detectGap` / `markGap`):** si, grabando sin pausa, la página no ha estado visible y en marcha durante más de 20 s (iPhone bloqueado, otra app o recarga de Safari), el siguiente punto empieza un segmento nuevo y **no se suma la distancia entre el último punto antes del hueco y el primero después**. El tiempo sigue contando. Se avisa al usuario («GPS cortado durante X»).
+- **Importar recorrido (tanda 5, `track-import.ts`):** el usuario elige uno o varios archivos GPX o TCX y el deporte (se propone el que indique el archivo: `<type>` en GPX, `Sport` en TCX). El archivo se lee en el dispositivo:
+  - Puntos con hora de cada tramo (`<trkseg>` en GPX, `<Track>` en TCX); sin horas no se puede importar.
+  - Mismos filtros que la grabación propia (`applyFix`): desplazamientos < 4 m y velocidades > 25 m/s se descartan (los archivos no traen precisión: se toman como buenos). Cada tramo nuevo no suma la distancia del hueco.
+  - Duración = suma de la duración de cada tramo (los huecos entre tramos no cuentan, como las pausas). Menos de 10 s: no se importa.
+  - **Desnivel positivo** con histéresis de 3 m (se ignoran subidas y bajadas menores, que son ruido).
+  - Máximo 15 000 puntos (se reduce conservando inicios de tramo y final).
+  - **Duplicados** (`isDuplicateActivity`): misma hora de inicio (±1 min) y duración parecida (±10 % o ±1 min, lo mayor). Se avisan en el resumen y no se importan; el servidor lo vuelve a comprobar al guardar.
+  - Se guarda con origen `file` y se ve con el mismo mapa que las grabadas.
 - Recorrido dibujado como polilínea proyectada (equirectangular con corrección por coseno de la latitud). En v2 puede usarse un mapa (MapLibre + teselas con atribución) porque ya no hay restricciones de iframe.
 
 ## Nutrición y adherencia
@@ -68,11 +76,11 @@ Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre
 - proteína < mínimo → **no cumple** ("Falta proteína").
 - kcal < mínimo (70 %) del objetivo → **no cumple** ("Te quedaste corto"; en déficit, "Demasiado por debajo del objetivo…").
 - En otro caso → **cumple**.
-- La marca manual (`ok`, `no`, `free`, `fast`) manda sobre el cálculo.
+- La marca manual (`ok`, `no`, `fast`) manda sobre el cálculo.
+- ~~Marca «Libre» (`free`)~~: **eliminada en la tanda 5.** Las marcas «Libre» guardadas en días pasados cuentan como **no marcadas** (`toMark`): se aplica el cálculo automático (y si la toma no tiene alimentos, queda sin estado y el día, en curso).
 
 ### Objetivo diario y compensación (`dayEval`)
 - El día está **completo** cuando las tres tomas tienen alimentos o marca manual. Si no, está "en curso".
-- Si alguna toma es libre → día "con comida libre".
 - kcal > máximo del día (110 % en mantenimiento) → fuera.
 - kcal < mínimo del día (80 % en mantenimiento) → fuera, salvo que haya algún ayuno.
 - proteína < 85 % del objetivo → fuera.
@@ -80,27 +88,33 @@ Con las kcal y la proteína anotadas en la toma (márgenes según el tipo; entre
 - **Compensación:** si el día está dentro, toda toma que no cumplía por sí sola (sin marca manual) pasa a **compensada** y cuenta como cumplida.
 
 ### Cumplimiento de un periodo (`adhStats`)
-- Cumplidas = `ok` + `fast` + compensadas + libres hasta `free_meals_per_week` × semanas del periodo.
-- Total = tomas con estado (`ok`, `no`, `free`, `fast`, compensada).
+- Cumplidas = `ok` + `fast` + compensadas.
+- Total = tomas con estado (`ok`, `no`, `fast`, compensada).
+- ~~Libres hasta `free_meals_per_week` × semanas~~: eliminado en la tanda 5 (la columna se conserva, sin uso).
 - % = cumplidas / total. Objetivo por defecto 80 % (`adherence_target_pct`).
 
 ### Resumen por periodo (`periodSum`) — semana, mes, año
 - % de comidas cumplidas (arriba).
-- % de días en objetivo = días dentro / (días dentro + días fuera). Los días con libre y los incompletos no cuentan.
+- % de días en objetivo = días dentro / (días dentro + días fuera). Los días incompletos no cuentan.
 - Balance de kcal = Σ (kcal del día − objetivo) solo en días completos.
 - Media diaria de kcal y macros de los días con registros.
-- Gráfico: kcal por día (semana, mes) o media mensual (año) con línea del objetivo y colores dentro / fuera / libre / incompleto.
+- Gráfico: kcal por día (semana, mes) o media mensual (año) con línea del objetivo y colores dentro / fuera / incompleto.
 - **Semana actual:** kcal que quedan para cerrar la semana en objetivo = objetivo × (días completos pasados + días restantes) − kcal de días completos − kcal de hoy si aún no está completo; dividido entre los días restantes (hoy incluido si no está completo). Si la media resultante < mínimo diario del tipo de objetivo (80 % en mantenimiento), avisar "compensa poco a poco". En el gráfico del año, un mes está fuera si su media supera el máximo diario del tipo.
 
 ## Cuerpo
 - Recordatorios independientes para peso y medidas: semanal (toca si el último registro es anterior al lunes de esta semana) o mensual (anterior al día 1 del mes).
 - Variación de peso a 7 y 30 días; gráfico por registro, por semanas o por meses (media del periodo).
+- **«Desde» (tanda 5, `body-since.ts`):** fecha de inicio de los gráficos, la tabla, las variaciones y el Excel (en Registro y en Informes; también en el panel del profesional). Accesos rápidos: **Última medición del entrenador** (la última registrada por un profesional; desactivado si no hay), **Último mes** y **Últimos 3 meses** (mismo día del mes, ajustado a fin de mes) y **Todo**; o una fecha a mano. Las variaciones (peso, % graso, cintura, Σ pliegues, cada medida y pliegue, y las diferencias de la tabla) se calculan desde el primer registro del rango. Con fecha, «Cada registro» muestra todos los del rango (sin fecha, los 40 últimos, como antes) y «Por semanas/meses» va desde el periodo que contiene la fecha. La media de 7 días del primer día usa también los días anteriores. La cabecera (peso, media de 7 días y su variación a 7 y 30 días) no cambia. La elección se recuerda en el dispositivo (`localStorage`, solo la preferencia).
 - Pliegues ISAK: 8 sitios; se guarda el sumatorio. (Pendiente, fase 2: % graso por fórmulas a elegir por el profesional y somatotipo.)
 - Gráficos (tanda 3): valor al tocar, línea de tendencia y comparación de dos medidas en dos gráficos sincronizados.
 - **Media de 7 días (tanda 4, `weightTrend`):** peso de cada día = media de sus registros; media de 7 días en un día = media de los pesos diarios de ese día y los 6 anteriores. En «Evolución › Peso › Cada registro» se dibuja como línea sobre los puntos. La variación a 7 y 30 días de la cabecera compara la media del último día con peso con la media de 7 y 30 días antes (sustituye a la comparación de pesos sueltos del v1). La cabecera muestra además la última cintura y la última suma de pliegues con su cambio frente a la medida anterior.
 
 ## Calendario
 Cada día muestra un punto azul si hubo gimnasio y uno turquesa si hubo otra actividad. Tocar un día lista lo hecho y permite añadir un entreno o actividad con esa fecha.
+
+## Comida por tomas y alimentos (tanda 5)
+- Cada toma muestra las **mismas barras que el total del día** (kcal, proteína, hidratos y grasa, con los mismos colores) frente al objetivo de esa toma (`mealTarget`).
+- **Alimentos** (`/comida/alimentos`, desde la cabecera de Comida y desde Ajustes): base y propios con valores por 100 g, buscador y filtros por categoría y por origen (todos, míos, base). Los propios se crean, editan (con opción de recalcular los registros que los usan) y borran; al borrar se avisa de cuántos registros lo usan y esos registros se conservan (`food_id` pasa a nulo). Los base no se editan: «Duplicar y editar» crea una copia propia.
 
 ## Comida rápida (tanda 4)
 - **Opciones del plan** (`meal-options.ts`): hasta 8 por toma y 15 alimentos por opción. Botón «+ Opción N · X kcal» en cada toma; nombre por defecto «Desayuno · Opción 2». Anotar una opción añade cada alimento como entrada normal (cuenta para veredictos y compensación como cualquier otra).

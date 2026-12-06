@@ -45,8 +45,9 @@ test("importa y, si se repite, no duplica", async ({ page }) => {
     await page.getByLabel("Archivo de copia (JSON)").setInputFiles(FIXTURE);
     await page.getByRole("button", { name: "Importar", exact: true }).click();
     await expect(page.getByText(/Importación terminada/)).toBeVisible({ timeout: 30_000 });
-    if (vez === 1) await expect(page.getByText(/^Importación terminada: 21 registros nuevos/)).toBeVisible();
-    else await expect(page.getByText("Importación terminada: 0 registros nuevos; 21 ya estaban y no se han duplicado.")).toBeVisible();
+    // 20: la marca «libre» del v1 ya no se importa (tanda 5).
+    if (vez === 1) await expect(page.getByText(/^Importación terminada: 20 registros nuevos/)).toBeVisible();
+    else await expect(page.getByText("Importación terminada: 0 registros nuevos; 20 ya estaban y no se han duplicado.")).toBeVisible();
     await page.getByRole("button", { name: "Importar otro archivo" }).click();
   }
   expect(await countRows("workouts", user.id)).toBe(2);
