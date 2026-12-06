@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/logic/dates";
 import { DEFAULT_GOAL_TYPE, isFoodCategory, isGoalType, toMark, type FoodCategory } from "@/lib/logic/nutrition";
-import type { DayData, EntryMeal, Goals, Mark, Meal, MealPlan, MealPlanTarget } from "@/lib/logic/nutrition";
+import type { DayData, EntryMeal, Goals, Meal, MealPlan, MealPlanTarget } from "@/lib/logic/nutrition";
 import { getBaseFoods, type BaseFoodRow } from "@/lib/catalog";
 import { parseOptions, type PlanOption } from "@/lib/logic/meal-options";
 import type { Database } from "@/lib/supabase/types";
