@@ -119,19 +119,22 @@ Cada meta pertenece a un **año** y tiene tipo, valor objetivo y periodo. El pro
 
 | Tipo | Qué cuenta | Periodo |
 |---|---|---|
-| Frecuencia | Sesiones: entrenos de gimnasio, actividades de un deporte o todo (entrenos + actividades) | Semana, mes o año |
+| Constancia (`frequency`) | Sesiones: entrenos de gimnasio, actividades de un deporte o todo (entrenos + actividades) | Semana, mes o año |
 | Distancia | km de las actividades de un deporte | Semana, mes o año |
 | Fuerza | Mejor marca del año en un ejercicio: **peso máximo** levantado (kg > 0, reps ≥ 1) o **1RM estimado** (Epley). Si el ejercicio tiene id, por id; si no, por nombre | Año |
 | Cuerpo | Peso (**media de 7 días**), cintura o Σ pliegues: el último valor. Sube o baja según el valor de partida (`baseline`, guardado al crearla; si no había, el primero del año) | Año |
-| Nutrición | % de semanas o meses **cerrados** con el plan cumplido (% de comidas cumplidas ≥ objetivo de adherencia de Ajustes; sin registros = no cumplido) | Semanas o meses |
+| Nutrición (ya no se crea) | % de semanas o meses **cerrados** con el plan cumplido (% de comidas cumplidas ≥ objetivo de adherencia de Ajustes; sin registros = no cumplido). Desde que Metas es una pestaña propia, las metas no se mezclan con los objetivos nutricionales: este tipo ya no se ofrece al crear, pero las antiguas se siguen viendo y contando | Semanas o meses |
+| Meta libre (`free`) | Un texto del usuario («Correr una maratón») con fecha límite opcional (del mismo año). Se marca **a mano** como cumplida. Progreso opcional **por pasos** (2–100, `target` = pasos, `steps_done` = hechos): al completar el último paso se marca sola como cumplida; se puede desmarcar. Sin ritmo («¿vas bien?»): solo los días que quedan hasta la fecha límite | Año |
 
+- **Pantalla Metas** (pestaña propia de la barra inferior): metas del año actual con su progreso, botón «Nueva meta», selector de año (años con metas = archivo), revisión anual y el interruptor de avisos. Al crear una meta, primero se elige el tipo con ejemplos (Cuerpo, Distancia, Fuerza, Constancia, Meta libre) y después los detalles.
+- **«Bajar 2 kg»** (`parseBodyTarget`, `resolveBodyTarget`): en las metas de cuerpo se escribe lo que se quiere conseguir: «bajar 2 kg», «perder 1,5», «subir 3 kg», «-2», «+1» (cambio) o «75», «llegar a 75» (valor). Con un cambio, el objetivo = valor actual + cambio, redondeado a 0,1; el valor actual del peso es la **media de 7 días** del último día con peso (cintura y pliegues: el último registro). Lo calcula el servidor con el mismo valor que guarda como partida (`baseline`). Si no hay ningún registro, pide escribir el valor. El título lo dice así: «Peso: bajar 2 kg, hasta 78,3 kg (media de 7 días)».
 - **Semanas del año:** las que empiezan (lunes) dentro del año. Las semanas o meses cuentan desde el periodo en que se creó la meta (o desde el 1 de enero si se creó antes, p. ej. al copiarla).
 - **Barra y lo que falta:** valor actual ÷ objetivo (cuerpo: avance desde el valor de partida). En metas semanales o mensuales, la barra es la del periodo en curso y se muestra «Cumplida N de M semanas (X %)» y una tira con los últimos periodos.
 - **Ritmo («¿vas a buen ritmo?»):** parte del año transcurrida desde que cuenta la meta = *t*. Acumuladas (frecuencia o distancia en el año): actual ≥ objetivo × *t*; se muestra la proyección a fin de año (actual ÷ *t*). Fuerza y cuerpo: actual frente a partida + (objetivo − partida) × *t*. Semanales o mensuales: % de periodos cumplidos ≥ 80 %. Nutrición: % ≥ objetivo.
 - **Cumplida en el año:** acumuladas, fuerza y cuerpo al llegar al objetivo (cuerpo: si en algún momento del año se llegó); semanales o mensuales, al cumplir el **80 %** de sus semanas o meses (`PERIODIC_YEAR_SHARE`); nutrición, al terminar el año con el % pedido.
 - **Celebración y aviso** (`celebratableKeys`): al guardar un entreno, una actividad, una medida o una comida se comprueban las metas de ese tipo. Se celebran solo la meta del año (si aún no lo estaba), el periodo en curso y, en nutrición, el último periodo cerrado; nunca de golpe periodos antiguos. Cada una se apunta una sola vez (`goal_events`), se celebra en la app al cambiar de pantalla y, si el usuario activó los avisos, llega una notificación con texto genérico («Has cumplido tu meta de esta semana»), sin valores de salud.
 - **Revisión anual:** resumen de un año (cumplidas, hasta dónde se llegó) y copiar las elegidas al año siguiente con el valor ajustado (la de fuerza o cuerpo toma un nuevo valor de partida). Las de años pasados quedan archivadas (solo lectura). En enero, Hoy y Metas invitan a revisar el año anterior.
-- **Profesional:** ve las metas de entrenamiento (frecuencia, distancia, fuerza) con permiso de entrenamiento y las de nutrición y cuerpo con permiso de nutrición; el progreso solo usa los bloques que el cliente comparte.
+- **Profesional:** ve las metas de entrenamiento (constancia, distancia, fuerza) con permiso de entrenamiento y las de nutrición y cuerpo con permiso de nutrición; el progreso solo usa los bloques que el cliente comparte. **Las metas libres no las ve nunca** (texto libre que puede decir cualquier cosa). Revisión anual de una meta libre: se copia con el mismo texto y pasos (a cero) y la fecha límite al mismo día del año siguiente.
 
 ## Cuerpo
 - Recordatorios independientes para peso y medidas: semanal (toca si el último registro es anterior al lunes de esta semana) o mensual (anterior al día 1 del mes).
@@ -170,7 +173,7 @@ Cada sección tiene su pestaña interna «Informes», por semana o mes (últimos
 
 ~~Informes único semanal/mensual de H6~~: sustituido en la tanda 3 por los informes de cada sección más el consolidado.
 
-~~La pestaña Informes~~ (eliminada en la tanda 4: la barra queda en 5 pestañas y `/informes` redirige a Hoy). Su **consolidado** (`src/lib/logic/consolidated.ts`) está ahora en *Comida › Informes* (frases, balance energético, peso y balance acumulado, hoja de Excel «Con ejercicio y peso») y *Entrenar › Informes* (volumen frente a proteína):
+~~La pestaña Informes~~ (eliminada en la tanda 4: la barra quedó en 5 pestañas, 6 desde que Metas tiene la suya y `/informes` redirige a Hoy). Su **consolidado** (`src/lib/logic/consolidated.ts`) está ahora en *Comida › Informes* (frases, balance energético, peso y balance acumulado, hoja de Excel «Con ejercicio y peso») y *Entrenar › Informes* (volumen frente a proteína):
 
 - **Balance energético** (media diaria): kcal consumidas (días con comidas) frente a kcal quemadas con ejercicio (MET × peso × horas, gimnasio MET 5) repartidas entre los días transcurridos del periodo, y su diferencia. No incluye el gasto en reposo: sirve para comparar periodos, no como balance real (se explica en pantalla).
 - **Balance acumulado**: suma de los balances frente al objetivo (`periodSum`, solo días completos).

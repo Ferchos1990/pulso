@@ -3,6 +3,16 @@
 Lo hecho en cada entrega y tanda, de la más reciente a la más antigua.
 Estado y pendientes: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Metas como pestaña propia y meta libre — 06-12-2026
+- **Metas es la 6.ª pestaña** de la barra inferior (Hoy, Entrenar, Actividad, Comida, Cuerpo, Metas), con icono de diana. Sale de Ajustes; la tarjeta de progreso de Hoy se mantiene. El interruptor de avisos al cumplir una meta pasa al final de la pantalla Metas («Avisos»).
+- **Ajustes:** «Objetivos diarios» pasa a llamarse **«Objetivos nutricionales»**, para no confundirlo con las metas.
+- **Pantalla Metas:** metas del año con su progreso, botón **«+ Nueva meta»** grande, selector de año (años anteriores = archivo) y acceso a la revisión anual.
+- **Nueva meta en dos pasos:** primero el tipo, con ejemplos: **Cuerpo** (bajar 2 kg, subir a 70 kg, cintura, pliegues), **Distancia** (correr 100 km, remar…), **Fuerza** (80 kg en press banca), **Constancia** (antes «Frecuencia»: entrenar X veces por semana, mes o año) y **Meta libre**. Ya no se ofrece la meta de «Nutrición» (las que existan se siguen viendo).
+- **«Bajar 2 kg»:** en las metas de cuerpo se escribe «bajar 2 kg», «subir 1 kg» o el valor; Pulso calcula el objetivo con el peso actual (media de 7 días) y lo enseña antes de guardar.
+- **Meta libre:** texto, fecha límite opcional, se marca a mano como cumplida (y se puede desmarcar), con progreso opcional por pasos (al completar el último se marca sola y se celebra). Se copia en la revisión anual. El profesional no la ve.
+- Migración **0015** (`goals.kind = 'free'`, columnas `title`, `deadline`, `steps_done`; política de lectura del profesional sin metas libres) aplicada en pulso-dev sin tocar datos; `rls_checks.sql` ampliado (sección 17) y en verde. Tipos regenerados.
+- Tests: 343 de Vitest (nuevo `metas-libres.test.ts`), e2e de Metas ampliados (pestañas, «bajar 2 kg», meta libre con pasos); lint, typecheck, build y Playwright (90) en verde; 0 usuarios de prueba al terminar.
+
 ## Tanda 6 · Metas anuales, notificaciones push y objetivo ajustado — 06-12-2026
 - **Metas** (`/metas`, desde una tarjeta en Hoy y desde Ajustes): metas de un año de cinco tipos: **frecuencia** (gimnasio, una actividad o todo, por semana, mes o año), **distancia** (km en un deporte), **fuerza** (kg en un ejercicio, por peso máximo o 1RM estimado), **cuerpo** (peso con media de 7 días, cintura o Σ pliegues) y **nutrición** (% de semanas o meses con el plan cumplido). El progreso se calcula con los datos que ya existen: barra, valor actual, lo que falta, si vas a buen ritmo y, en las semanales o mensuales, cuántas semanas o meses la has cumplido.
 - **Celebración** dentro de la app al cumplir una meta o un periodo, una sola vez, y **notificación push web** si el usuario la activa (*Ajustes › Metas*, apagada por defecto). Claves VAPID, suscripción por dispositivo, envío desde el servidor al guardar el registro que completa la meta, botón de prueba. El aviso no muestra valores de salud. Al cerrar sesión, el dispositivo deja de recibir los avisos de esa cuenta.

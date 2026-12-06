@@ -37,7 +37,7 @@ Fernando es el dueño del producto. Es jurista, no desarrollador.
 src/
   app/
     (auth)/           login, registro, verifica-tu-email, recuperar y nueva-contrasena (estas dos tras interruptor)
-    (cliente)/        hoy, entrenar, actividad, comida, cuerpo, ajustes (5 pestañas; /informes redirige a /hoy), metas (+ /metas/revision)
+    (cliente)/        hoy, entrenar, actividad, comida, cuerpo, metas (6 pestañas; /informes redirige a /hoy; + /metas/revision), ajustes
                       cada sección: page.tsx, data.ts (lecturas), actions.ts (server actions), _components/
                       entrenar|actividad|comida|cuerpo/informes = informes de la sección (el consolidado está en comida/entrenar)
                       comida/alimentos = base de datos de alimentos · actividad/importar = importar GPX/TCX

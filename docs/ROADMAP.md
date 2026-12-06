@@ -25,10 +25,11 @@
 | Limpieza e2e | Borrados 15 usuarios huérfanos de los tests; limpieza garantizada aunque fallen | ✅ Hecha | #20 |
 | Tanda 5 | Barras por toma, «Desde» en Cuerpo, sin comidas libres, pantalla Alimentos, importar recorridos GPX/TCX | ✅ Hecha | #21 |
 | Tanda 6 | Metas anuales con celebración, notificaciones push y revisión anual; rango aceptable y objetivo ajustado en Comida | ✅ Hecha | #22 |
+| Metas propia | Metas como 6.ª pestaña, «Objetivos nutricionales» en Ajustes, tipos con ejemplos, «bajar 2 kg», meta libre | ✅ Hecha | #23 |
 | **8B** | **Puesta en producción** | ⏳ Pendiente | — |
 
-Comprobado el 06-12-2026 (tanda 6): las 14 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
-lint, typecheck, 332 tests, build y Playwright en verde.
+Comprobado el 06-12-2026 (Metas como pestaña propia): las 15 migraciones aplicadas en pulso-dev, `rls_checks.sql` en verde,
+lint, typecheck, 343 tests, build y Playwright (90) en verde.
 
 ## Pendientes
 
@@ -99,7 +100,9 @@ Las marcadas con 👤 las tiene que hacer Fernando (Claude Code le dará los pas
 - [ ] Notificaciones solo de metas. Faltan recordatorios (pesarse, comidas) y aviso de comentario nuevo del profesional.
 - [ ] Una meta semanal o mensual cuenta como **cumplida en el año** si se cumple el 80 % de sus semanas o meses (`PERIODIC_YEAR_SHARE`). Si Fernando prefiere otra regla, se cambia en `src/lib/logic/goals.ts`.
 - [ ] Metas de nutrición: el % de semanas o meses solo se cierra al terminar el año; la meta del año no se celebra con push (se ve en la revisión anual).
-- [ ] El profesional ve las metas pero no puede crearlas ni proponerlas.
+- [ ] El profesional ve las metas pero no puede crearlas ni proponerlas. Las metas libres no las ve (decisión de privacidad; si se quiere compartir, haría falta un interruptor por meta).
+- [ ] Metas libres: no avisan con push al cumplirlas (se marcan a mano dentro de la app y la celebración sale allí mismo).
+- [ ] Las metas antiguas de tipo «Nutrición» se siguen viendo, pero ya no se pueden crear. Si se quieren retirar del todo, decidir qué hacer con las existentes.
 - [ ] Objetivo ajustado: solo kcal (las macros de las tomas que faltan no se ajustan).
 
 ### 5. Fase 2 (después del piloto)
