@@ -153,7 +153,6 @@ async function Tracking({
         data={rangeData}
         goals={ctx.goals}
         plan={plan}
-        freePerWeek={ctx.freePerWeek}
         adherenceTarget={ctx.adherenceTarget}
         basePath={basePath}
         forPro

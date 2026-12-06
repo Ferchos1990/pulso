@@ -5,10 +5,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { trackDistance, type TrackPoint } from "@/lib/logic/activity";
+import { DUP_START_MS, isDuplicateActivity } from "@/lib/logic/track-import";
 import { madridToIso } from "@/lib/logic/dates";
 import {
   activityNotesSchema,
   firstError,
+  importCheckSchema,
+  importedActivitySchema,
   manualActivitySchema,
   recordedActivitySchema,
 } from "@/lib/validation/activity";
@@ -45,6 +48,70 @@ export async function saveRecordedActivity(
     distance_m: Math.round(trackDistance(track)),
     track: track.length ? track : null,
     notes: a.notes || null,
+    source: "gps",
+  });
+  if (error) return { ok: false, error: GENERIC };
+  refresh();
+  return { ok: true, id };
+}
+
+type DB = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+/** Actividades del usuario que empiezan cerca (±1 min) de alguna de las horas dadas. */
+async function nearbyActivities(supabase: DB, userId: string, starts: number[]) {
+  const min = Math.min(...starts) - DUP_START_MS;
+  const max = Math.max(...starts) + DUP_START_MS;
+  const { data, error } = await supabase
+    .from("activities")
+    .select("id, started_at, duration_seconds")
+    .eq("user_id", userId)
+    .gte("started_at", new Date(min).toISOString())
+    .lte("started_at", new Date(max).toISOString())
+    .limit(2000);
+  if (error) return null;
+  return (data ?? []).map((a) => ({ id: a.id, startedAt: a.started_at, durationSeconds: a.duration_seconds }));
+}
+
+/**
+ * Antes de importar: para cada archivo, la actividad ya guardada que parece la misma (misma hora
+ * de inicio y duración parecida), o null.
+ */
+export async function checkImportDuplicates(input: unknown): Promise<ActionResult<{ duplicates: (string | null)[] }>> {
+  const parsed = importCheckSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const { supabase, userId } = await requireUser();
+  const existing = await nearbyActivities(supabase, userId, parsed.data.map((x) => Date.parse(x.startedAt)));
+  if (!existing) return { ok: false, error: "No hemos podido comprobar si ya la tenías. Revisa tu conexión." };
+  return { ok: true, duplicates: parsed.data.map((x) => existing.find((e) => isDuplicateActivity(x, e))?.id ?? null) };
+}
+
+/**
+ * Guarda una actividad importada de un archivo GPX/TCX (origen «archivo»). El recorrido ya viene
+ * filtrado del dispositivo; aquí se valida, se recalcula la distancia y se vuelve a comprobar que
+ * no esté repetida.
+ */
+export async function saveImportedActivity(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = importedActivitySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
+  const a = parsed.data;
+  if (Date.parse(a.startedAt) > Date.now() + 60_000) return { ok: false, error: FUTURE };
+  const { supabase, userId } = await requireUser();
+  const existing = await nearbyActivities(supabase, userId, [Date.parse(a.startedAt)]);
+  if (!existing) return { ok: false, error: GENERIC };
+  if (existing.some((e) => isDuplicateActivity(a, e))) return { ok: false, error: "Ya tienes esta actividad guardada." };
+  const track = a.track as TrackPoint[];
+  const id = randomUUID();
+  const { error } = await supabase.from("activities").insert({
+    id,
+    user_id: userId,
+    sport: a.sport,
+    started_at: new Date(a.startedAt).toISOString(),
+    duration_seconds: a.durationSeconds,
+    distance_m: Math.round(trackDistance(track)),
+    elevation_gain_m: a.elevationGainM,
+    track,
+    notes: a.notes || null,
+    source: "file",
   });
   if (error) return { ok: false, error: GENERIC };
   refresh();

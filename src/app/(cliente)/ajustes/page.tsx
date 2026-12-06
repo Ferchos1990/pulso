@@ -44,6 +44,18 @@ export default function AjustesPage() {
           </Suspense>
         </Section>
 
+        <Section title="Alimentos" id="alimentos">
+          <p className="text-[15px] text-muted-foreground">
+            Consulta los valores por 100 g de cada alimento y crea, edita o borra los tuyos.
+          </p>
+          <Link
+            href="/comida/alimentos"
+            className="mt-3 inline-flex h-12 w-full items-center justify-center rounded-xl border border-line text-base font-semibold hover:bg-surface-2"
+          >
+            Abrir alimentos
+          </Link>
+        </Section>
+
         <Section title="Entrenamiento" id="entrenamiento">
           <Suspense fallback={<BlockSkeleton />}>
             <Training />

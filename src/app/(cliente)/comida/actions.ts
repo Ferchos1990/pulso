@@ -329,7 +329,11 @@ function toFoodView(f: {
   };
 }
 
-export async function createFood(input: unknown): Promise<ActionResult<{ food: FoodView }>> {
+/**
+ * Crea un alimento propio. Desde el buscador de una comida no se revalida (la hoja sigue abierta
+ * con su lista local); desde la pantalla Alimentos sí (`refresh`), para que Comida lo vea.
+ */
+export async function createFood(input: unknown, opts?: { refresh?: boolean }): Promise<ActionResult<{ food: FoodView }>> {
   const parsed = foodSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstError(parsed.error) };
   const { supabase, userId } = await requireUser();
@@ -344,6 +348,7 @@ export async function createFood(input: unknown): Promise<ActionResult<{ food: F
     .select("id, name, kcal, protein, carbs, fat, portion_g, category")
     .single();
   if (error || !data) return { ok: false, error: "No hemos podido crear el alimento. Inténtalo de nuevo." };
+  if (opts?.refresh) revalidatePath("/", "layout");
   return { ok: true, food: toFoodView(data) };
 }
 
@@ -388,6 +393,19 @@ export async function updateFood(
   }
   revalidatePath("/", "layout");
   return { ok: true, food, updated };
+}
+
+/** Cuántos registros de comida del usuario usan un alimento (aviso antes de borrarlo). */
+export async function countFoodUses(id: string): Promise<ActionResult<{ count: number }>> {
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Alimento no válido." };
+  const { supabase, userId } = await requireUser();
+  const { count, error } = await supabase
+    .from("food_entries")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("food_id", id);
+  if (error) return { ok: false, error: GENERIC };
+  return { ok: true, count: count ?? 0 };
 }
 
 export async function deleteFood(id: string): Promise<ActionResult> {

@@ -39,7 +39,7 @@ describe("resumen", () => {
       routines: 2,
       customFoods: 2,
       customExercises: 2,
-      mealMarks: 4,
+      mealMarks: 3, // la marca «libre» del v1 ya no se importa (tanda 5)
       hasMealPlan: true,
       hasGoals: true,
       skipped: 6,
@@ -127,7 +127,6 @@ describe("conversión según docs/03", () => {
   it("marcas de adherencia", () => {
     expect(plan().rows.meal_marks).toEqual([
       { day: "2025-03-03", meal: "breakfast", status: "ok" },
-      { day: "2025-03-03", meal: "lunch", status: "free" },
       { day: "2025-03-03", meal: "dinner", status: "fast" },
       { day: "2025-03-04", meal: "lunch", status: "no" },
     ]);

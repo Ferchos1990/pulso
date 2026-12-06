@@ -31,11 +31,19 @@ export const MEAL_LABEL: Record<EntryMeal, string> = {
   snack: "Merienda",
 };
 
-/** Marca manual: cumplida, no cumplida, comida libre, ayuno. */
-export const MARKS = ["ok", "fast", "no", "free"] as const;
+/**
+ * Marca manual: cumplida, ayuno, no cumplida. La marca «Libre» (`free`) se eliminó en la tanda 5:
+ * las guardadas en días pasados se leen como «sin marca» (`toMark`) y se aplica el cálculo automático.
+ */
+export const MARKS = ["ok", "fast", "no"] as const;
 export type Mark = (typeof MARKS)[number];
 
-export const MARK_LABEL: Record<Mark, string> = { ok: "✓ Cumplida", fast: "Ayuno", no: "✗ No", free: "Libre" };
+export const MARK_LABEL: Record<Mark, string> = { ok: "✓ Cumplida", fast: "Ayuno", no: "✗ No" };
+
+/** Marca guardada → marca válida. Lo que no sea ok/fast/no (p. ej. la antigua `free`) cuenta como sin marca. */
+export function toMark(v: unknown): Mark | null {
+  return typeof v === "string" && (MARKS as readonly string[]).includes(v) ? (v as Mark) : null;
+}
 
 export type Macros = { kcal: number; protein: number; carbs: number; fat: number };
 
@@ -67,7 +75,7 @@ export type DayData = { entries: EntryLike[]; marks: Partial<Record<Meal, Mark>>
 
 /** Estado de una toma: `comp` = no cumplía sola pero el día la compensa. */
 export type MealStatus = Mark | "comp";
-export type DayStatus = "ok" | "no" | "free" | "open";
+export type DayStatus = "ok" | "no" | "open";
 
 export type MealEval = {
   mark: Mark | null;
@@ -224,23 +232,19 @@ export function evaluateDay(day: DayData, goals: Goals, plan?: MealPlan | null):
       evaluateMeal(
         day.entries.filter((e) => e.meal === m),
         mealTarget(m, goals, plan),
-        day.marks[m],
+        toMark(day.marks[m]),
         goalType,
       ),
     ]),
   ) as Record<Meal, MealEval>;
   const list = MEALS.map((m) => meals[m]);
   const complete = list.every((x) => x.mark || x.count);
-  const free = list.some((x) => x.mark === "free");
   const fast = list.some((x) => x.mark === "fast");
 
   let status: DayStatus | null = null;
   let why = "";
   if (!complete) status = totals.kcal || list.some((x) => x.mark) ? "open" : null;
-  else if (free) {
-    status = "free";
-    why = "Incluye una comida libre";
-  } else if (totals.kcal > goals.kcal * range.max) {
+  else if (totals.kcal > goals.kcal * range.max) {
     status = "no";
     why = `+${fmt(totals.kcal - goals.kcal)} kcal sobre el objetivo diario`;
   } else if (!fast && totals.kcal < goals.kcal * range.min) {
@@ -276,24 +280,21 @@ export function mealCounts(status: MealStatus | null): boolean {
 // Cumplimiento de un periodo (adhStats)
 // ─────────────────────────────────────────────
 
-export type AdherenceStats = { ok: number; no: number; free: number; total: number; done: number; pct: number | null };
+export type AdherenceStats = { ok: number; no: number; total: number; done: number; pct: number | null };
 
-/** Cumplidas = ok + ayuno + compensadas + libres hasta `freePerWeek` × semanas. */
-export function adherenceStats(days: DayEval[], freePerWeek: number, weeks: number): AdherenceStats {
+/** Cumplidas = ok + ayuno + compensadas (tanda 5: sin comidas libres por semana). */
+export function adherenceStats(days: DayEval[]): AdherenceStats {
   let ok = 0;
   let no = 0;
-  let free = 0;
   for (const d of days) {
     for (const m of MEALS) {
       const s = d.meals[m].status;
       if (mealCounts(s)) ok++;
       else if (s === "no") no++;
-      else if (s === "free") free++;
     }
   }
-  const total = ok + no + free;
-  const done = ok + Math.min(free, Math.round(freePerWeek * weeks));
-  return { ok, no, free, total, done, pct: total ? Math.round((done / total) * 100) : null };
+  const total = ok + no;
+  return { ok, no, total, done: ok, pct: total ? Math.round((ok / total) * 100) : null };
 }
 
 // ─────────────────────────────────────────────
@@ -329,7 +330,6 @@ export type PeriodSummary = {
   n: number;
   ok: number;
   no: number;
-  free: number;
   open: number;
   /** Balance de kcal (días completos) y número de días que entran en el balance. */
   balance: number;
@@ -346,16 +346,15 @@ export type PeriodInput = {
   data: Record<string, DayData>;
   goals: Goals;
   plan?: MealPlan | null;
-  freePerWeek: number;
 };
 
 const EMPTY_DAY: DayData = { entries: [], marks: {} };
 
 /** Resumen de un periodo (periodSum). */
-export function periodSummary({ from, to, today, data, goals, plan, freePerWeek }: PeriodInput): PeriodSummary {
+export function periodSummary({ from, to, today, data, goals, plan }: PeriodInput): PeriodSummary {
   const days = daysBetween(from, to).filter((k) => k <= today);
   const per: Record<string, DayEval> = {};
-  let n = 0, ok = 0, no = 0, free = 0, open = 0, balance = 0, balanceDays = 0;
+  let n = 0, ok = 0, no = 0, open = 0, balance = 0, balanceDays = 0;
   const sum = { ...ZERO };
   for (const k of days) {
     const de = (per[k] = evaluateDay(data[k] ?? EMPTY_DAY, goals, plan));
@@ -374,23 +373,17 @@ export function periodSummary({ from, to, today, data, goals, plan, freePerWeek 
     balance += de.totals.kcal - goals.kcal;
     balanceDays++;
     if (de.status === "ok") ok++;
-    else if (de.status === "no") no++;
-    else free++;
+    else no++;
   }
   // Como en v1, el cumplimiento cuenta todos los días con datos dentro del rango.
   const withData = Object.keys(data).filter((k) => k >= from && k < to);
-  const adh = adherenceStats(
-    withData.map((k) => per[k] ?? evaluateDay(data[k]!, goals, plan)),
-    freePerWeek,
-    Math.max(1, Math.round(days.length / 7)),
-  );
+  const adh = adherenceStats(withData.map((k) => per[k] ?? evaluateDay(data[k]!, goals, plan)));
   return {
     days,
     per,
     n,
     ok,
     no,
-    free,
     open,
     balance,
     balanceDays,
@@ -409,7 +402,7 @@ export function balanceTooHigh(s: PeriodSummary, goals: Goals): boolean {
 // Gráfico de kcal
 // ─────────────────────────────────────────────
 
-export type BarTone = "ok" | "no" | "free" | "none";
+export type BarTone = "ok" | "no" | "none";
 export type KcalBar = { key: string; label: string; kcal: number; tone: BarTone };
 
 const WEEK_LETTERS = "LMXJVSD";
@@ -418,7 +411,7 @@ const WEEK_LETTERS = "LMXJVSD";
 export function dailyBars(s: PeriodSummary, kind: "week" | "month"): KcalBar[] {
   return s.days.map((k) => {
     const de = s.per[k]!;
-    const tone: BarTone = de.status === "ok" || de.status === "no" || de.status === "free" ? de.status : "none";
+    const tone: BarTone = de.status === "ok" || de.status === "no" ? de.status : "none";
     return {
       key: k,
       label: kind === "week" ? WEEK_LETTERS[weekdayIndex(k)]! : String(Number(k.slice(8))),
@@ -457,7 +450,7 @@ export type WeekRemaining = {
 /** Solo para la semana actual. null si no queda ningún día o aún no hay días cerrados. */
 export function weekRemaining(s: PeriodSummary, today: string, goals: Goals): WeekRemaining | null {
   const t = s.per[today];
-  const todayDone = !!t && (t.status === "ok" || t.status === "no" || t.status === "free");
+  const todayDone = !!t && (t.status === "ok" || t.status === "no");
   const days = 7 - s.days.length + (todayDone ? 0 : 1);
   const past = s.days.filter((k) => (k < today || todayDone) && s.per[k]!.status && s.per[k]!.status !== "open");
   if (days <= 0 || !past.length) return null;

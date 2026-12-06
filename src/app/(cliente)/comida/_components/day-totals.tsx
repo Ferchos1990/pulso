@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { GOAL_TYPE_LABEL, goalTypeOf, type Goals } from "@/lib/logic/nutrition";
+import { GOAL_TYPE_LABEL, goalTypeOf, type Goals, type Macros } from "@/lib/logic/nutrition";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { useDay } from "./day-state";
@@ -37,12 +37,7 @@ function DayTotalsView({ evalDay, goals }: { evalDay: ReturnType<typeof useDay>[
           <div className="text-[15px] text-muted-foreground">{over ? "por encima" : "restantes"}</div>
         </div>
       </div>
-      <Bar value={t.kcal} max={goals.kcal} color="var(--food)" className="my-3" label="Calorías del día" />
-      <div className="flex flex-col gap-2.5">
-        <MacroBar label="Proteína" value={t.protein} goal={goals.protein} color="var(--gym)" />
-        <MacroBar label="Hidratos" value={t.carbs} goal={goals.carbs} color="var(--food)" />
-        <MacroBar label="Grasa" value={t.fat} goal={goals.fat} color="var(--body)" />
-      </div>
+      <MacroBars totals={t} target={goals} className="mt-3" />
       {st ? (
         <p className="mt-3" style={{ color: st.color }}>
           <b>{st.label}</b>{" "}
@@ -55,7 +50,46 @@ function DayTotalsView({ evalDay, goals }: { evalDay: ReturnType<typeof useDay>[
   );
 }
 
-function MacroBar({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
+/**
+ * Barras de kcal, proteína, hidratos y grasa frente a un objetivo. Las usan el total del día y
+ * cada toma (tanda 5) con los mismos colores: kcal y hidratos verde, proteína azul, grasa violeta.
+ */
+export function MacroBars({
+  totals,
+  target,
+  label = "del día",
+  showKcal = false,
+  className,
+}: {
+  totals: Macros;
+  target: Macros;
+  /** Para las etiquetas accesibles: «del día», «del desayuno»… */
+  label?: string;
+  /** Muestra encima de la barra «X / Y kcal» (en el total del día ya está en grande). */
+  showKcal?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      {showKcal ? (
+        <div className="flex justify-between text-sm">
+          <span className="font-semibold">Calorías</span>
+          <span className="text-muted-foreground tabular-nums">
+            {formatFixed(totals.kcal)} / {formatFixed(target.kcal)} kcal
+          </span>
+        </div>
+      ) : null}
+      <Bar value={totals.kcal} max={target.kcal} color="var(--food)" className={showKcal ? "mb-2.5" : "mb-3"} label={`Calorías ${label}`} />
+      <div className="flex flex-col gap-2.5">
+        <MacroBar label="Proteína" a11y={`Proteína ${label}`} value={totals.protein} goal={target.protein} color="var(--gym)" />
+        <MacroBar label="Hidratos" a11y={`Hidratos ${label}`} value={totals.carbs} goal={target.carbs} color="var(--food)" />
+        <MacroBar label="Grasa" a11y={`Grasa ${label}`} value={totals.fat} goal={target.fat} color="var(--body)" />
+      </div>
+    </div>
+  );
+}
+
+function MacroBar({ label, a11y, value, goal, color }: { label: string; a11y: string; value: number; goal: number; color: string }) {
   return (
     <div>
       <div className="flex justify-between text-sm">
@@ -64,7 +98,7 @@ function MacroBar({ label, value, goal, color }: { label: string; value: number;
           {formatFixed(value)} / {formatFixed(goal)} g
         </span>
       </div>
-      <Bar value={value} max={goal} color={color} label={label} />
+      <Bar value={value} max={goal} color={color} label={a11y} />
     </div>
   );
 }

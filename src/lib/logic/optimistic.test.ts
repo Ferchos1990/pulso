@@ -18,7 +18,7 @@ describe("cambios optimistas del día", () => {
   });
 
   it("pone y quita la marca de una toma", () => {
-    expect(applyDayChange(base, { t: "mark", meal: "dinner", mark: "free" }).marks).toEqual({ breakfast: "ok", dinner: "free" });
+    expect(applyDayChange(base, { t: "mark", meal: "dinner", mark: "fast" }).marks).toEqual({ breakfast: "ok", dinner: "fast" });
     expect(applyDayChange(base, { t: "mark", meal: "breakfast", mark: null }).marks).toEqual({});
   });
 });

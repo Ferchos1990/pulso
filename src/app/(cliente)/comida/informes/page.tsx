@@ -65,7 +65,7 @@ async function Screen({ vista: raw }: { vista: string }) {
     getBodyEntries(supabase, userId),
   ]);
   const plan = planTargets(ctx.plan);
-  const nut = periods.map((p) => periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }));
+  const nut = periods.map((p) => periodSummary({ from: p.from, to: p.to, today, data: food, goals: ctx.goals, plan }));
   const cur = nut[nut.length - 1]!;
   const prev = nut[nut.length - 2]!;
   const g = ctx.goals;
@@ -103,7 +103,6 @@ async function Screen({ vista: raw }: { vista: string }) {
           "Comidas con estado",
           "Días en objetivo",
           "Días fuera",
-          "Días con comida libre",
           "Días en objetivo (%)",
           "Kcal (media diaria)",
           "Proteína (g, media)",
@@ -120,7 +119,6 @@ async function Screen({ vista: raw }: { vista: string }) {
             n.meals.total,
             n.ok,
             n.no,
-            n.free,
             n.dayPct,
             r0(n.avg?.kcal),
             r0(n.avg?.protein),
@@ -183,11 +181,10 @@ async function Screen({ vista: raw }: { vista: string }) {
           <BarChart
             labels={labels}
             titles={titles}
-            label="Días dentro, fuera y con comida libre"
+            label="Días dentro y fuera del objetivo"
             series={[
               { name: "Dentro", color: "var(--food)", values: nut.map((n) => n.ok) },
               { name: "Fuera", color: "var(--warn)", values: nut.map((n) => n.no) },
-              { name: "Con libre", color: "var(--muted-ink)", values: nut.map((n) => n.free) },
             ]}
             empty="Completa días para ver cuántos cumples"
           />

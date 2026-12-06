@@ -105,7 +105,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
     activities.filter((a) => dayOf(a.startedAt) === today).reduce((s, a) => s + activityKcal(a.sport, a.durationSeconds, weight), 0) +
     workouts.filter((w) => dayOf(w.startedAt) === today).reduce((s, w) => s + workoutKcal(w.durationSeconds, weight), 0);
   const week = rangeTotals(workouts, activities, weekStart, addDays(weekStart, 7));
-  const adh = periodSummary({ from: weekStart, to: addDays(weekStart, 7), today, data: food, goals: ctx.goals, plan, freePerWeek: ctx.freePerWeek }).meals;
+  const adh = periodSummary({ from: weekStart, to: addDays(weekStart, 7), today, data: food, goals: ctx.goals, plan }).meals;
   const reminder = checkinReminder(body, checkin.weight, checkin.measures, today);
   const name = profile.data?.display_name?.trim();
   const recent = [

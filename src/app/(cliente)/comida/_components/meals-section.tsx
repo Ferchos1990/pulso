@@ -27,6 +27,7 @@ import { deleteEntry, logPlanOption, repeatYesterday, setMealMark, updateEntry }
 import { optionLabel, optionShortName, optionTotals, type PlanOption } from "@/lib/logic/meal-options";
 import { tempId } from "@/lib/logic/optimistic";
 import { useDay } from "./day-state";
+import { MacroBars } from "./day-totals";
 import type { EntryView, FoodView, PlanView } from "../data";
 import { NumField, numText, TextField } from "./fields";
 import { FoodPicker } from "./food-picker";
@@ -42,7 +43,6 @@ const MARK_ACTIVE: Record<Mark, string> = {
   ok: "border-food bg-food text-on-accent hover:bg-food",
   fast: "border-food bg-food text-on-accent hover:bg-food",
   no: "border-warn bg-warn text-on-accent hover:bg-warn",
-  free: "border-body bg-body text-on-accent hover:bg-body",
 };
 
 /** Las tres tomas del día con lo anotado, su veredicto y la marca manual. */
@@ -270,30 +270,13 @@ function MealVerdict({
   const color = mealStatusColor(ev.status);
   const label = ev.status ? MEAL_STATUS_LABEL[ev.status] : "Sin registrar";
   const detail = ev.mark ? "marcado a mano" : ev.auto ? ev.why : "Anota lo que comes y se calcula solo";
-  // Escala de la barra: hasta el 120 % del objetivo (el máximo de cualquier tipo de objetivo).
-  const max = tg.kcal * KCAL_RANGES.surplus.meal.max;
   return (
     <>
       <p className="mt-0.5 text-sm text-muted-foreground">
         Objetivo: {tg.kcal} kcal · P {tg.protein} · H {tg.carbs} · G {tg.fat} g
       </p>
-      {ev.count ? (
-        <>
-          <div className="relative mt-2 mb-1 h-2.5 rounded-full bg-surface-2" aria-hidden>
-            <i
-              className="block h-full rounded-full"
-              style={{ width: `${Math.min(100, max ? (ev.totals.kcal / max) * 100 : 0)}%`, background: color }}
-            />
-            <span
-              className="absolute -top-1 h-4.5 w-0.5 bg-ink"
-              style={{ left: `${max ? (tg.kcal / max) * 100 : 0}%` }}
-            />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {formatFixed(ev.totals.kcal)} de {tg.kcal} kcal · proteína {formatFixed(ev.totals.protein)} de {tg.protein} g
-          </p>
-        </>
-      ) : null}
+      <MacroBars totals={ev.totals} target={tg} label={`de ${MEAL_LABEL[meal].toLowerCase()}`} showKcal className="mt-2.5" />
+      <p className="mt-1.5 text-sm text-muted-foreground">Proteína mínima: {tg.proteinMin} g</p>
       <p className="mt-1.5" style={{ color }}>
         <b>{label}</b> <span className="text-sm text-muted-foreground">· {detail}</span>
       </p>

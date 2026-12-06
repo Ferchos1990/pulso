@@ -21,12 +21,21 @@ export const metadata: Metadata = { title: "Comida" };
 
 const KINDS: Record<string, PeriodKind> = { semana: "week", mes: "month", anio: "year" };
 
+const FOODS_LINK = (
+  <Link
+    href="/comida/alimentos"
+    className="inline-flex min-h-11 items-center rounded-full border border-food/40 px-4 text-[15px] font-semibold text-food hover:bg-food/10"
+  >
+    Alimentos
+  </Link>
+);
+
 export default function ComidaPage({ searchParams }: PageProps<"/comida">) {
   return (
     <Suspense
       fallback={
         <>
-          <PageHeader title="Comida" subtitle="Tus comidas y tu plan." color="var(--food)" />
+          <PageHeader title="Comida" subtitle="Tus comidas y tu plan." color="var(--food)" action={FOODS_LINK} />
           <SectionTabs tabs={SECTION_TABS.comida} current="/comida" color="var(--food)" />
           <ScreenSkeleton />
         </>
@@ -61,6 +70,7 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         title="Comida"
         subtitle={isToday ? "Hoy" : formatKeyLong(day).replace(/^./, (c) => c.toUpperCase())}
         color="var(--food)"
+        action={FOODS_LINK}
       />
       <SectionTabs tabs={SECTION_TABS.comida} current="/comida" color="var(--food)" />
 
@@ -99,7 +109,6 @@ async function ComidaScreen({ rawDay, rawVista, rawPeriodo }: { rawDay: string; 
         data={rangeData}
         goals={ctx.goals}
         plan={plan}
-        freePerWeek={ctx.freePerWeek}
         adherenceTarget={ctx.adherenceTarget}
       />
 

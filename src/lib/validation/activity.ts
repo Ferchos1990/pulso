@@ -25,6 +25,21 @@ export const recordedActivitySchema = z.object({
   notes,
 });
 
+/** Actividad importada de un archivo GPX/TCX (tanda 5). */
+export const importedActivitySchema = recordedActivitySchema.extend({
+  track: z
+    .array(point)
+    .min(2, "El recorrido no tiene puntos suficientes.")
+    .max(MAX_TRACK_POINTS, "El recorrido es demasiado largo para guardarlo."),
+  elevationGainM: z.number().int().min(0).max(20000).nullable(),
+});
+
+/** Comprobar duplicados antes de importar: inicio y duración de cada archivo. */
+export const importCheckSchema = z
+  .array(z.object({ startedAt: iso, durationSeconds: z.number().int().min(0).max(86400) }))
+  .min(1)
+  .max(50, "Elige como mucho 50 archivos a la vez.");
+
 /** Actividad a mano (sin GPS o de un día pasado) o edición de una existente. */
 export const manualActivitySchema = z.object({
   id: z.uuid("Actividad no válida.").nullable(),

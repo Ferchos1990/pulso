@@ -40,6 +40,7 @@ src/
     (cliente)/        hoy, entrenar, actividad, comida, cuerpo, ajustes (5 pestañas; /informes redirige a /hoy)
                       cada sección: page.tsx, data.ts (lecturas), actions.ts (server actions), _components/
                       entrenar|actividad|comida|cuerpo/informes = informes de la sección (el consolidado está en comida/entrenar)
+                      comida/alimentos = base de datos de alimentos · actividad/importar = importar GPX/TCX
     pro/              panel del profesional: clientes y ficha ([id]/resumen|entrenamiento|nutricion|cuerpo|actividad|notas|comentarios),
                       plantillas, invitar, archivo, seguridad (alta MFA), verificar (código MFA)
     legal/            privacidad, condiciones, profesionales (contrato de encargo), cookies (borradores)
@@ -57,7 +58,7 @@ src/
     weekly-report.ts  datos del resumen semanal · meal-options-server.ts opciones del plan
   sw/                 service worker (Serwist), compilado a public/sw.js
 supabase/
-  migrations/         única fuente de verdad del esquema (0001–0012)
+  migrations/         única fuente de verdad del esquema (0001–0013)
   tests/rls_checks.sql pruebas de permisos
 e2e/                  tests de Playwright (iPhone 390 px y escritorio)
 docs/                 documentación (ROADMAP.md, PRUEBAS.md, 01–07)

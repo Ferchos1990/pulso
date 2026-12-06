@@ -199,6 +199,8 @@ begin
   assert n = 1, 'FALLO 9i: no importa la medida';
   n := public.import_v1_rows('activities', '[{"legacy_id":"a1","sport":"run","started_at":"2026-01-11T08:00:00.000Z","duration_seconds":1800,"distance_m":5000,"track":null,"notes":""}]');
   assert n = 1, 'FALLO 9j: no importa la actividad';
+  assert (select source from public.activities where legacy_id = 'a1') = 'v1',
+    'FALLO 15d: las actividades de Pulso v1 no se marcan con origen v1';
   n := public.import_v1_rows('meal_marks', '[{"day":"2026-01-10","meal":"lunch","status":"ok"}]');
   assert n = 1, 'FALLO 9k: no importa la marca';
 
@@ -784,6 +786,31 @@ do $$ begin
     raise exception 'FALLO 14j: anon lee foods.barcode';
   exception when insufficient_privilege then null;
   end;
+end $$;
+reset role;
+
+-- 15. Tanda 5: actividades importadas de archivo (origen y desnivel)
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.activities (user_id, sport, started_at, duration_seconds, distance_m, source, elevation_gain_m)
+values ('44444444-4444-4444-4444-444444444444', 'run', now() - interval '1 day', 1800, 5000, 'file', 42);
+do $$ begin
+  begin
+    insert into public.activities (user_id, sport, started_at, duration_seconds, source)
+    values ('44444444-4444-4444-4444-444444444444', 'run', now(), 60, 'hackeado');
+    raise exception 'FALLO 15a: se acepta un origen no válido';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.activities (user_id, sport, started_at, duration_seconds, source)
+    values ('11111111-1111-1111-1111-111111111111', 'run', now(), 60, 'file');
+    raise exception 'FALLO 15b: D importa actividades en la cuenta de C';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.activities where source = 'file') = 0, 'FALLO 15c: Q ve actividades importadas de D';
 end $$;
 reset role;
 

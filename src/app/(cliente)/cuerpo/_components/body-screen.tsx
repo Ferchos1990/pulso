@@ -23,13 +23,14 @@ import {
   type MeasureKey,
 } from "@/lib/logic/body";
 import { formatKeyLong, formatKeyShort } from "@/lib/logic/dates";
-import { lastPeriods } from "@/lib/logic/periods";
+import { entriesSince, lastProDate, periodsSince, sinceDate } from "@/lib/logic/body-since";
 import { formatFixed } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
 import { setCheckin } from "../actions";
 import { BodyFormSheet, type BodyActions, type BodyFormMode } from "./body-form";
 import { BodyTable } from "./body-table";
 import { CheckinBanner } from "./checkin-banner";
+import { SinceBar, useSinceChoice } from "./since-bar";
 import { chipClass, ghostBtn, h2Class, inputClass, labelClass, panelClass, primaryBtn } from "./ui";
 
 type ChartMode = "reg" | "week" | "month";
@@ -79,19 +80,34 @@ export function BodyScreen({
   const showRegistro = view !== "informes";
   const showInformes = view !== "registro";
   const canEdit = (e: BodyEntry) => !pro || e.createdBy === pro.userId;
+
+  // «Desde» (tanda 5): fecha de corte de gráficos, tabla, variaciones y Excel. La cabecera
+  // (peso, media de 7 días, cintura y pliegues) sigue usando todo el histórico.
+  const [since, setSince] = useSinceChoice(pro ? "pulso:pro-cuerpo-desde" : "pulso:cuerpo-desde");
+  const from = sinceDate(since, entries, today);
+  const shown = useMemo(() => entriesSince(entries, from), [entries, from]);
+  const sinceBar = entries.length ? (
+    <SinceBar choice={since} onChange={setSince} from={from} proDate={lastProDate(entries)} entries={shown} today={today} />
+  ) : null;
+
   const table = (
     <>
       <h2 className={h2Class}>Histórico</h2>
-      {entries.length ? (
+      {view === "registro" ? <div className="-mt-3 mb-3">{sinceBar}</div> : null}
+      {shown.length ? (
         <BodyTable
-          entries={entries}
+          entries={shown}
           onEdit={(e) => setForm({ mode: "all", entry: e })}
           canEdit={canEdit}
-          filename={`pulso-cuerpo-${today}`}
+          filename={`pulso-cuerpo-${from ? `desde-${from}-` : ""}${today}`}
         />
       ) : (
         <p className={cn(panelClass, "text-muted-foreground")}>
-          {pro ? "Aún no hay registros de peso ni medidas." : "Registra tu peso para ver la evolución."}
+          {entries.length
+            ? "No hay registros desde esa fecha. Elige otra fecha o «Todo»."
+            : pro
+              ? "Aún no hay registros de peso ni medidas."
+              : "Registra tu peso para ver la evolución."}
         </p>
       )}
     </>
@@ -151,9 +167,10 @@ export function BodyScreen({
 
       {showInformes ? (
         <>
-          <Evolution entries={entries} today={today} />
-          <MiniCharts entries={entries} title={pro ? "Medidas" : "Tus medidas"} />
-          <SkinfoldList entries={entries} title={pro ? "Pliegues" : "Tus pliegues"} />
+          {sinceBar}
+          <Evolution entries={shown} allEntries={entries} from={from} today={today} />
+          <MiniCharts entries={shown} title={pro ? "Medidas" : "Tus medidas"} limit={from ? 400 : 40} />
+          <SkinfoldList entries={shown} title={pro ? "Pliegues" : "Tus pliegues"} />
           {table}
         </>
       ) : null}
@@ -171,7 +188,19 @@ export function BodyScreen({
 }
 
 /** Evolución de una medida, con tendencia, valor al tocar y comparación con otra medida. */
-function Evolution({ entries, today }: { entries: BodyEntry[]; today: string }) {
+function Evolution({
+  entries,
+  allEntries,
+  from,
+  today,
+}: {
+  /** Registros desde la fecha de corte. */
+  entries: BodyEntry[];
+  /** Todos (la media de 7 días del primer día del rango usa también los días anteriores). */
+  allEntries: BodyEntry[];
+  from: string | null;
+  today: string;
+}) {
   const [measure, setMeasure] = useState<MeasureKey>("weight");
   const [compare, setCompare] = useState<MeasureKey | "">("");
   const [mode, setMode] = useState<ChartMode>("reg");
@@ -181,16 +210,20 @@ function Evolution({ entries, today }: { entries: BodyEntry[]; today: string }) 
 
   const chart = useMemo(() => {
     if (mode === "reg") {
-      const s = alignedSeries(entries, keys);
+      // Sin fecha de corte, los 40 últimos registros (como antes); con fecha, todos los del rango.
+      const s = alignedSeries(entries, keys, from ? 400 : 40);
       // Peso: media de 7 días en cada fecha, encima de los registros diarios.
-      const average = measure === "weight" ? movingAverageSeries(entries, s.dates) : null;
+      const average = measure === "weight" ? movingAverageSeries(allEntries, s.dates) : null;
       return { labels: s.dates.map(formatKeyShort), titles: s.dates.map(formatKeyLong), values: s.values, average };
     }
-    const ps = lastPeriods(mode, 12, today);
+    const ps = periodsSince(mode, from, today);
     return { labels: ps.map((p) => p.label), titles: ps.map((p) => p.title), values: keys.map((k) => periodAverages(entries, ps, k)), average: null };
-  }, [entries, keys, mode, today, measure]);
+  }, [entries, allEntries, from, keys, mode, today, measure]);
 
-  const follow = useMemo(() => (mode === "reg" ? [] : followTable(entries, lastPeriods(mode, 12, today))), [entries, mode, today]);
+  const follow = useMemo(
+    () => (mode === "reg" ? [] : followTable(entries, periodsSince(mode, from, today), from ? 120 : 8)),
+    [entries, from, mode, today],
+  );
   const empty = mode === "reg" ? "Con el primer registro aparecerá la gráfica" : "Aún no hay registros en estos periodos";
   const sync = keys.length > 1 ? "body-compare" : undefined;
 
@@ -402,9 +435,9 @@ function CheckinChooser({ checkin }: { checkin: { weight: CheckinFreq; measures:
   );
 }
 
-function MiniCharts({ entries, title }: { entries: BodyEntry[]; title: string }) {
+function MiniCharts({ entries, title, limit }: { entries: BodyEntry[]; title: string; limit: number }) {
   const minis = MEASURES.slice(1)
-    .map((m) => ({ m, trend: measureTrend(entries, m.key), series: measureSeries(entries, m.key) }))
+    .map((m) => ({ m, trend: measureTrend(entries, m.key), series: measureSeries(entries, m.key, limit) }))
     .filter((x) => x.trend);
   if (!minis.length) return null;
   return (
@@ -449,7 +482,7 @@ function SkinfoldList({ entries, title }: { entries: BodyEntry[]; title: string 
   return (
     <>
       <h2 className={h2Class}>{title}</h2>
-      <p className="-mt-2 mb-3 text-sm text-muted-foreground">Último valor y cambio desde el primero. Para ver la gráfica de un pliegue, elígelo en «Medida», arriba.</p>
+      <p className="-mt-2 mb-3 text-sm text-muted-foreground">Último valor y cambio desde el primero del periodo elegido en «Desde». Para ver la gráfica de un pliegue, elígelo en «Medida», arriba.</p>
       <ul className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface">
         {rows.map(({ m, t }) => (
           <li key={m.key}>

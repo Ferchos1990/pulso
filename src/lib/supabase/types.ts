@@ -47,6 +47,7 @@ export type Database = {
           pro_id: string
           scope: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -83,21 +84,26 @@ export type Database = {
           created_at: string
           distance_m: number
           duration_seconds: number
+          elevation_gain_m: number | null
           id: string
           legacy_id: string | null
           notes: string | null
+          source: string
           sport: string
           started_at: string
           track: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           distance_m?: number
           duration_seconds: number
+          elevation_gain_m?: number | null
           id?: string
           legacy_id?: string | null
           notes?: string | null
+          source?: string
           sport: string
           started_at: string
           track?: Json | null
@@ -107,9 +113,11 @@ export type Database = {
           created_at?: string
           distance_m?: number
           duration_seconds?: number
+          elevation_gain_m?: number | null
           id?: string
           legacy_id?: string | null
           notes?: string | null
+          source?: string
           sport?: string
           started_at?: string
           track?: Json | null
@@ -143,6 +151,7 @@ export type Database = {
           waist_cm: number | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           arm_cm?: number | null
           body_fat_pct?: number | null
@@ -210,6 +219,7 @@ export type Database = {
           share_training: boolean
           status: string
         }
+        ComputedFields: never
         Insert: {
           can_assign_nutrition?: boolean
           can_assign_training?: boolean
@@ -275,6 +285,7 @@ export type Database = {
           target_id: string | null
           target_type: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -328,6 +339,7 @@ export type Database = {
           link_id: string
           permission: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -367,6 +379,7 @@ export type Database = {
           user_id: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           user_id: string
@@ -397,6 +410,7 @@ export type Database = {
           owner_id: string | null
           slug: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -441,6 +455,7 @@ export type Database = {
           protein: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           carbs?: number
           created_at?: string
@@ -504,6 +519,7 @@ export type Database = {
           protein: number
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           barcode?: string | null
           carbs?: number
@@ -555,6 +571,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -599,6 +616,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           day: string
           meal: string
@@ -629,11 +647,12 @@ export type Database = {
           kcal: number
           meal: string
           note: string | null
-          options: Json
+          options: NonNullable<Json>
           plan_id: string
           protein: number
           protein_min: number
         }
+        ComputedFields: never
         Insert: {
           carbs: number
           fat: number
@@ -641,7 +660,7 @@ export type Database = {
           kcal: number
           meal: string
           note?: string | null
-          options?: Json
+          options?: NonNullable<Json>
           plan_id: string
           protein: number
           protein_min: number
@@ -653,7 +672,7 @@ export type Database = {
           kcal?: number
           meal?: string
           note?: string | null
-          options?: Json
+          options?: NonNullable<Json>
           plan_id?: string
           protein?: number
           protein_min?: number
@@ -677,6 +696,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           client_id: string
@@ -721,6 +741,7 @@ export type Database = {
           updated_by: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           carbs?: number
           fat?: number
@@ -776,6 +797,7 @@ export type Database = {
           waist_cm: number | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string
           arm_cm?: number | null
@@ -831,6 +853,7 @@ export type Database = {
           pro_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           body: string
@@ -880,6 +903,7 @@ export type Database = {
           qualifications: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           business_name?: string | null
           created_at?: string
@@ -923,6 +947,7 @@ export type Database = {
           terms_accepted_at: string | null
           terms_version: string | null
         }
+        ComputedFields: never
         Insert: {
           adult_confirmed_at?: string | null
           birth_year?: number | null
@@ -958,6 +983,7 @@ export type Database = {
           sets: number
           superset: string | null
         }
+        ComputedFields: never
         Insert: {
           alternative?: string | null
           exercise_id: string
@@ -1013,6 +1039,7 @@ export type Database = {
           source_routine_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           client_id?: string | null
@@ -1073,6 +1100,7 @@ export type Database = {
           tier: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           current_period_end?: string | null
           pro_id: string
@@ -1112,6 +1140,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           adherence_target_pct?: number
           bell?: boolean
@@ -1154,6 +1183,7 @@ export type Database = {
           set_index: number
           workout_id: string
         }
+        ComputedFields: never
         Insert: {
           ex_position: number
           exercise_id?: string | null
@@ -1205,6 +1235,7 @@ export type Database = {
           started_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_ref?: string | null
           created_at?: string
@@ -1269,7 +1300,7 @@ export type Database = {
         Returns: undefined
       }
       my_professionals: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           business_name: string
           can_assign_nutrition: boolean

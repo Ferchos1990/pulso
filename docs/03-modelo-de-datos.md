@@ -1,6 +1,6 @@
 # 03 · Modelo de datos
 
-> Actualizado el 29-11-2026: 25 tablas, migraciones 0001–0012 aplicadas en pulso-dev. Las tandas 2, 3 y 4 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`).
+> Actualizado el 06-12-2026: 25 tablas, migraciones 0001–0013 aplicadas en pulso-dev. Las tandas 2 a 5 se reflejan abajo (`goal_type`; la tanda 3 no cambió el esquema; la tanda 4 añade `deload_weeks` y columnas en `meal_plan_items`, `foods` y `workouts`; la tanda 5 añade `activities.source` y `activities.elevation_gain_m`).
 
 El esquema completo está en `supabase/migrations/`. Este documento explica para qué sirve cada tabla.
 
@@ -20,6 +20,7 @@ El esquema completo está en `supabase/migrations/`. Este documento explica para
 | 0010 | `20261201000010_food_categories.sql` | `foods.category` y 50 alimentos base de USDA | Correcciones |
 | 0011 | `20261201000011_goal_type.sql` | `nutrition_goals.goal_type` (déficit / mantenimiento / superávit) | Tanda 2 |
 | 0012 | `20261201000012_tanda4.sql` | `meal_plan_items.options`, `foods.barcode`, `workouts.client_ref` (índice único por usuario) y tabla `deload_weeks` con RLS | Tanda 4 |
+| 0013 | `20261201000013_tanda5.sql` | `activities.source` (gps/manual/file/v1; las existentes se clasifican sin borrar nada) y `activities.elevation_gain_m`; trigger que marca `v1` al importar del v1; `free_meals_per_week` comentado como obsoleto | Tanda 5 |
 
 Nunca se edita una migración aplicada: cada cambio va en una nueva. La tabla `subscriptions` (Stripe) existe pero **no se usa** todavía (fase 2).
 Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, momentos en `timestamptz`.
@@ -30,7 +31,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 |---|---|---|
 | `profiles` | Una fila por usuario (nombre, idioma, `adult_confirmed_at`) | Se crea sola al registrarse (trigger `handle_new_user`). `adult_confirmed_at` guarda cuándo marcó la casilla de mayor de 18 años (migración 0004); `terms_accepted_at` y `terms_version` guardan cuándo aceptó las condiciones y la política de privacidad y qué versión (migración 0008, `LEGAL_VERSION` en `src/lib/legal.ts`); el usuario solo puede editar `display_name`, `locale` y `birth_year` |
 | `professional_profiles` | Datos del profesional | Existir aquí = ser profesional. Guarda la aceptación del contrato de encargo (`dpa_accepted_at`, `dpa_version`) y la declaración de cualificación (`qualification_declared_at`). Las fechas las pone un trigger (migración 0006): la app no puede falsearlas; `dpa_accepted_at` solo se renueva si cambia `dpa_version` |
-| `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %), comidas libres por semana (2). Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo*. El profesional con `share_nutrition` o `can_assign_nutrition` puede leerlos (no cambiarlos) para el semáforo (migración 0007) |
+| `user_settings` | Ajustes del Pulso v1 | Descanso por defecto, campana, frecuencia de seguimiento de peso y medidas, objetivo de adherencia (80 %). `free_meals_per_week` (comidas libres por semana) está **obsoleto** desde la tanda 5: se conserva, pero no se usa. Campana y descanso se cambian en *Ajustes › Entrenamiento*; las frecuencias, en *Cuerpo*. El profesional con `share_nutrition` o `can_assign_nutrition` puede leerlos (no cambiarlos) para el semáforo (migración 0007) |
 | `invitations` | Códigos de invitación del profesional | Se crean con `create_invitation()` y caducan a los 14 días |
 | `client_links` | Vínculo cliente ↔ profesional y sus permisos | Solo se modifica por RPC. Un cliente puede tener varios profesionales. El cliente los lista con `my_professionals()` (incluye vínculos terminados, con el nombre del profesional) |
 | `consent_events` | Historial de cada permiso dado o retirado | Prueba del consentimiento (RGPD art. 7.1) |
@@ -49,7 +50,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 | `routine_items` | Ejercicios de la rutina en orden: series, reps (texto "8-12"), descanso, superserie, nota, alternativa. La clave a `exercises` se comprueba al final de la transacción (`deferrable initially deferred`, migración 0008) para que el borrado de cuenta en cascada no falle |
 | `workouts` | Cada entreno realizado (fecha de inicio, duración, rutina de origen) |
 | `workout_sets` | Series hechas: kg, reps, RPE. Guarda una copia del nombre del ejercicio |
-| `activities` | Correr, remo, bici, pádel… con distancia y recorrido `track` (jsonb) |
+| `activities` | Correr, remo, bici, pádel… con distancia y recorrido `track` (jsonb). `source` (0013): `gps` (grabada en Pulso), `manual`, `file` (GPX/TCX importado) o `v1` (importada de Pulso v1; un trigger la marca al importar). `elevation_gain_m` (0013): desnivel positivo de las importadas con altitud |
 | `deload_weeks` | Semanas de descarga (0012): `user_id` + `week_start` (siempre lunes). Las ve el cliente y el profesional con permiso de entrenamiento; solo el cliente las marca o desmarca |
 
 **Notas de uso (H3 · Entrenar):**
@@ -64,6 +65,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 - `track` es una lista de puntos `[lat, lng, ms]`; el punto que empieza un tramo nuevo tras una pausa lleva un cuarto valor `1` (`[lat, lng, ms, 1]`). Máximo 15 000 puntos por actividad.
 - En las actividades grabadas con GPS, `distance_m` se recalcula en el servidor a partir de `track` (sin sumar los huecos entre tramos); el navegador no la envía.
 - Al editar una actividad (fecha, duración, distancia, notas) el recorrido grabado se conserva.
+- **Importadas de archivo (tanda 5):** el GPX/TCX se lee y filtra en el navegador; el servidor (`saveImportedActivity`) valida el recorrido, recalcula `distance_m`, comprueba duplicados (misma hora de inicio ±1 min y duración parecida) y guarda con `source = 'file'`. El archivo no se sube ni se guarda.
 - La grabación en curso vive en `localStorage` (`pulso:actividad-en-curso:<user_id>`) solo como borrador hasta guardar o descartar.
 - El mapa usa MapLibre con teselas de OpenFreeMap (datos de OpenStreetMap, con su atribución). Las teselas se piden a `tiles.openfreemap.org` desde el navegador; no se envía el recorrido, solo la zona del mapa que se muestra.
 
@@ -73,7 +75,7 @@ Convención: todo en inglés y `snake_case`; fechas de calendario en `date`, mom
 |---|---|
 | `foods` | Alimentos base y propios, valores por 100 g. `barcode` (0012, 8–14 dígitos): código de barras de los alimentos propios creados con el escáner (`source = 'openfoodfacts'`); no se concede al rol anónimo. `category` (0010): `protein`, `carbs_legumes`, `vegetables`, `fruits`, `dairy`, `fats`, `other` (por defecto). 95 base (45 iniciales + 50 de USDA FoodData Central, con «crudo/cocido» en el nombre). Los base se pueden leer sin sesión (rol `anon`, sin `source` ni `created_at`; migración 0009) para cachearlos en el servidor |
 | `food_entries` | Lo que se come cada día en cada toma (`breakfast`, `lunch`, `dinner`). **Sin merienda:** `snack` sigue permitido en la columna solo para datos antiguos importados del v1; la app lo muestra aparte («La merienda ya no forma parte de las tomas») : sus kcal suman en el total del día, pero no se evalúa como toma |
-| `meal_marks` | Marca manual de una toma: `ok`, `no`, `free` (comida libre), `fast` (ayuno). Manda sobre el cálculo automático |
+| `meal_marks` | Marca manual de una toma: `ok`, `no`, `fast` (ayuno). Manda sobre el cálculo automático. `free` (comida libre) sigue permitido en la columna solo para datos antiguos: desde la tanda 5 la app lo lee como «sin marca» y ya no lo guarda ni lo importa del v1 |
 | `nutrition_goals` | Objetivo diario de kcal y macros y tipo de objetivo `goal_type` (`deficit`, `maintenance` por defecto, `surplus`; migración 0011) |
 | `meal_plans` + `meal_plan_items` | Plan por comidas: objetivo de cada toma, mínimo de proteína, indicaciones de texto (`items`), notas y **opciones** (`options`, jsonb, 0012: hasta 8 por toma, cada una `{name, foods:[{food_id, name, grams, kcal, protein, carbs, fat}]}`). Un plan activo por cliente |
 
@@ -110,7 +112,7 @@ El Pulso actual exporta un JSON (`Ajustes › Descargar copia`) con esta forma:
 | `settings.routines[].items[] {exId,sets,reps,rest,ss,note,alt}` | `routines` + `routine_items` (buscar ejercicio por `slug` = `exId`; si empieza por `c-`, crear ejercicio propio desde `settings.exercises`) |
 | `settings.foods[]` | `foods` con `owner_id` del usuario |
 | `settings.mealPlan {Desayuno,Comida,Cena}` | `meal_plans` + `meal_plan_items` (`Desayuno→breakfast`, `Comida→lunch`, `Cena→dinner`) |
-| `settings.adh {día:{toma:estado}}` | `meal_marks` (`ok→ok`, `no→no`, `libre→free`, `ayuno→fast`) |
+| `settings.adh {día:{toma:estado}}` | `meal_marks` (`ok→ok`, `no→no`, `ayuno→fast`; `libre` ya no se importa desde la tanda 5) |
 | `settings.rest`, `bell`, `checkinW`/`checkin`, `checkinM` | `user_settings` (`semanal→weekly`, `mensual→monthly`) |
 | `workouts[] {date,durationSec,exercises[{exId,name,sets[{kg,reps,rpe}]}]}` | `workouts` + `workout_sets` |
 | `food {día:[{meal,name,grams,kcal,p,c,f,foodId}]}` | `food_entries` (`Merienda→snack`) |
