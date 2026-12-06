@@ -18,7 +18,10 @@ import { estimatedOneRepMax, formatFixed } from "./training";
 // Tipos
 // ─────────────────────────────────────────────
 
-export const GOAL_KINDS = ["frequency", "distance", "strength", "body", "nutrition"] as const;
+export const GOAL_KINDS = ["frequency", "distance", "strength", "body", "nutrition", "free"] as const;
+/** Tipos que se ofrecen al crear una meta, en este orden. «nutrition» ya no se crea (los objetivos
+ * nutricionales están en Ajustes); las antiguas se siguen mostrando. */
+export const NEW_GOAL_KINDS = ["body", "distance", "strength", "frequency", "free"] as const satisfies readonly GoalKind[];
 export type GoalKind = (typeof GOAL_KINDS)[number];
 export type GoalPeriod = "week" | "month" | "year";
 export type FrequencyScope = "gym" | "sport" | "all";
@@ -27,19 +30,21 @@ export type BodyMeasure = "weight" | "waist" | "sum";
 export type GoalBlock = "training" | "nutrition";
 
 export const GOAL_KIND_LABEL: Record<GoalKind, string> = {
-  frequency: "Frecuencia",
+  frequency: "Constancia",
   distance: "Distancia",
   strength: "Fuerza",
   body: "Cuerpo",
   nutrition: "Nutrición",
+  free: "Meta libre",
 };
 
 export const GOAL_KIND_HINT: Record<GoalKind, string> = {
-  frequency: "Entrenar X veces por semana, mes o año",
-  distance: "Recorrer X km en un deporte",
-  strength: "Llegar a X kg en un ejercicio",
-  body: "Llegar a un peso, una cintura o un sumatorio de pliegues",
+  frequency: "Entrenar 3 veces por semana, 12 al mes o 150 en el año",
+  distance: "Correr 100 km en el año, remar 20 km al mes…",
+  strength: "Levantar 80 kg en press banca",
+  body: "Bajar 2 kg, subir a 70 kg, bajar la cintura o los pliegues",
   nutrition: "Cumplir el plan un % de las semanas o meses",
+  free: "Lo que quieras: «Correr una maratón». La marcas tú como cumplida",
 };
 
 export const PERIOD_LABEL: Record<GoalPeriod, string> = { week: "por semana", month: "por mes", year: "en el año" };
@@ -65,8 +70,13 @@ export type Goal = {
   baseline: number | null;
   achievedAt: string | null;
   createdAt: string;
+  /** Meta libre: texto, fecha límite opcional ("yyyy-MM-dd") y pasos hechos (target = pasos). */
+  title?: string | null;
+  deadline?: string | null;
+  stepsDone?: number;
 };
 
+/** Bloque de permisos del profesional. Las metas libres no las ve nunca (RLS). */
 export function goalBlock(kind: GoalKind): GoalBlock {
   return kind === "frequency" || kind === "distance" || kind === "strength" ? "training" : "nutrition";
 }
@@ -123,13 +133,18 @@ export function goalUnit(g: Pick<Goal, "kind" | "measure">): string {
       return "kg";
     case "body":
       return MEASURE_LABEL[g.measure ?? "weight"].unit;
+    case "free":
+      return "pasos";
     default:
       return "%";
   }
 }
 
 /** «Correr: 3 sesiones por semana», «Press banca: 100 kg (1RM estimado)»… */
-export function goalTitle(g: Pick<Goal, "kind" | "period" | "target" | "scope" | "sport" | "exerciseName" | "method" | "measure">): string {
+export function goalTitle(
+  g: Pick<Goal, "kind" | "period" | "target" | "scope" | "sport" | "exerciseName" | "method" | "measure"> &
+    Partial<Pick<Goal, "baseline" | "title">>,
+): string {
   switch (g.kind) {
     case "frequency": {
       const who = g.scope === "gym" ? "Gimnasio" : g.scope === "sport" ? sportOf(g.sport ?? "other").name : "Entrenar (todo)";
@@ -141,8 +156,16 @@ export function goalTitle(g: Pick<Goal, "kind" | "period" | "target" | "scope" |
       return `${g.exerciseName ?? "Ejercicio"}: ${dec(g.target)} kg (${METHOD_LABEL[g.method ?? "max"]})`;
     case "body": {
       const m = MEASURE_LABEL[g.measure ?? "weight"];
-      return `${m.label}: llegar a ${dec(g.target)} ${m.unit}${g.measure === "weight" ? " (media de 7 días)" : ""}`;
+      const avg = g.measure === "weight" ? " (media de 7 días)" : "";
+      const diff = g.baseline == null ? 0 : Math.round(Math.abs(g.target - g.baseline) * 10) / 10;
+      if (diff > 0) {
+        const verb = g.target < g.baseline! ? "bajar" : "subir";
+        return `${m.label}: ${verb} ${dec(diff)} ${m.unit}, hasta ${dec(g.target)} ${m.unit}${avg}`;
+      }
+      return `${m.label}: llegar a ${dec(g.target)} ${m.unit}${avg}`;
     }
+    case "free":
+      return g.title?.trim() || "Meta libre";
     default:
       return `Cumplir el plan el ${dec(g.target)} % de ${g.period === "month" ? "los meses" : "las semanas"}`;
   }
@@ -278,6 +301,7 @@ const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v))
 
 /** Progreso de una meta con los datos existentes. `today` = hoy en Madrid. */
 export function goalProgress(g: Goal, d: GoalData, today: string): GoalProgress {
+  if (g.kind === "free") return freeProgress(g, today);
   const unit = goalUnit(g);
   const start = goalStartDay(g);
   const end = yearEnd(g.year);
@@ -445,6 +469,66 @@ export function goalProgress(g: Goal, d: GoalData, today: string): GoalProgress 
   };
 }
 
+/** Pasos de una meta libre (0 si no tiene pasos: target = 1). */
+export function freeSteps(g: Pick<Goal, "kind" | "target">): number {
+  return g.kind === "free" && g.target > 1 ? Math.round(g.target) : 0;
+}
+
+/** Meta libre: la marca el usuario; progreso opcional por pasos y fecha límite opcional. */
+export function freeProgress(g: Goal, today: string): GoalProgress {
+  const steps = freeSteps(g);
+  const doneSteps = Math.min(steps, g.stepsDone ?? 0);
+  const done = g.achievedAt != null;
+  const yearOver = today >= yearEnd(g.year);
+  let paceText: string;
+  if (done) paceText = "¡Meta cumplida!";
+  else if (g.deadline) {
+    const left = g.deadline < today ? -1 : daysBetween(today, g.deadline).length;
+    paceText =
+      left < 0
+        ? `La fecha límite era el ${formatKeyShort(g.deadline)}. Puedes marcarla igualmente cuando la cumplas.`
+        : left === 0
+          ? "La fecha límite es hoy."
+          : `Fecha límite: ${formatKeyShort(g.deadline)} (${left === 1 ? "queda 1 día" : `quedan ${left} días`}).`;
+  } else paceText = yearOver ? "No se marcó como cumplida." : "Márcala como cumplida cuando la consigas.";
+  return {
+    current: steps ? doneSteps : done ? 1 : 0,
+    unit: steps ? "pasos" : "",
+    target: steps || 1,
+    fraction: done ? 1 : steps ? clamp01(doneSteps / steps) : 0,
+    remaining: null,
+    done,
+    onTrack: null,
+    paceText,
+    periods: null,
+    achievedKeys: done ? [periodKey("year", goalStartDay(g))] : [],
+  };
+}
+
+/**
+ * Lee «bajar 2 kg», «perder 1,5», «subir 3 kg», «-2», «+1», «llegar a 75» o «75 kg».
+ * Devuelve un cambio relativo (con signo) o un valor absoluto. null si no se entiende.
+ */
+export function parseBodyTarget(text: string): { change: number } | { value: number } | null {
+  const t = norm(text).replace(/\s+/g, " ");
+  const m = t.match(/^(bajar|perder|adelgazar|quitar|subir|ganar|engordar|llegar a|hasta|[+-])?\s*(\d+(?:[.,]\d+)?)\s*(kg|kilos?|cm|mm)?(?: de \w+)?$/);
+  if (!m) return null;
+  const v = Number(m[2]!.replace(",", "."));
+  if (!Number.isFinite(v) || v <= 0) return null;
+  const verb = m[1];
+  if (verb === "bajar" || verb === "perder" || verb === "adelgazar" || verb === "quitar" || verb === "-") return { change: -v };
+  if (verb === "subir" || verb === "ganar" || verb === "engordar" || verb === "+") return { change: v };
+  return { value: v };
+}
+
+/** Valor objetivo absoluto a partir de lo escrito y del valor actual (redondeado a 0,1). */
+export function resolveBodyTarget(parsed: { change: number } | { value: number }, current: number | null): number | null {
+  if ("value" in parsed) return parsed.value;
+  if (current == null) return null;
+  const v = Math.round((current + parsed.change) * 10) / 10;
+  return v > 0 ? v : null;
+}
+
 /**
  * Claves que se pueden celebrar ahora (al guardar un registro): el año, el periodo en curso y,
  * en nutrición, el último periodo cerrado. Así no se celebran de golpe periodos antiguos.
@@ -478,6 +562,11 @@ export function copyTarget(g: Goal): number {
 
 /** Resumen corto del progreso para listas y la tarjeta de Hoy. */
 export function progressLine(g: Goal, p: GoalProgress): string {
+  if (g.kind === "free") {
+    const steps = freeSteps(g);
+    if (steps) return `${dec(p.current ?? 0)} de ${steps} pasos`;
+    return p.done ? "Cumplida" : g.deadline ? `Antes del ${formatKeyShort(g.deadline)}` : "Sin fecha límite";
+  }
   if (p.current == null) return p.paceText;
   if (g.period !== "year" && g.kind !== "nutrition") {
     const cur = p.periods?.current;

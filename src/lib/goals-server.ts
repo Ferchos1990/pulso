@@ -28,7 +28,7 @@ type DB = SupabaseClient<Database>;
 type GoalRow = Database["public"]["Tables"]["goals"]["Row"];
 
 export const GOAL_SELECT =
-  "id, user_id, year, kind, block, period, target, scope, sport, exercise_id, exercise_name, method, measure, baseline, achieved_at, copied_from, created_at, updated_at";
+  "id, user_id, year, kind, block, period, target, scope, sport, exercise_id, exercise_name, method, measure, baseline, achieved_at, copied_from, created_at, updated_at, title, deadline, steps_done";
 
 export function toGoal(r: GoalRow): Goal {
   return {
@@ -46,10 +46,13 @@ export function toGoal(r: GoalRow): Goal {
     baseline: r.baseline == null ? null : Number(r.baseline),
     achievedAt: r.achieved_at,
     createdAt: r.created_at,
+    title: r.title,
+    deadline: r.deadline,
+    stepsDone: r.steps_done,
   };
 }
 
-const ORDER: Record<GoalKind, number> = { frequency: 0, distance: 1, strength: 2, body: 3, nutrition: 4 };
+const ORDER: Record<GoalKind, number> = { body: 0, distance: 1, strength: 2, frequency: 3, nutrition: 4, free: 5 };
 
 /** Metas de un año (con la sesión del usuario o del profesional: RLS filtra por bloque). */
 export async function getGoals(supabase: DB, userId: string, year: number): Promise<Goal[]> {

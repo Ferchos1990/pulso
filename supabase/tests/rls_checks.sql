@@ -914,5 +914,44 @@ do $$ begin
 end $$;
 reset role;
 
+-- 17. Metas libres (0015): solo las ve su dueño, también con el vínculo y el permiso del bloque.
+-- Estado de partida: D–P activo con share_training (14).
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.goals (id, user_id, year, kind, period, target, title, deadline)
+values ('cccccccc-0000-4000-8000-000000000003', '44444444-4444-4444-4444-444444444444', 2026, 'free', 'year', 4, 'Correr una maratón', '2026-10-25');
+update public.goals set steps_done = 2 where id = 'cccccccc-0000-4000-8000-000000000003';
+do $$ begin
+  assert (select steps_done from public.goals where id = 'cccccccc-0000-4000-8000-000000000003') = 2, 'FALLO 17a: D no avanza su meta libre';
+  begin
+    insert into public.goals (user_id, year, kind, period, target) values ('44444444-4444-4444-4444-444444444444', 2026, 'free', 'year', 1);
+    raise exception 'FALLO 17b: se acepta una meta libre sin texto';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.goals (user_id, year, kind, period, target, title, deadline)
+    values ('44444444-4444-4444-4444-444444444444', 2026, 'free', 'year', 1, 'X', '2027-03-01');
+    raise exception 'FALLO 17c: se acepta una fecha límite de otro año';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.goals set steps_done = 5 where id = 'cccccccc-0000-4000-8000-000000000003';
+    raise exception 'FALLO 17d: se aceptan más pasos hechos que pasos';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.goals set title = 'X' where id = 'cccccccc-0000-4000-8000-000000000001';
+    raise exception 'FALLO 17e: una meta que no es libre acepta texto';
+  exception when check_violation then null;
+  end;
+end $$;
+reset role;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.goals where kind = 'free') = 0, 'FALLO 17f: P ve las metas libres de D';
+  assert (select count(*) from public.goals where user_id = '44444444-4444-4444-4444-444444444444') = 1,
+    'FALLO 17g: P debería seguir viendo la meta de entrenamiento';
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;
