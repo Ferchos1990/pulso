@@ -11,13 +11,16 @@ import { checkinReminder, latestWeight } from "@/lib/logic/body";
 import { addDays, formatDayShort, formatKeyLong, madridToday, startOfMonthKey, startOfWeekKey, weekdayIndex } from "@/lib/logic/dates";
 import { getWeeklyReport } from "@/lib/weekly-report";
 import { getGoalsWithProgress, getGoalYears } from "@/lib/goals-server";
-import { GoalCard } from "../metas/_components/goal-card";
+import { GoalRowContent, goalRowClass } from "../metas/_components/goal-row";
+import { closestGoals, goalsSummary, goalsSummaryText } from "@/lib/logic/goals";
 import { WeeklySummaryCard } from "@/components/weekly-summary-card";
 import { adjustedTarget, evaluateDay, periodSummary } from "@/lib/logic/nutrition";
 import { dayOf } from "@/lib/logic/periods";
 import { activeDays, parseMonthParam, rangeTotals } from "@/lib/logic/reports";
 import { formatDuration, formatFixed } from "@/lib/logic/training";
 import { getNutritionContext, getRangeData, planTargets } from "../comida/data";
+import { getSlots } from "@/lib/meal-prep-server";
+import { prepAdherence } from "@/lib/logic/meal-prep";
 import { CheckinBanner } from "../cuerpo/_components/checkin-banner";
 import { getBodyEntries, getCheckinSettings } from "../cuerpo/data";
 import { MonthCalendar } from "./_components/calendar";
@@ -90,7 +93,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
   const foodFrom = thisMonth < weekStart ? thisMonth : weekStart;
 
   const { supabase, userId } = await requireSessionUser();
-  const [profile, ctx, food, body, checkin, workouts, activities, lastW, lastA] = await Promise.all([
+  const [profile, ctx, food, body, checkin, workouts, activities, lastW, lastA, prepSlots] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
     getNutritionContext(supabase, userId),
     getRangeData(supabase, userId, foodFrom, tomorrow),
@@ -100,6 +103,7 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
     getActivitiesLite(supabase, userId, from, to),
     getWorkoutsLite(supabase, userId, null, null, 4),
     getActivitiesLite(supabase, userId, null, null, 4),
+    getSlots(supabase, userId, weekStart, addDays(weekStart, 7)),
   ]);
 
   const plan = planTargets(ctx.plan);
@@ -113,6 +117,8 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
     workouts.filter((w) => dayOf(w.startedAt) === today).reduce((s, w) => s + workoutKcal(w.durationSeconds, weight), 0);
   const week = rangeTotals(workouts, activities, weekStart, addDays(weekStart, 7));
   const adh = periodSummary({ from: weekStart, to: addDays(weekStart, 7), today, data: food, goals: ctx.goals, plan }).meals;
+  const prep = prepAdherence(prepSlots, today);
+  const prepToday = prepSlots.filter((p) => p.day === today && p.status == null);
   const reminder = checkinReminder(body, checkin.weight, checkin.measures, today);
   const name = profile.data?.display_name?.trim();
   const recent = [
@@ -227,6 +233,22 @@ async function HoyScreen({ sp }: { sp: Record<string, string | string[] | undefi
         ))}
       </dl>
 
+      {prep.planned || prepToday.length ? (
+        <Link href="/comida" className="mt-2 flex items-center justify-between gap-3 rounded-[18px] border border-line bg-surface p-4 hover:bg-surface-2">
+          <span>
+            <b>Meal prep seguido</b>
+            <br />
+            <span className="text-sm text-muted-foreground">
+              {prep.followed} de {prep.planned} {prep.planned === 1 ? "comida planificada" : "comidas planificadas"}
+              {prepToday.length ? ` · hoy: ${prepToday.map((p) => p.name).join(", ")}` : ""}
+            </span>
+          </span>
+          <span className="font-heading text-4xl font-bold tabular-nums text-food">
+            {prep.followed}/{prep.planned}
+          </span>
+        </Link>
+      ) : null}
+
       {adh.total ? (
         <Link href="/comida" className="mt-2 flex items-center justify-between gap-3 rounded-[18px] border border-line bg-surface p-4 hover:bg-surface-2">
           <span>
@@ -282,10 +304,10 @@ async function GoalsLoader({ supabase, userId, today }: { supabase: Parameters<t
   const year = Number(today.slice(0, 4));
   const [items, years] = await Promise.all([getGoalsWithProgress(supabase, userId, year, today), getGoalYears(supabase, userId)]);
   const review = today.slice(5, 7) === "01" && years.includes(year - 1);
-  const active = items.filter((i) => !i.progress.done);
-  const shown = (active.length ? active : items).slice(0, 3);
+  // Las 3 metas sin cumplir más cerca de conseguirse.
+  const shown = closestGoals(items, 3);
   return (
-    <section aria-labelledby="metas-title" className="mt-3 rounded-[18px] border border-line bg-surface p-4">
+    <section aria-labelledby="metas-title" className="mt-3 overflow-hidden rounded-[18px] border border-line bg-surface p-4">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="metas-title" className="font-heading text-2xl font-bold">
           Metas {year}
@@ -301,18 +323,24 @@ async function GoalsLoader({ supabase, userId, today }: { supabase: Parameters<t
       ) : null}
       {items.length ? (
         <>
-          <p className="text-sm text-muted-foreground">
-            {items.filter((i) => i.progress.done).length} de {items.length} cumplidas
-          </p>
-          <div className="mt-2 flex flex-col gap-2">
-            {shown.map(({ goal, progress }) => (
-              <GoalCard key={goal.id} goal={goal} progress={progress} compact />
-            ))}
-          </div>
+          <p className="text-sm text-muted-foreground">{goalsSummaryText(goalsSummary(items))}</p>
+          {shown.length ? (
+            <ul className="-mx-4 mt-3 -mb-4 divide-y divide-line border-t border-line">
+              {shown.map(({ goal, progress }) => (
+                <li key={goal.id}>
+                  <Link href={`/metas?meta=${goal.id}`} className={goalRowClass}>
+                    <GoalRowContent goal={goal} progress={progress} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-[15px] font-semibold text-food">¡Has cumplido todas tus metas de {year}!</p>
+          )}
         </>
       ) : (
         <p className="mt-1 text-sm text-muted-foreground">
-          Ponte metas para este año: bajar 2 kg, correr 100 km, levantar 80 kg en press banca… Pulso calcula el progreso con lo que ya registras.
+          Ponte metas para este año: bajar 2 kg, correr 100 km, entrenar 3 veces por semana… Pulso calcula el progreso con lo que ya registras.
         </p>
       )}
     </section>

@@ -35,6 +35,8 @@ import { MacroBars } from "./day-totals";
 import type { EntryView, FoodView, PlanView } from "../data";
 import { NumField, numText, TextField } from "./fields";
 import { FoodPicker } from "./food-picker";
+import { PrepMeal } from "./prep-meal";
+import type { PrepSlot } from "@/lib/logic/meal-prep";
 import { chipClass, dangerBtn, ghostBtn, inputClass, labelClass, MEAL_STATUS_LABEL, mealStatusColor, panelClass, primaryBtn } from "./ui";
 
 type SheetState =
@@ -57,7 +59,10 @@ export function MealsSection({
   recentIds,
   defaultMeal,
   yesterday = [],
+  prepSlots = [],
 }: {
+  /** Meal prep planificado para este día (tanda 7). */
+  prepSlots?: PrepSlot[];
   day: string;
   plan: PlanView | null;
   foods: FoodView[];
@@ -107,6 +112,17 @@ export function MealsSection({
                 adjustedKcal={adjMeals[m] ?? null}
               />
             )}
+
+            {m !== "snack" && prepSlots.some((p) => p.meal === m) ? (
+              <PrepMeal
+                key={`${prepSlots.find((p) => p.meal === m)!.id}:${prepSlots.find((p) => p.meal === m)!.status}`}
+                slot={prepSlots.find((p) => p.meal === m)!}
+                onOther={() => {
+                  setPickerMeal(m);
+                  setSheet({ kind: "picker", meal: m });
+                }}
+              />
+            ) : null}
 
             {list.length ? (
               <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line">

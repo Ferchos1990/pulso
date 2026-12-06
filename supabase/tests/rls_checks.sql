@@ -953,5 +953,144 @@ do $$ begin
 end $$;
 reset role;
 
+-- 18. Meal prep (0016 y 0017): lotes, plan de la semana y respuestas del cliente.
+-- Estado de partida: D–P activo con share_training (sin nutrición).
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.prep_batches (id, user_id, created_by, name, servings, ingredients)
+values ('dddddddd-0000-4000-8000-000000000001', '44444444-4444-4444-4444-444444444444', '44444444-4444-4444-4444-444444444444',
+        'Pollo con arroz', 4, '[{"food_id": null, "name": "Pollo", "grams": 600, "kcal": 990, "protein": 186, "carbs": 0, "fat": 21}]');
+insert into public.prep_slots (id, user_id, created_by, day, meal, batch_id, servings, name, foods)
+values ('dddddddd-0000-4000-8000-000000000002', '44444444-4444-4444-4444-444444444444', '44444444-4444-4444-4444-444444444444',
+        current_date, 'lunch', 'dddddddd-0000-4000-8000-000000000001', 1, 'Pollo con arroz',
+        '[{"food_id": null, "name": "Pollo", "grams": 150, "kcal": 248, "protein": 46, "carbs": 0, "fat": 5}]');
+insert into public.prep_answers (slot_id, user_id, status)
+values ('dddddddd-0000-4000-8000-000000000002', '44444444-4444-4444-4444-444444444444', 'followed');
+do $$ begin
+  assert (select count(*) from public.prep_answers) = 1, 'FALLO 18a: D no puede marcar su meal prep como seguido';
+  begin
+    insert into public.prep_slots (user_id, created_by, day, meal, name, foods)
+    values ('44444444-4444-4444-4444-444444444444', '44444444-4444-4444-4444-444444444444', current_date, 'lunch', 'Otra',
+            '[{"name": "X", "grams": 1, "kcal": 1, "protein": 0, "carbs": 0, "fat": 0}]');
+    raise exception 'FALLO 18b: dos meal prep en la misma toma';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into public.prep_slots (user_id, created_by, day, meal, batch_id, name, foods)
+    values ('44444444-4444-4444-4444-444444444444', '44444444-4444-4444-4444-444444444444', current_date, 'dinner',
+            'dddddddd-0000-4000-8000-000000000099', 'Ajeno', '[{"name": "X", "grams": 1, "kcal": 1, "protein": 0, "carbs": 0, "fat": 0}]');
+    raise exception 'FALLO 18c: se acepta un lote que no es del cliente';
+  exception when insufficient_privilege or foreign_key_violation then null;
+  end;
+end $$;
+reset role;
+
+-- Sin permiso de nutrición, P no ve el meal prep ni puede proponerlo.
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.prep_batches) = 0, 'FALLO 18d: P ve lotes sin permiso de nutrición';
+  assert (select count(*) from public.prep_slots) = 0, 'FALLO 18e: P ve el meal prep sin permiso de nutrición';
+  begin
+    insert into public.prep_batches (user_id, created_by, name, servings)
+    values ('44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', 'Propuesto', 3);
+    raise exception 'FALLO 18f: P crea lotes sin permiso de asignar nutrición';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- Solo con «ver nutrición»: ve el plan y las respuestas, pero no propone.
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+select public.set_link_permissions(current_setting('test.link_d')::uuid, '{"share_training": true, "share_nutrition": true}');
+reset role;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+do $$ begin
+  assert (select count(*) from public.prep_slots) = 1, 'FALLO 18g: P no ve el meal prep compartido';
+  assert (select count(*) from public.prep_answers) = 1, 'FALLO 18h: P no ve si D siguió el meal prep (comparte nutrición)';
+  begin
+    insert into public.prep_slots (user_id, created_by, day, meal, name, foods)
+    values ('44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', current_date + 1, 'lunch', 'Propuesta',
+            '[{"name": "X", "grams": 1, "kcal": 1, "protein": 0, "carbs": 0, "fat": 0}]');
+    raise exception 'FALLO 18i: P propone meal prep solo con permiso de ver';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- Solo con «asignar nutrición»: propone lotes y tomas, NO ve las respuestas, no responde por el
+-- cliente y no toca lo ya respondido.
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+select public.set_link_permissions(current_setting('test.link_d')::uuid,
+  '{"share_training": true, "share_nutrition": false, "can_assign_nutrition": true}');
+reset role;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+insert into public.prep_batches (id, user_id, created_by, name, servings)
+values ('dddddddd-0000-4000-8000-000000000003', '44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', 'Lentejas', 5);
+insert into public.prep_slots (id, user_id, created_by, day, meal, batch_id, name, foods)
+values ('dddddddd-0000-4000-8000-000000000004', '44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222',
+        current_date + 1, 'lunch', 'dddddddd-0000-4000-8000-000000000003', 'Lentejas',
+        '[{"name": "Lentejas", "grams": 300, "kcal": 350, "protein": 25, "carbs": 50, "fat": 3}]');
+update public.prep_batches set name = 'Pollo (cambiado por P)' where id = 'dddddddd-0000-4000-8000-000000000001';
+update public.prep_slots set servings = 2 where id = 'dddddddd-0000-4000-8000-000000000002';
+delete from public.prep_slots where id = 'dddddddd-0000-4000-8000-000000000002';
+do $$ begin
+  assert (select count(*) from public.prep_slots) = 2, 'FALLO 18j: P no ve el plan con permiso de asignar';
+  assert (select count(*) from public.prep_answers) = 0, 'FALLO 18k: P ve las respuestas sin permiso de ver nutrición';
+  assert (select name from public.prep_batches where id = 'dddddddd-0000-4000-8000-000000000001') = 'Pollo con arroz',
+    'FALLO 18l: P cambia un lote que no creó';
+  assert (select servings from public.prep_slots where id = 'dddddddd-0000-4000-8000-000000000002') = 1,
+    'FALLO 18m: P cambia una toma ya respondida';
+  assert (select count(*) from public.prep_slots where id = 'dddddddd-0000-4000-8000-000000000002') = 1,
+    'FALLO 18n: P borra una toma ya respondida';
+  begin
+    insert into public.prep_answers (slot_id, user_id, status)
+    values ('dddddddd-0000-4000-8000-000000000004', '44444444-4444-4444-4444-444444444444', 'followed');
+    raise exception 'FALLO 18o: P marca el meal prep como seguido en nombre del cliente';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
+-- El cliente ve lo propuesto (created_by = P) y lo responde; al cambiarlo pasa a ser suyo y la
+-- respuesta se borra.
+select pg_temp.act_as('44444444-4444-4444-4444-444444444444');
+insert into public.prep_answers (slot_id, user_id, status)
+values ('dddddddd-0000-4000-8000-000000000004', '44444444-4444-4444-4444-444444444444', 'skipped');
+do $$ begin
+  assert (select created_by from public.prep_slots where id = 'dddddddd-0000-4000-8000-000000000004') = '22222222-2222-2222-2222-222222222222',
+    'FALLO 18p: responder no debe cambiar quién lo propuso';
+  begin
+    insert into public.prep_answers (slot_id, user_id, status)
+    values ('dddddddd-0000-4000-8000-000000000002', '22222222-2222-2222-2222-222222222222', 'followed');
+    raise exception 'FALLO 18q: D responde a nombre de otra persona';
+  exception when insufficient_privilege or unique_violation then null;
+  end;
+end $$;
+update public.prep_slots set servings = 2 where id = 'dddddddd-0000-4000-8000-000000000004';
+do $$ begin
+  assert (select created_by from public.prep_slots where id = 'dddddddd-0000-4000-8000-000000000004') = '44444444-4444-4444-4444-444444444444',
+    'FALLO 18r: cambiar lo planificado debe pasarlo al cliente';
+  assert (select count(*) from public.prep_answers where slot_id = 'dddddddd-0000-4000-8000-000000000004') = 0,
+    'FALLO 18s: cambiar lo planificado debe borrar la respuesta';
+end $$;
+reset role;
+
+-- Otro profesional y anónimo: nada.
+select pg_temp.act_as('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  assert (select count(*) from public.prep_batches) = 0, 'FALLO 18t: Q ve lotes ajenos';
+  assert (select count(*) from public.prep_slots) = 0, 'FALLO 18u: Q ve meal prep ajeno';
+  assert (select count(*) from public.prep_answers) = 0, 'FALLO 18v: Q ve respuestas ajenas';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform count(*) from public.prep_answers;
+    raise exception 'FALLO 18w: anónimo lee el meal prep';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 select 'OK: todas las pruebas de permisos han pasado' as resultado;
 rollback;

@@ -98,7 +98,7 @@ export const goalsSchema = z.object({
 });
 
 /** Alimento de una opción del plan. Si tiene `foodId`, el servidor recalcula los valores. */
-const optionFoodSchema = z.object({
+export const optionFoodSchema = z.object({
   foodId: z.uuid("Alimento no válido.").nullable(),
   name: name("el nombre del alimento"),
   grams: amount("La cantidad", 5000).refine((g) => g > 0, "Indica la cantidad de cada alimento de la opción."),
