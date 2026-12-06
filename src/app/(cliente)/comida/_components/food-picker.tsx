@@ -18,7 +18,7 @@ import { tempId } from "@/lib/logic/optimistic";
 import type { EntryChange } from "./day-state";
 import { formatFixed, parseDecimal } from "@/lib/logic/training";
 import { cn } from "@/lib/utils";
-import { addFoodEntry, createFood, deleteFood, lookupBarcode, quickAdd, updateFood } from "../actions";
+import { addFoodEntry, countFoodUses, createFood, deleteFood, lookupBarcode, quickAdd, updateFood } from "../actions";
 import { BarcodeScanner } from "./barcode-scanner";
 import type { FoodView } from "../data";
 import { NumField, numText, TextField } from "./fields";
@@ -501,7 +501,7 @@ function QuickAdd({
   );
 }
 
-type FoodValues = {
+export type FoodValues = {
   name: string;
   base: number;
   portion: number;
@@ -513,7 +513,7 @@ type FoodValues = {
 };
 
 /** Crear o editar un alimento propio. */
-function FoodForm({
+export function FoodForm({
   food,
   preset,
   initialName = "",
@@ -522,8 +522,11 @@ function FoodForm({
   onSave,
   onBack,
   onDelete,
+  submitLabel,
 }: {
   food?: FoodView;
+  /** Texto del botón de guardar (por defecto «Guardar alimento» o «Guardar cambios»). */
+  submitLabel?: string;
   /** Valores por 100 g para revisar (producto escaneado). */
   preset?: { name: string; kcal: number; protein: number; carbs: number; fat: number; portion: number | null; category: FoodCategory };
   initialName?: string;
@@ -544,6 +547,19 @@ function FoodForm({
   const [category, setCategory] = useState<FoodCategory>(src?.category ?? "other");
   const [updateEntries, setUpdateEntries] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Registros que usan el alimento (se consulta al pedir borrarlo); null mientras se cuenta. */
+  const [uses, setUses] = useState<number | null>(null);
+  const [counting, startCounting] = useTransition();
+
+  function askDelete() {
+    setConfirmDelete(true);
+    setUses(null);
+    if (!food) return;
+    startCounting(async () => {
+      const r = await countFoodUses(food.id);
+      setUses(r.ok ? r.count : null);
+    });
+  }
 
   return (
     <form
@@ -610,7 +626,7 @@ function FoodForm({
       ) : null}
       <FormMessage message={error} />
       <button type="submit" className={primaryBtn} disabled={pending}>
-        {pending ? "Guardando…" : food ? "Guardar cambios" : "Guardar alimento"}
+        {pending ? "Guardando…" : (submitLabel ?? (food ? "Guardar cambios" : "Guardar alimento"))}
       </button>
       {onBack ? (
         <button type="button" className={ghostBtn} disabled={pending} onClick={onBack}>
@@ -620,8 +636,17 @@ function FoodForm({
       {onDelete ? (
         confirmDelete ? (
           <div className="flex flex-col gap-2 rounded-xl border border-warn/40 bg-warn/10 p-3">
-            <p className="text-[15px]">¿Eliminar «{food?.name}» de tus alimentos? Lo que ya anotaste se conserva.</p>
-            <button type="button" className={dangerBtn} disabled={pending} onClick={onDelete}>
+            <p className="text-[15px]">¿Eliminar «{food?.name}» de tus alimentos?</p>
+            <p className="text-[15px]" aria-live="polite">
+              {counting
+                ? "Comprobando dónde lo has usado…"
+                : uses
+                  ? `Lo usan ${uses === 1 ? "1 registro" : `${formatFixed(uses)} registros`} de tus comidas. Se conservarán tal cual, con sus kcal y macros; solo dejarán de estar enlazados a este alimento.`
+                  : uses === 0
+                    ? "No lo has usado en ninguna comida."
+                    : "Lo que ya anotaste se conserva."}
+            </p>
+            <button type="button" className={dangerBtn} disabled={pending || counting} onClick={onDelete}>
               {pending ? "Un momento…" : "Eliminar"}
             </button>
             <button type="button" className={ghostBtn} disabled={pending} onClick={() => setConfirmDelete(false)}>
@@ -629,7 +654,7 @@ function FoodForm({
             </button>
           </div>
         ) : (
-          <button type="button" className={cn(ghostBtn, "text-warn")} onClick={() => setConfirmDelete(true)}>
+          <button type="button" className={cn(ghostBtn, "text-warn")} onClick={askDelete}>
             Eliminar alimento
           </button>
         )
